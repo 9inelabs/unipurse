@@ -5,6 +5,9 @@ export default function App() {
   return (
     <View style={styles.container}>
       <Text>Hello UniPurse</Text>
+      <Text> I am the best at coding guy.
+        and my coding skills are very active
+      </Text>
       <StatusBar style="auto" />
     </View>
   );
