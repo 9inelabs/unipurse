@@ -1,6 +1,10 @@
+import PinLoginScreen from './screens/PinLoginScreen';
+import { useState, useEffect } from 'react';
+import { supabase } from './lib/supabase';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View } from 'react-native';
 import { useFonts, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import {
@@ -10,9 +14,97 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 
+// Add to your imports at the top
+import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
+import { Feather } from '@expo/vector-icons';
+
+import Dashboard from './screens/Dashboard.js';
+import Circles from './screens/Circles.js';
+import Activity from './screens/Activity.js';
+import Profile from './screens/Profile.js';
+
+// Create the tab navigator (put this near where you create Stack)
+const Tab = createMaterialTopTabNavigator();
+
+// Add this new component above your App function
+function MainTabs() {
+  const insets = useSafeAreaInsets();
+  return (
+    <Tab.Navigator
+      tabBarPosition="bottom"
+      screenOptions={{
+        swipeEnabled: true,
+        animationEnabled: true,
+        tabBarShowIcon: true,
+        tabBarShowLabel: true,
+        tabBarActiveTintColor: '#74ff5e',
+        tabBarInactiveTintColor: '#6c6c6c',
+        tabBarPressColor: 'transparent', // kills the ripple effect on Android
+        tabBarStyle: {
+          backgroundColor: '#fafafa',
+          borderTopColor: '#d9d9d9',
+          borderTopWidth: 0.5,
+          paddingTop: 8,
+          paddingBottom: insets.bottom + 4,
+          height: 64 + insets.bottom,
+          elevation: 0,
+          shadowOpacity: 0,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '500',
+          textTransform: 'none',
+          marginTop: 2,
+        },
+        tabBarIndicatorStyle: {
+          backgroundColor: 'transparent',
+          height: 0,
+        },
+      }}
+    >
+      <Tab.Screen
+        name="Home"
+        component={Dashboard}
+        options={{
+          tabBarIcon: ({ color }) => <Feather name="home" size={20} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Circles"
+        component={Circles}
+        options={{
+          tabBarIcon: ({ color }) => <Feather name="users" size={20} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Activity"
+        component={Activity}
+        options={{
+          tabBarIcon: ({ color }) => <Feather name="activity" size={20} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Profile"
+        component={Profile}
+        options={{
+          tabBarIcon: ({ color }) => <Feather name="user" size={20} color={color} />,
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
 import OnboardingScreen from './screens/OnboardingScreen';
 import LoginScreen from './screens/LoginScreen';
 import PhoneNumberScreen from './screens/PhoneNumberScreen';
+import VerifyNumberScreen from './screens/VerifyNumberScreen';
+import BvnScreen from './screens/BvnScreen.js';
+import NinScreen from './screens/NinScreen';
+import TellUsAboutYou from './screens/TellUsAboutYou.js';
+import AddProfilePhoto from './screens/AddProfilePhoto.js';
+import LinkBank from './screens/LinkBank.js';
+import CreatePIN from './screens/CreatePIN.js';
+import Loading from './screens/Loading.js';
+import AccountCreated from './screens/AccountCreated.js';
 
 const Stack = createNativeStackNavigator();
 
@@ -25,9 +117,18 @@ export default function App() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
+  const [initialRoute, setInitialRoute] = useState(null);
+
+   // Check if user has a saved Supabase session on app launch
+  // Check if user has a saved Supabase session on app launch
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setInitialRoute(session ? 'PinLogin' : 'Onboarding');
+    });
+  }, []);
 
   // While fonts are still loading, show a blank screen
-  if (!fontsLoaded) {
+  if (!fontsLoaded || !initialRoute) {
     return <View style={{ flex: 1, backgroundColor: '#fafafa' }} />;
   }
 
@@ -35,12 +136,23 @@ export default function App() {
     <SafeAreaProvider>
       <NavigationContainer>
         <Stack.Navigator
-          initialRouteName="Onboarding"
+          initialRouteName={initialRoute}
           screenOptions={{ headerShown: false }}
         >
           <Stack.Screen name="Onboarding" component={OnboardingScreen} />
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="PhoneNumber" component={PhoneNumberScreen} />
+          <Stack.Screen name="VerifyNumber" component={VerifyNumberScreen} />
+          <Stack.Screen name="BvnScreen" component={BvnScreen} />
+          <Stack.Screen name="NinScreen" component={NinScreen} />
+          <Stack.Screen name="TellUsAboutYou" component={TellUsAboutYou} />
+          <Stack.Screen name="AddProfilePhoto" component={AddProfilePhoto} />
+          <Stack.Screen name="LinkBank" component={LinkBank} />
+          <Stack.Screen name="CreatePIN" component={CreatePIN} />
+          <Stack.Screen name="PinLogin" component={PinLoginScreen} />
+          <Stack.Screen name="Loading" component={Loading} />
+          <Stack.Screen name="AccountCreated" component={AccountCreated} />
+          <Stack.Screen name="Dashboard" component={MainTabs} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

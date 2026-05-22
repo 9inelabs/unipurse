@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
@@ -8,7 +9,7 @@ import PrimaryButton from '../components/PrimaryButton';
 // Shows the value proposition and offers Get Started or Log in.
 export default function OnboardingScreen({ navigation }) {
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
 
       {/* TOP: Illustration placeholder (we'll replace later) */}
@@ -35,14 +36,16 @@ export default function OnboardingScreen({ navigation }) {
           onPress={() => navigation.navigate('PhoneNumber')}
         />
 
-        <View style={styles.loginRow}>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Login')}
+          style={styles.loginRow}
+          hitSlop={12}
+        >
           <Text style={styles.loginText}>Already have an account?</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-            <Text style={styles.loginLink}>Log in</Text>
-          </TouchableOpacity>
-        </View>
+          <Text style={styles.loginLink}>Log in</Text>
+        </TouchableOpacity>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -51,8 +54,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
     paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 32,
+    paddingTop: 20,
+    paddingBottom: 24,
     justifyContent: 'space-between',
   },
   illustrationWrap: {
@@ -77,14 +80,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   headline: {
-  fontSize: 30,
-  fontFamily: fonts.heading,
-  color: colors.ink,
-  textAlign: 'center',
-  marginBottom: 14,
-  lineHeight: 38,
-  letterSpacing: -1,
-},
+    fontSize: 30,
+    fontFamily: fonts.heading,
+    color: colors.ink,
+    textAlign: 'center',
+    marginBottom: 14,
+    lineHeight: 38,
+    letterSpacing: -1,
+  },
   subtext: {
     fontSize: 15,
     fontFamily: fonts.bodyRegular,
@@ -98,7 +101,8 @@ const styles = StyleSheet.create({
   loginRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 16,
+    marginTop: 20,
+    paddingVertical: 8,
     gap: 6,
   },
   loginText: {

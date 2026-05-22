@@ -1,46 +1,223 @@
-import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { useState, useRef } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TouchableOpacity,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
+import { fonts } from '../theme/fonts';
+import PrimaryButton from '../components/PrimaryButton';
+import { supabase } from '../lib/supabase';
+
+const PIN_LENGTH = 4;
+
+// Must match the same function in CreatePIN.js
+const passwordFromPin = (pin) => `unipurse_v1_${pin}`;
 
 export default function LoginScreen({ navigation }) {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Login Screen</Text>
-      <Text style={styles.subtitle}>This is where login happens.</Text>
+  const pinInputRef = useRef(null);
 
-      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-        <Text style={styles.backText}>← Go back</Text>
-      </TouchableOpacity>
-    </View>
+  const [phone, setPhone] = useState('');
+  const [pin, setPin] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const handlePhoneChange = (text) => {
+    const digitsOnly = text.replace(/[^0-9]/g, '');
+    const limited = digitsOnly.slice(0, 10);
+    let formatted = limited;
+    if (limited.length > 6) {
+      formatted = `${limited.slice(0, 3)} ${limited.slice(3, 6)} ${limited.slice(6)}`;
+    } else if (limited.length > 3) {
+      formatted = `${limited.slice(0, 3)} ${limited.slice(3)}`;
+    }
+    setPhone(formatted);
+    if (error) setError(null);
+  };
+
+  const handlePinChange = (text) => {
+    const digits = text.replace(/\D/g, '').slice(0, PIN_LENGTH);
+    setPin(digits);
+    if (error) setError(null);
+  };
+
+  const phoneValid = phone.replace(/\s/g, '').length === 10;
+  const pinComplete = pin.length === PIN_LENGTH;
+  const canSubmit = phoneValid && pinComplete;
+
+  const handleSignIn = async () => {
+    if (!canSubmit) return;
+    setError(null);
+    setIsLoading(true);
+
+    const digitsOnly = phone.replace(/\D/g, '');
+    const e164Phone = '+234' + digitsOnly;
+
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      phone: e164Phone,
+      password: passwordFromPin(pin),
+    });
+
+    setIsLoading(false);
+
+    if (signInError) {
+      // Most common: wrong PIN or unknown phone. Show one friendly message either way.
+      setError('Invalid phone number or PIN. Please try again.');
+      setPin('');
+      setTimeout(() => pinInputRef.current?.focus(), 100);
+      return;
+    }
+
+    // Success — wipe stack and land on Dashboard
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'Dashboard' }],
+    });
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <StatusBar style="dark" />
+
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={styles.topBar}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.backButton}
+            hitSlop={8}
+          >
+            <Text style={styles.backArrow}>‹</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.content}>
+          <Text style={styles.headline}>Welcome back</Text>
+          <Text style={styles.subtext}>
+            Sign in with your phone number and PIN
+          </Text>
+
+          {/* Phone */}
+          <Text style={styles.label}>Mobile Number</Text>
+          <View style={styles.inputRow}>
+            <View style={styles.countryBox}>
+              <Text style={styles.flag}>🇳🇬</Text>
+              <Text style={styles.countryCode}>+234</Text>
+              <Text style={styles.countryArrow}>⌄</Text>
+            </View>
+            <TextInput
+              style={[styles.phoneInput, phoneValid && styles.phoneInputFocused]}
+              value={phone}
+              onChangeText={handlePhoneChange}
+              placeholder="700 *** ****"
+              placeholderTextColor={colors.ink3}
+              keyboardType="phone-pad"
+              maxLength={12}
+              editable={!isLoading}
+            />
+          </View>
+
+          {/* PIN */}
+          <Text style={[styles.label, { marginTop: 16 }]}>PIN</Text>
+          <Pressable
+            style={styles.pinDotsRow}
+            onPress={() => pinInputRef.current?.focus()}
+          >
+            {Array.from({ length: PIN_LENGTH }).map((_, i) => {
+              const filled = pin.length > i;
+              return (
+                <View
+                  key={i}
+                  style={[
+                    styles.dot,
+                    filled && styles.dotFilled,
+                    error && styles.dotError,
+                  ]}
+                />
+              );
+            })}
+          </Pressable>
+          <TextInput
+            ref={pinInputRef}
+            value={pin}
+            onChangeText={handlePinChange}
+            keyboardType="number-pad"
+            maxLength={PIN_LENGTH}
+            caretHidden
+            contextMenuHidden
+            style={styles.hiddenInput}
+            editable={!isLoading}
+          />
+
+          {error && <Text style={styles.errorText}>{error}</Text>}
+
+          <View style={styles.signupRow}>
+            <Text style={styles.signupText}>Don't have an account? </Text>
+            <TouchableOpacity onPress={() => navigation.replace('PhoneNumber')}>
+              <Text style={styles.signupLink}>Sign up</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.footer}>
+          <PrimaryButton
+            label={isLoading ? 'Signing in...' : 'Sign In'}
+            disabled={!canSubmit || isLoading}
+            onPress={handleSignIn}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: colors.ink,
-    marginBottom: 12,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: colors.ink2,
-    textAlign: 'center',
-    marginBottom: 40,
-  },
-  backButton: {
+  container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24 },
+  topBar: { flexDirection: 'row', alignItems: 'center', marginTop: 8, marginBottom: 24 },
+  backButton: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  backArrow: { fontSize: 22, color: colors.ink, marginTop: -4, fontFamily: fonts.bodyBold },
+
+  content: { flex: 1 },
+  headline: { fontSize: 28, fontFamily: fonts.heading, color: colors.ink, marginBottom: 8, letterSpacing: -1 },
+  subtext: { fontSize: 14, fontFamily: fonts.bodyRegular, color: colors.ink2, marginBottom: 32, lineHeight: 20 },
+
+  label: { fontSize: 13, fontFamily: fonts.bodyMedium, color: colors.ink2, marginBottom: 8 },
+
+  inputRow: { flexDirection: 'row', gap: 8 },
+  countryBox: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 56, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  flag: { fontSize: 22 },
+  countryCode: { fontSize: 15, fontFamily: fonts.bodySemiBold, color: colors.ink },
+  countryArrow: { fontSize: 14, color: colors.ink2, marginTop: -4 },
+  phoneInput: { flex: 1, height: 56, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.border, fontSize: 16, fontFamily: fonts.bodySemiBold, color: colors.ink },
+  phoneInputFocused: { borderColor: colors.green, borderWidth: 2 },
+
+  pinDotsRow: {
+    flexDirection: 'row',
+    gap: 16,
     paddingVertical: 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: 4,
+    alignItems: 'center',
   },
-  backText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.greenD,
-  },
+  dot: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.border },
+  dotFilled: { backgroundColor: colors.green },
+  dotError: { backgroundColor: colors.red },
+
+  hiddenInput: { position: 'absolute', width: 1, height: 1, opacity: 0, top: 0, left: 0 },
+
+  errorText: { fontSize: 13, fontFamily: fonts.bodyMedium, color: colors.red, marginTop: 8, marginBottom: 4 },
+
+  signupRow: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
+  signupText: { fontSize: 13, fontFamily: fonts.bodyRegular, color: colors.ink2 },
+  signupLink: { fontSize: 13, fontFamily: fonts.bodySemiBold, color: colors.greenD },
+
+  footer: { paddingBottom: 8, alignItems: 'center' },
 });
