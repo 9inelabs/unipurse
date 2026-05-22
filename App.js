@@ -1,23 +1,5 @@
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import OnboardingScreen from './screens/OnboardingScreen';
 
 export default function App() {
-  return (
-    <View style={styles.container}>
-      <Text>Hello UniPurse</Text>
-      <Text> I am the best at coding guy.
-        and my coding skills are very active
-      </Text>
-      <StatusBar style="auto" />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+  return <OnboardingScreen />;
+} 
