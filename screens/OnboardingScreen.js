@@ -1,11 +1,12 @@
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { colors } from '../theme/colors';
+import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 
 // The first screen new users see when they open UniPurse.
 // Shows the value proposition and offers Get Started or Log in.
-export default function OnboardingScreen() {
+export default function OnboardingScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
@@ -29,15 +30,17 @@ export default function OnboardingScreen() {
 
       {/* BOTTOM: CTA + login link */}
       <View style={styles.footer}>
-        <PrimaryButton label="Get Started" onPress={() => console.log('Get Started tapped')} />
+        <PrimaryButton
+          label="Get Started"
+          onPress={() => navigation.navigate('PhoneNumber')}
+        />
 
-        <TouchableOpacity onPress={() => console.log('Log in tapped')} style={styles.loginLinkWrap}>
-          <Text style={styles.loginText}>
-            Already have an account?{' '}
-            {/* TODO. Remove trailing "a" after custom fonts are installed */}
-            <Text style={styles.loginLink}>Log in a</Text>
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.loginRow}>
+          <Text style={styles.loginText}>Already have an account?</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+            <Text style={styles.loginLink}>Log in</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
@@ -74,15 +77,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   headline: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: colors.ink,
-    textAlign: 'center',
-    marginBottom: 14,
-    lineHeight: 36,
-  },
+  fontSize: 30,
+  fontFamily: fonts.heading,
+  color: colors.ink,
+  textAlign: 'center',
+  marginBottom: 14,
+  lineHeight: 38,
+  letterSpacing: -1,
+},
   subtext: {
     fontSize: 15,
+    fontFamily: fonts.bodyRegular,
     color: colors.ink2,
     textAlign: 'center',
     lineHeight: 22,
@@ -90,15 +95,20 @@ const styles = StyleSheet.create({
   footer: {
     alignItems: 'center',
   },
-  loginLinkWrap: {
-    marginTop: 14,
+  loginRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 16,
+    gap: 6,
   },
   loginText: {
-    fontSize: 13,
+    fontSize: 14,
+    fontFamily: fonts.bodyMedium,
     color: colors.ink2,
   },
   loginLink: {
+    fontSize: 14,
+    fontFamily: fonts.bodySemiBold,
     color: colors.greenD,
-    fontWeight: '600',
   },
 });
