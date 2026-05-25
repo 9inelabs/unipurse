@@ -21,7 +21,7 @@ import {
 
 const FILTERS = ['All', 'Leading', 'Member'];
 
-export default function Circles() {
+export default function Circles({ navigation }) {
   const [activeFilter, setActiveFilter] = useState('All');
 
   // Filtered list + counts (counts always come from the full list)
@@ -138,7 +138,10 @@ export default function Circles() {
       </ScrollView>
 
       {/* Floating Create Circle button */}
-      <Pressable style={styles.fab}>
+      <Pressable
+        style={styles.fab}
+        onPress={() => navigation.navigate('CreateCircle')}
+      >
         <Feather name="users" size={14} color={colors.ink} />
         <Text style={styles.fabText}>Create Circle</Text>
       </Pressable>

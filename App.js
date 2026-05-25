@@ -6,7 +6,16 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View } from 'react-native';
-import { useFonts, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
+import {
+  JetBrainsMono_400Regular,
+  JetBrainsMono_500Medium,
+  JetBrainsMono_700Bold,
+} from '@expo-google-fonts/jetbrains-mono';
+import {
+  useFonts,
+  SpaceGrotesk_500Medium,   // ← NEW
+  SpaceGrotesk_700Bold,
+} from '@expo-google-fonts/space-grotesk';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -33,8 +42,8 @@ function MainTabs() {
     <Tab.Navigator
       tabBarPosition="bottom"
       screenOptions={{
+        animationEnabled: false,
         swipeEnabled: true,
-        animationEnabled: true,
         tabBarShowIcon: true,
         tabBarShowLabel: true,
         tabBarActiveTintColor: '#74ff5e',
@@ -105,18 +114,24 @@ import LinkBank from './screens/LinkBank.js';
 import CreatePIN from './screens/CreatePIN.js';
 import Loading from './screens/Loading.js';
 import AccountCreated from './screens/AccountCreated.js';
+import ConfirmPIN from './screens/ConfirmPIN';
+import CreateCircleStack from './screens/circles/CreateCircleStack';
 
 const Stack = createNativeStackNavigator();
 
 export default function App() {
   // Load fonts before the app renders
   const [fontsLoaded] = useFonts({
-    SpaceGrotesk_700Bold,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-  });
+  SpaceGrotesk_500Medium,   // ← NEW
+  SpaceGrotesk_700Bold,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  JetBrainsMono_400Regular, // ← NEW
+  JetBrainsMono_500Medium,  // ← NEW
+  JetBrainsMono_700Bold,    // ← NEW
+});
   const [initialRoute, setInitialRoute] = useState(null);
 
    // Check if user has a saved Supabase session on app launch
@@ -152,7 +167,9 @@ export default function App() {
           <Stack.Screen name="PinLogin" component={PinLoginScreen} />
           <Stack.Screen name="Loading" component={Loading} />
           <Stack.Screen name="AccountCreated" component={AccountCreated} />
+          <Stack.Screen name="ConfirmPIN" component={ConfirmPIN} />
           <Stack.Screen name="Dashboard" component={MainTabs} />
+          <Stack.Screen name="CreateCircle" component={CreateCircleStack} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

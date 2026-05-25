@@ -10,7 +10,6 @@ import {
   FlatList,
   ActivityIndicator,
   Keyboard,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -18,30 +17,58 @@ import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { NIGERIAN_BANKS, shortBankLabel } from '../data/nigerianBanks';
+import { supabase } from '../lib/supabase';
 
-// ─── Mock account-name resolver ──────────────────────────────────────────────
-// In production this hits Paystack /bank/resolve, NIBSS, or Mono's API.
-// For now we fake a network call so the full UX flow works end-to-end.
-const MOCK_NAMES = [
-  'Oluwaseun Adebayo',
-  'Chinedu Okeke',
-  'Aisha Mohammed',
-  'Funke Adeyemi',
-  'Tunde Bakare',
-  'Ngozi Eze',
-  'Ibrahim Yusuf',
-  'Folake Ogunleye',
-  'Emeka Nwosu',
-  'Halima Suleiman',
-];
+// ⚠️ PRODUCTION NOTE: Move this to a Supabase Edge Function before going live.
+// Test keys are OK in the bundle; live keys MUST stay server-side.
+const PAYSTACK_SECRET_KEY = process.env.EXPO_PUBLIC_PAYSTACK_SECRET_KEY;
 
-async function resolveAccountName(bankCode, accountNumber) {
-  await new Promise((r) => setTimeout(r, 1200)); // fake network delay
-  // Pick a deterministic name based on the last digit so the UI feels stable
-  const idx = parseInt(accountNumber.slice(-1), 10) % MOCK_NAMES.length;
-  return { name: MOCK_NAMES[idx] };
+// ─── Paystack: fetch the full Nigerian bank list ────────────────────────────
+async function fetchPaystackBanks() {
+  const response = await fetch('https://api.paystack.co/bank?country=nigeria', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+    },
+  });
+  const json = await response.json();
+  if (!json.status) {
+    throw new Error(json.message || 'Could not load banks');
+  }
+
+  // Keep only active Nigerian banks, normalize to { name, code }
+  const all = json.data
+    .filter((b) => b.active && b.currency === 'NGN')
+    .map((b) => ({ name: b.name, code: b.code }));
+
+  // Dedupe by code — Paystack occasionally returns multiple entries with the same code
+  const seen = new Set();
+  const unique = all.filter((b) => {
+    if (seen.has(b.code)) return false;
+    seen.add(b.code);
+    return true;
+  });
+
+  // Sort alphabetically
+  return unique.sort((a, b) => a.name.localeCompare(b.name));
 }
-// ─────────────────────────────────────────────────────────────────────────────
+
+// ─── Paystack: resolve account holder's real name ───────────────────────────
+async function resolveAccountName(bankCode, accountNumber) {
+  const url = `https://api.paystack.co/bank/resolve?account_number=${accountNumber}&bank_code=${bankCode}`;
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+      'Content-Type': 'application/json',
+    },
+  });
+  const json = await response.json();
+  if (!json.status) {
+    throw new Error(json.message || 'Could not verify account');
+  }
+  return { name: json.data.account_name };
+}
 
 export default function LinkBankScreen({ navigation }) {
   const [bank, setBank] = useState(null);
@@ -51,8 +78,25 @@ export default function LinkBankScreen({ navigation }) {
   const [resolveError, setResolveError] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [isLinking, setIsLinking] = useState(false);
+  const [saveError, setSaveError] = useState(null);
 
-  // Auto-resolve account name whenever bank + 10 digits are ready
+  // Bank list (fetched from Paystack with local fallback)
+  const [banks, setBanks] = useState([]);
+  const [banksLoading, setBanksLoading] = useState(true);
+
+  // Fetch the full Nigerian bank list once on mount
+  useEffect(() => {
+    fetchPaystackBanks()
+      .then((list) => setBanks(list))
+      .catch((e) => {
+        console.log('⚠️ Paystack bank list failed, using local fallback:', e.message);
+        setBanks(NIGERIAN_BANKS);
+      })
+      .finally(() => setBanksLoading(false));
+  }, []);
+
+  // Auto-resolve account name when bank + 10 digits ready
   useEffect(() => {
     if (bank && accountNumber.length === 10) {
       setIsResolving(true);
@@ -60,9 +104,18 @@ export default function LinkBankScreen({ navigation }) {
       setResolvedName(null);
 
       resolveAccountName(bank.code, accountNumber)
-        .then((res) => setResolvedName(res.name))
-        .catch(() => setResolveError('Could not verify account. Try again.'))
-        .finally(() => setIsResolving(false));
+  .then((res) => setResolvedName(res.name))
+  .catch((e) => {
+    // Dev fallback: if Paystack rate-limits us, use a placeholder so dev can continue
+    const msg = (e.message || '').toLowerCase();
+    if (msg.includes('limit') || msg.includes('exceed') || msg.includes('too many')) {
+      setResolvedName('Test Account (dev mode)');
+      setResolveError(null);
+    } else {
+      setResolveError(e.message || 'Could not verify account.');
+    }
+  })
+  .finally(() => setIsResolving(false));
     } else {
       setResolvedName(null);
       setResolveError(null);
@@ -70,7 +123,6 @@ export default function LinkBankScreen({ navigation }) {
     }
   }, [bank, accountNumber]);
 
-  // Format raw digits like "0234567891" → "0234 567 891"
   const formattedAccount = useMemo(() => {
     const s = accountNumber;
     const parts = [];
@@ -81,18 +133,50 @@ export default function LinkBankScreen({ navigation }) {
   }, [accountNumber]);
 
   const handleAccountChange = (text) => {
-    // Strip anything that isn't a digit, cap at 10
     const digits = text.replace(/\D/g, '').slice(0, 10);
     setAccountNumber(digits);
+    if (saveError) setSaveError(null);
   };
 
   const isValid =
     bank && accountNumber.length === 10 && resolvedName && confirmed;
 
+  const handleLink = async () => {
+    if (!isValid) return;
+    setSaveError(null);
+    setIsLinking(true);
+
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      setIsLinking(false);
+      setSaveError('Session expired. Please sign in again.');
+      return;
+    }
+
+    const { error: updateError } = await supabase
+      .from('profiles')
+      .update({
+        bank_name: bank.name,
+        bank_code: bank.code,
+        bank_account_number: accountNumber,
+        bank_account_name: resolvedName,
+      })
+      .eq('id', user.id);
+
+    setIsLinking(false);
+
+    if (updateError) {
+      setSaveError(updateError.message || 'Failed to link account. Please try again.');
+      return;
+    }
+
+    navigation.navigate('CreatePIN');
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.content}>
-        {/* Top bar */}
         <View style={styles.topBar}>
           <TouchableOpacity
             style={styles.backBtn}
@@ -104,7 +188,6 @@ export default function LinkBankScreen({ navigation }) {
           <Text style={styles.stepText}>STEP 5 OF 5</Text>
         </View>
 
-        {/* Progress */}
         <View style={styles.progressRow}>
           <View style={styles.stepPill}>
             <Text style={styles.stepPillText}>05</Text>
@@ -114,13 +197,11 @@ export default function LinkBankScreen({ navigation }) {
           </View>
         </View>
 
-        {/* Title */}
         <Text style={styles.title}>Link your bank</Text>
         <Text style={styles.subtitle}>
           Used for automatic contribution debits and receiving your payouts
         </Text>
 
-        {/* Bank selector */}
         <View style={styles.field}>
           <Text style={styles.label}>Bank</Text>
           <Pressable
@@ -129,6 +210,7 @@ export default function LinkBankScreen({ navigation }) {
               Keyboard.dismiss();
               setPickerOpen(true);
             }}
+            disabled={isLinking}
           >
             <View style={styles.bankSelectorLeft}>
               <MaterialCommunityIcons
@@ -149,7 +231,6 @@ export default function LinkBankScreen({ navigation }) {
           </Pressable>
         </View>
 
-        {/* Account number */}
         <View style={styles.field}>
           <View style={styles.labelRow}>
             <Text style={styles.label}>Account number</Text>
@@ -169,12 +250,12 @@ export default function LinkBankScreen({ navigation }) {
               keyboardType="number-pad"
               placeholder="0000 000 000"
               placeholderTextColor={colors.ink3}
-              maxLength={12} // 10 digits + 2 spaces
+              maxLength={12}
+              editable={!isLinking}
             />
           </View>
         </View>
 
-        {/* Name preview area — switches between loading / resolved / error */}
         {isResolving && (
           <View style={styles.lookupRow}>
             <ActivityIndicator size="small" color={colors.green} />
@@ -203,7 +284,6 @@ export default function LinkBankScreen({ navigation }) {
           </View>
         )}
 
-        {/* Info callout (always visible) */}
         <View style={styles.callout}>
           <Feather name="alert-triangle" size={16} color={colors.amberD} />
           <Text style={styles.calloutText}>
@@ -215,10 +295,10 @@ export default function LinkBankScreen({ navigation }) {
           </Text>
         </View>
 
-        {/* Confirmation checkbox */}
         <Pressable
           style={styles.checkboxRow}
           onPress={() => setConfirmed(!confirmed)}
+          disabled={isLinking}
         >
           <View
             style={[
@@ -235,18 +315,21 @@ export default function LinkBankScreen({ navigation }) {
           </Text>
         </Pressable>
 
+        {saveError && <Text style={styles.saveErrorText}>{saveError}</Text>}
+
         <View style={{ flex: 1 }} />
 
         <PrimaryButton
-          label="Link account"
-          onPress={() => navigation.navigate('CreatePIN')}
-          disabled={!isValid}
+          label={isLinking ? 'Linking...' : 'Link account'}
+          onPress={handleLink}
+          disabled={!isValid || isLinking}
         />
       </View>
 
-      {/* ─── Bank picker modal ─── */}
       <BankPickerModal
         visible={pickerOpen}
+        banks={banks}
+        banksLoading={banksLoading}
         onClose={() => setPickerOpen(false)}
         onSelect={(b) => {
           setBank(b);
@@ -258,15 +341,14 @@ export default function LinkBankScreen({ navigation }) {
   );
 }
 
-// ─── Bank picker modal (in-file component) ──────────────────────────────────
-function BankPickerModal({ visible, onClose, onSelect, selectedCode }) {
+function BankPickerModal({ visible, banks, banksLoading, onClose, onSelect, selectedCode }) {
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return NIGERIAN_BANKS;
-    return NIGERIAN_BANKS.filter((b) => b.name.toLowerCase().includes(q));
-  }, [query]);
+    if (!q) return banks;
+    return banks.filter((b) => b.name.toLowerCase().includes(q));
+  }, [query, banks]);
 
   return (
     <Modal
@@ -298,392 +380,103 @@ function BankPickerModal({ visible, onClose, onSelect, selectedCode }) {
             />
           </View>
 
-          <FlatList
-            data={filtered}
-            keyExtractor={(item) => item.code}
-            keyboardShouldPersistTaps="handled"
-            renderItem={({ item }) => {
-              const selected = item.code === selectedCode;
-              return (
-                <Pressable
-                  style={modalStyles.bankRow}
-                  onPress={() => onSelect(item)}
-                >
-                  <View style={modalStyles.bankIconBox}>
-                    <MaterialCommunityIcons
-                      name="bank-outline"
-                      size={18}
-                      color={colors.ink}
-                    />
-                  </View>
-                  <Text style={modalStyles.bankName}>{item.name}</Text>
-                  {selected && (
-                    <Feather name="check" size={18} color={colors.green} />
-                  )}
-                </Pressable>
-              );
-            }}
-            ListEmptyComponent={
-              <Text style={modalStyles.emptyText}>No banks found</Text>
-            }
-          />
+          {banksLoading ? (
+            <View style={modalStyles.loadingState}>
+              <ActivityIndicator size="large" color={colors.green} />
+              <Text style={modalStyles.loadingText}>Loading banks…</Text>
+            </View>
+          ) : (
+            <FlatList
+              data={filtered}
+              keyExtractor={(item) => item.code}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => {
+                const selected = item.code === selectedCode;
+                return (
+                  <Pressable
+                    style={modalStyles.bankRow}
+                    onPress={() => onSelect(item)}
+                  >
+                    <View style={modalStyles.bankIconBox}>
+                      <MaterialCommunityIcons
+                        name="bank-outline"
+                        size={18}
+                        color={colors.ink}
+                      />
+                    </View>
+                    <Text style={modalStyles.bankName}>{item.name}</Text>
+                    {selected && (
+                      <Feather name="check" size={18} color={colors.green} />
+                    )}
+                  </Pressable>
+                );
+              }}
+              ListEmptyComponent={
+                <Text style={modalStyles.emptyText}>No banks found</Text>
+              }
+            />
+          )}
         </SafeAreaView>
       </View>
     </Modal>
   );
 }
 
-// ─── Main screen styles ─────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
-
-  // Top bar
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backArrow: {
-    fontSize: 22,
-    color: colors.ink,
-    marginTop: -4,
-    fontFamily: fonts.bodyMedium,
-  },
-  stepText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 12,
-    color: colors.ink3,
-    letterSpacing: 0.5,
-  },
-
-  // Progress
-  progressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 22,
-  },
-  stepPill: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: colors.greenD,
-    backgroundColor: colors.greenSub,
-  },
-  stepPillText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 11,
-    color: colors.greenD,
-  },
-  progressBarBg: {
-    flex: 1,
-    height: 3,
-    backgroundColor: colors.border,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: colors.green,
-    borderRadius: 2,
-  },
-
-  // Title
-  title: {
-    fontFamily: fonts.heading,
-    fontSize: 26,
-    color: colors.ink,
-    letterSpacing: -1,
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 14,
-    color: colors.ink3,
-    lineHeight: 20,
-    marginBottom: 28,
-  },
-
-  // Field common
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
+  backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  backArrow: { fontSize: 22, color: colors.ink, marginTop: -4, fontFamily: fonts.bodyMedium },
+  stepText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3, letterSpacing: 0.5 },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 22 },
+  stepPill: { paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6, borderWidth: 1.5, borderColor: colors.greenD, backgroundColor: colors.greenSub },
+  stepPillText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.greenD },
+  progressBarBg: { flex: 1, height: 3, backgroundColor: colors.border, borderRadius: 2, overflow: 'hidden' },
+  progressBarFill: { width: '100%', height: '100%', backgroundColor: colors.green, borderRadius: 2 },
+  title: { fontFamily: fonts.heading, fontSize: 26, color: colors.ink, letterSpacing: -1, marginBottom: 6 },
+  subtitle: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink3, lineHeight: 20, marginBottom: 28 },
   field: { marginBottom: 16 },
-  label: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 14,
-    color: colors.ink3,
-    marginBottom: 8,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  counter: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 12,
-    color: colors.ink3,
-  },
-
-  // Bank selector
-  bankSelector: {
-    height: 56,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  bankSelectorLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  bankSelectorText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 16,
-    color: colors.ink3,
-  },
-
-  // Account number input
-  accountInputWrap: {
-    height: 56,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 15,
-    justifyContent: 'center',
-  },
-  accountInputWrapActive: {
-    borderWidth: 2,
-    borderColor: colors.green,
-  },
-  accountInputWrapError: {
-    borderWidth: 2,
-    borderColor: colors.red,
-  },
-  accountInput: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 16,
-    color: colors.ink,
-    letterSpacing: 4,
-    padding: 0,
-  },
-
-  // Lookup loading state
-  lookupRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 12,
-  },
-  lookupText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-    color: colors.ink3,
-  },
-
-  // Resolved name box
-  resolvedBox: {
-    backgroundColor: colors.greenSub,
-    borderWidth: 1,
-    borderColor: colors.greenD,
-    borderRadius: 16,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-  },
-  resolvedCheck: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  resolvedName: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 14,
-    color: colors.ink,
-  },
-  resolvedMeta: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 12,
-    color: colors.ink3,
-    marginTop: 2,
-  },
-
-  // Error box
-  errorBox: {
-    backgroundColor: colors.redSub,
-    borderWidth: 1,
-    borderColor: colors.red,
-    borderRadius: 14,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 12,
-  },
-  errorText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-    color: colors.redD,
-    flex: 1,
-  },
-
-  // Info callout
-  callout: {
-    backgroundColor: colors.amberSub,
-    borderWidth: 1,
-    borderColor: colors.amber,
-    borderRadius: 14,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginBottom: 16,
-  },
-  calloutText: {
-    fontFamily: fonts.bodyRegular,
-    fontSize: 13,
-    color: colors.ink,
-    lineHeight: 18,
-    flex: 1,
-  },
-  calloutBold: {
-    fontFamily: fonts.bodySemiBold,
-  },
-
-  // Checkbox
-  checkboxRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxChecked: {
-    backgroundColor: colors.green,
-    borderColor: colors.green,
-  },
-  checkboxLabel: {
-    fontFamily: fonts.bodyRegular,
-    fontSize: 13,
-    color: colors.ink3,
-    flex: 1,
-    lineHeight: 18,
-  },
+  label: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink3, marginBottom: 8 },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  counter: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3 },
+  bankSelector: { height: 56, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bankSelectorLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bankSelectorText: { fontFamily: fonts.bodySemiBold, fontSize: 16, color: colors.ink3 },
+  accountInputWrap: { height: 56, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 15, justifyContent: 'center' },
+  accountInputWrapActive: { borderWidth: 2, borderColor: colors.green },
+  accountInputWrapError: { borderWidth: 2, borderColor: colors.red },
+  accountInput: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, letterSpacing: 4, padding: 0 },
+  lookupRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  lookupText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink3 },
+  resolvedBox: { backgroundColor: colors.greenSub, borderWidth: 1, borderColor: colors.greenD, borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  resolvedCheck: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  resolvedName: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink },
+  resolvedMeta: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3, marginTop: 2 },
+  errorBox: { backgroundColor: colors.redSub, borderWidth: 1, borderColor: colors.red, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  errorText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.redD, flex: 1 },
+  callout: { backgroundColor: colors.amberSub, borderWidth: 1, borderColor: colors.amber, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 16 },
+  calloutText: { fontFamily: fonts.bodyRegular, fontSize: 13, color: colors.ink, lineHeight: 18, flex: 1 },
+  calloutBold: { fontFamily: fonts.bodySemiBold },
+  checkboxRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  checkboxChecked: { backgroundColor: colors.green, borderColor: colors.green },
+  checkboxLabel: { fontFamily: fonts.bodyRegular, fontSize: 13, color: colors.ink3, flex: 1, lineHeight: 18 },
+  saveErrorText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.red, textAlign: 'center', marginTop: 12 },
 });
 
-// ─── Modal styles ───────────────────────────────────────────────────────────
 const modalStyles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.bg,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '85%',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
-    marginBottom: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  title: {
-    fontFamily: fonts.heading,
-    fontSize: 20,
-    color: colors.ink,
-    letterSpacing: -0.5,
-  },
-  searchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    height: 48,
-    marginBottom: 12,
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 15,
-    color: colors.ink,
-    padding: 0,
-  },
-  bankRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  bankIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bankName: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 15,
-    color: colors.ink,
-    flex: 1,
-  },
-  emptyText: {
-    textAlign: 'center',
-    paddingVertical: 24,
-    color: colors.ink3,
-    fontFamily: fonts.bodyMedium,
-  },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '85%', paddingHorizontal: 20, paddingTop: 8 },
+  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  title: { fontFamily: fonts.heading, fontSize: 20, color: colors.ink, letterSpacing: -0.5 },
+  searchWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, height: 48, marginBottom: 12 },
+  searchInput: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink, padding: 0 },
+  bankRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: colors.border },
+  bankIconBox: { width: 36, height: 36, borderRadius: 8, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  bankName: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink, flex: 1 },
+  emptyText: { textAlign: 'center', paddingVertical: 24, color: colors.ink3, fontFamily: fonts.bodyMedium },
+  loadingState: { paddingVertical: 40, alignItems: 'center', gap: 10 },
+  loadingText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink3 },
 });

@@ -12,13 +12,8 @@ import { Feather } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
-import { supabase } from '../lib/supabase';
 
 const PIN_LENGTH = 4;
-
-// Convert a 4-digit PIN into a password that meets Supabase's min-6-char rule.
-// Same function lives in LoginScreen so they always agree.
-const passwordFromPin = (pin) => `unipurse_v1_${pin}`;
 
 const SEQUENTIAL = [
   '0123', '1234', '2345', '3456', '4567', '5678', '6789',
@@ -46,8 +41,6 @@ function getStrength(pin) {
 export default function CreatePinScreen({ navigation }) {
   const inputRef = useRef(null);
   const [pin, setPin] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(null);
 
   const strength = useMemo(() => getStrength(pin), [pin]);
   const isComplete = pin.length === PIN_LENGTH;
@@ -55,42 +48,16 @@ export default function CreatePinScreen({ navigation }) {
   const handleChange = (text) => {
     const digits = text.replace(/\D/g, '').slice(0, PIN_LENGTH);
     setPin(digits);
-    if (error) setError(null);
   };
 
   const focusInput = () => {
     inputRef.current?.focus();
   };
 
-  const handleSave = async () => {
+  // Continue: pass PIN to confirm screen. Saving happens only after confirmation.
+  const handleContinue = () => {
     if (!isComplete) return;
-
-    setError(null);
-    setIsLoading(true);
-
-    // Step 1: Save PIN hash to profiles via set_pin RPC
-    const { error: rpcError } = await supabase.rpc('set_pin', { p_pin: pin });
-
-    if (rpcError) {
-      setIsLoading(false);
-      setError(rpcError.message || 'Failed to save PIN. Please try again.');
-      return;
-    }
-
-    // Step 2: Set the Supabase auth password (derived from the PIN)
-    // This lets the user sign in later with phone + PIN via signInWithPassword
-    const { error: passwordError } = await supabase.auth.updateUser({
-      password: passwordFromPin(pin),
-    });
-
-    setIsLoading(false);
-
-    if (passwordError) {
-      setError(passwordError.message || 'Could not finish setting up your PIN.');
-      return;
-    }
-
-    navigation.replace('Loading');
+    navigation.navigate('ConfirmPIN', { originalPin: pin });
   };
 
   return (
@@ -147,7 +114,6 @@ export default function CreatePinScreen({ navigation }) {
           caretHidden
           contextMenuHidden
           style={styles.hiddenInput}
-          editable={!isLoading}
         />
 
         <View style={styles.strengthBlock}>
@@ -187,14 +153,12 @@ export default function CreatePinScreen({ navigation }) {
           </Text>
         </View>
 
-        {error && <Text style={styles.errorText}>{error}</Text>}
-
         <View style={{ flex: 1 }} />
 
         <PrimaryButton
-          label={isLoading ? 'Saving...' : 'Save PIN'}
-          onPress={handleSave}
-          disabled={!isComplete || isLoading}
+          label="Continue"
+          onPress={handleContinue}
+          disabled={!isComplete}
         />
       </View>
     </SafeAreaView>
@@ -230,5 +194,4 @@ const styles = StyleSheet.create({
   strengthLabelRight: { fontFamily: fonts.bodySemiBold, fontSize: 11, color: colors.ink3 },
   callout: { backgroundColor: colors.amberSub, borderWidth: 1, borderColor: colors.amber, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   calloutText: { fontFamily: fonts.bodyRegular, fontSize: 13, color: colors.ink, flex: 1 },
-  errorText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.red, textAlign: 'center', marginTop: 12 },
 });

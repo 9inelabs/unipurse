@@ -1,55 +1,168 @@
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { useCallback } from 'react';
+import {
+  View,
+  Text,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Pressable,
+  ActivityIndicator,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
-import {
-  DASHBOARD_SUMMARY,
-  MOCK_CIRCLES,
-  MOCK_ACTIVITY,
-  formatNaira,
-  formatNairaK,
-} from '../data/dashboardMockData';
+import { useProfile } from '../lib/useProfile';
+import { useDashboard } from '../lib/useDashboard';
+import { formatNaira, formatNairaK } from '../data/dashboardMockData';
+
+function getInitials(firstName, lastName) {
+  const a = (firstName?.[0] || '').toUpperCase();
+  const b = (lastName?.[0] || '').toUpperCase();
+  return (a + b) || '?';
+}
+
+function formatTodayDate() {
+  const d = new Date();
+  return d.toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+}
+
+function formatMonthLabel() {
+  return new Date().toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+}
+
+function formatDateShort(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+}
 
 // ─── Main screen ─────────────────────────────────────────────────────────────
 export default function Dashboard() {
+  const { profile } = useProfile();
+  const { circles, stats, activity, loading, refresh } = useDashboard();
+
+  // Re-fetch every time this screen comes back into focus
+  // (e.g. after creating a new circle in the wizard).
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh])
+  );
+
+  // First-time load — nothing in state yet
+  if (loading && !stats) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.centerFill}>
+          <ActivityIndicator size="small" color={colors.green} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Empty state — user has no circles yet
+  if (circles.length === 0) {
+    return <EmptyDashboard profile={profile} />;
+  }
+
+  // Real data
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Header />
-        <HeroCard />
-        <UpcomingAlert />
-        <ProtectionRow />
-        <CirclesSection />
-        <ActivitySection />
+        <Header profile={profile} stats={stats} />
+        <HeroCard stats={stats} />
+        {stats.upcomingAmount > 0 && <UpcomingAlert stats={stats} />}
+        <ProtectionRow stats={stats} />
+        <CirclesSection circles={circles} />
+        <ActivitySection activity={activity} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+// ─── Empty state ─────────────────────────────────────────────────────────────
+function EmptyDashboard({ profile }) {
+  const navigation = useNavigation();
+  const initials = profile ? getInitials(profile.first_name, profile.last_name) : '';
+  const firstName = profile?.first_name || '';
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            {profile?.profile_photo_url ? (
+              <Image source={{ uri: profile.profile_photo_url }} style={styles.avatar} />
+            ) : (
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{initials}</Text>
+              </View>
+            )}
+            <View>
+              <Text style={styles.headerDate}>{formatTodayDate()}</Text>
+              {profile && <Text style={styles.headerGreeting}>Hey, {firstName}</Text>}
+            </View>
+          </View>
+          <Pressable style={styles.bellBtn}>
+            <Feather name="bell" size={16} color={colors.ink} />
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.emptyWrap}>
+        <View style={styles.emptyIcon}>
+          <Feather name="users" size={56} color={colors.green} />
+        </View>
+        <Text style={styles.emptyTitle}>Start your first circle</Text>
+        <Text style={styles.emptyBody}>
+          Save together and get paid out one at a time. Invite friends or family to a circle and watch your goal grow.
+        </Text>
+        <Pressable
+          onPress={() => navigation.navigate('CreateCircle')}
+          style={styles.emptyCTA}
+        >
+          <Feather name="plus" size={18} color={colors.ink} />
+          <Text style={styles.emptyCTAText}>Create a circle</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
 // ─── 1. Header ───────────────────────────────────────────────────────────────
-function Header() {
-  const s = DASHBOARD_SUMMARY;
+function Header({ profile, stats }) {
+  const initials = profile ? getInitials(profile.first_name, profile.last_name) : '';
+  const firstName = profile?.first_name || '';
+
   return (
     <View style={styles.header}>
       <View style={styles.headerLeft}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{s.userInitials}</Text>
-        </View>
+        {profile?.profile_photo_url ? (
+          <Image source={{ uri: profile.profile_photo_url }} style={styles.avatar} />
+        ) : (
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initials}</Text>
+          </View>
+        )}
         <View>
-          <Text style={styles.headerDate}>{s.todayDate}</Text>
-          <Text style={styles.headerGreeting}>Hey, {s.userName}</Text>
+          <Text style={styles.headerDate}>{formatTodayDate()}</Text>
+          {profile && <Text style={styles.headerGreeting}>Hey, {firstName}</Text>}
         </View>
       </View>
       <Pressable style={styles.bellBtn}>
         <Feather name="bell" size={16} color={colors.ink} />
-        {s.notificationCount > 0 && (
+        {stats.notificationCount > 0 && (
           <View style={styles.bellBadge}>
-            <Text style={styles.bellBadgeText}>{s.notificationCount}</Text>
+            <Text style={styles.bellBadgeText}>{stats.notificationCount}</Text>
           </View>
         )}
       </Pressable>
@@ -57,9 +170,8 @@ function Header() {
   );
 }
 
-// ─── 2. Hero Card (Contributed this month) ───────────────────────────────────
-function HeroCard() {
-  const s = DASHBOARD_SUMMARY;
+// ─── 2. Hero Card ────────────────────────────────────────────────────────────
+function HeroCard({ stats }) {
   return (
     <LinearGradient
       colors={['#1a1a1a', '#2a2a2a', '#3a6243', '#74ff5e']}
@@ -68,91 +180,86 @@ function HeroCard() {
       end={{ x: 1, y: 1 }}
       style={styles.heroCard}
     >
-      {/* Top row: label + month pill */}
       <View style={styles.heroTopRow}>
         <Text style={styles.heroLabel}>CONTRIBUTED THIS MONTH</Text>
         <View style={styles.heroMonthPill}>
           <View style={styles.heroMonthDot} />
-          <Text style={styles.heroMonthText}>{s.monthLabel}</Text>
+          <Text style={styles.heroMonthText}>{formatMonthLabel()}</Text>
         </View>
       </View>
 
-      {/* Big amount */}
       <View style={styles.heroAmountRow}>
         <Text style={styles.heroCurrency}>₦</Text>
-        <Text style={styles.heroAmount}>{formatNaira(s.contributedThisMonth)}</Text>
+        <Text style={styles.heroAmount}>{formatNaira(stats.contributedThisMonth)}</Text>
         <Text style={styles.heroDecimals}>.00</Text>
       </View>
 
-      {/* Comparison row */}
       <View style={styles.heroComparisonRow}>
         <Text style={styles.heroComparisonText}>
-          Across {s.activeCircles} circles
+          Across {stats.activeCircles} {stats.activeCircles === 1 ? 'circle' : 'circles'}
         </Text>
-        <View style={styles.heroDeltaPill}>
-          <Feather name="trending-up" size={10} color={colors.green} />
-          <Text style={styles.heroDeltaText}>+₦{formatNaira(s.vsLastMonth)}</Text>
-        </View>
-        <Text style={styles.heroVsText}>vs April</Text>
+        {stats.vsLastMonth > 0 && (
+          <>
+            <View style={styles.heroDeltaPill}>
+              <Feather name="trending-up" size={10} color={colors.green} />
+              <Text style={styles.heroDeltaText}>+₦{formatNaira(stats.vsLastMonth)}</Text>
+            </View>
+            <Text style={styles.heroVsText}>vs last month</Text>
+          </>
+        )}
       </View>
 
-      {/* Divider */}
       <View style={styles.heroDivider} />
 
-      {/* 3 stat columns */}
       <View style={styles.heroStatsRow}>
         <View style={styles.heroStatCol}>
           <Text style={styles.heroStatLabel}>ACTIVE CIRCLES</Text>
-          <Text style={styles.heroStatValue}>{s.activeCircles}</Text>
+          <Text style={styles.heroStatValue}>{stats.activeCircles}</Text>
           <Text style={styles.heroStatSub}>
-            {s.leadingCount} leading · {s.memberCount} member
+            {stats.leadingCount} leading · {stats.memberCount} member
           </Text>
         </View>
 
         <View style={[styles.heroStatCol, { alignItems: 'center' }]}>
           <Text style={styles.heroStatLabel}>NEXT PAYOUT</Text>
           <Text style={[styles.heroStatValue, { color: colors.green }]}>
-            ₦{formatNaira(s.nextPayoutAmount)}
+            ₦{formatNaira(stats.nextPayoutAmount)}
           </Text>
           <Text style={styles.heroStatSub}>
-            {s.nextPayoutDate} · {s.nextPayoutDaysLeft} days
+            {stats.nextPayoutDate
+              ? `${formatDateShort(stats.nextPayoutDate)} · ${stats.nextPayoutDaysLeft} days`
+              : 'No upcoming payout'}
           </Text>
         </View>
 
         <View style={[styles.heroStatCol, { alignItems: 'flex-end' }]}>
           <Text style={styles.heroStatLabel}>ON-TIME RATE</Text>
           <Text style={[styles.heroStatValue, { color: colors.amber }]}>
-            {s.onTimeRate}%
+            {stats.onTimeRate}%
           </Text>
-          <Text style={styles.heroStatSub}>Trust score {s.trustScore}</Text>
+          <Text style={styles.heroStatSub}>Trust score {stats.trustScore}</Text>
         </View>
       </View>
     </LinearGradient>
   );
 }
 
-// ─── 3. Upcoming Alert (amber pay-early card) ────────────────────────────────
-function UpcomingAlert() {
-  const s = DASHBOARD_SUMMARY;
+function UpcomingAlert({ stats }) {
   return (
     <View style={styles.upcomingCard}>
       <View style={{ flex: 1 }}>
         <View style={styles.upcomingDuePill}>
           <Feather name="clock" size={9} color={colors.ink} />
-          <Text style={styles.upcomingDueText}>
-            DUE IN {s.upcomingDaysLeft} DAYS
-          </Text>
+          <Text style={styles.upcomingDueText}>DUE IN {stats.upcomingDaysLeft} DAYS</Text>
         </View>
-        <Text style={styles.upcomingName}>{s.upcomingCircleName}</Text>
+        <Text style={styles.upcomingName}>{stats.upcomingCircleName}</Text>
         <Text style={styles.upcomingMeta}>
-          Round {s.upcomingRound} · {s.upcomingDate} · auto debit
+          Round {stats.upcomingRound} · {formatDateShort(stats.upcomingDate)} · auto debit
         </Text>
       </View>
 
       <View style={styles.upcomingRight}>
-        <Text style={styles.upcomingAmount}>
-          ₦{formatNaira(s.upcomingAmount)}
-        </Text>
+        <Text style={styles.upcomingAmount}>₦{formatNaira(stats.upcomingAmount)}</Text>
         <Pressable style={styles.payEarlyBtn}>
           <Text style={styles.payEarlyText}>Pay early</Text>
           <Feather name="arrow-right" size={11} color={colors.amber} />
@@ -162,9 +269,7 @@ function UpcomingAlert() {
   );
 }
 
-// ─── 4. Protection Row ───────────────────────────────────────────────────────
-function ProtectionRow() {
-  const s = DASHBOARD_SUMMARY;
+function ProtectionRow({ stats }) {
   return (
     <Pressable style={styles.protectionRow}>
       <View style={styles.protectionIconBox}>
@@ -173,7 +278,7 @@ function ProtectionRow() {
       <View style={{ flex: 1 }}>
         <Text style={styles.protectionTitle}>Your protection</Text>
         <Text style={styles.protectionSub}>
-          Pool: ₦{formatNaira(s.protectionPool)} · Backed by {s.protectionBackedBy}
+          Pool: ₦{formatNaira(stats.protectionPool)} · Backed by {stats.protectionBackedBy}
         </Text>
       </View>
       <Feather name="chevron-right" size={18} color={colors.ink3} />
@@ -181,8 +286,7 @@ function ProtectionRow() {
   );
 }
 
-// ─── 5. Circles Section ──────────────────────────────────────────────────────
-function CirclesSection() {
+function CirclesSection({ circles }) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
@@ -192,7 +296,7 @@ function CirclesSection() {
         </Pressable>
       </View>
 
-      {MOCK_CIRCLES.map((circle) => (
+      {circles.map((circle) => (
         <CircleCard key={circle.id} circle={circle} />
       ))}
     </View>
@@ -201,85 +305,80 @@ function CirclesSection() {
 
 function CircleCard({ circle }) {
   const progressPct = Math.min(
-    (circle.progressCurrent / circle.progressTotal) * 100,
+    (circle.progressCurrent / Math.max(circle.progressTotal, 1)) * 100,
     100
   );
 
-  // Pick a colour for the status text + icon
+  // Derive status badge from the circle's status + the current user's role/slot
   let statusColor = colors.ink3;
-  let StatusIcon = null;
-  if (circle.status === 'your-turn') {
-    statusColor = colors.amberD;
-    StatusIcon = <Feather name="clock" size={10} color={statusColor} />;
-  } else if (circle.status === 'paid') {
-    statusColor = colors.greenD;
-    StatusIcon = <Feather name="check-circle" size={10} color={statusColor} />;
-  } else if (circle.status === 'ended') {
+  let statusLabel = `Round ${circle.current_round || 1} of ${circle.member_limit}`;
+  let StatusIcon = <Feather name="clock" size={10} color={statusColor} />;
+
+  if (circle.status === 'completed') {
     statusColor = colors.blueD;
+    statusLabel = 'Circle Ended';
     StatusIcon = <Feather name="check" size={10} color={statusColor} />;
+  } else if (circle.status === 'forming') {
+    statusColor = colors.ink3;
+    statusLabel = 'Forming · invite members';
+    StatusIcon = <Feather name="users" size={10} color={statusColor} />;
+  } else if (circle.mySlot && circle.mySlot === circle.current_round) {
+    statusColor = colors.amberD;
+    statusLabel = 'Your turn';
+    StatusIcon = <Feather name="clock" size={10} color={statusColor} />;
   }
+
+  const isCompleted = circle.status === 'completed';
 
   return (
     <Pressable style={styles.circleCard}>
-      {/* Top section: name + role badge */}
       <View style={styles.circleTopRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.circleName}>{circle.name}</Text>
           <View style={styles.circleMetaRow}>
             <Text style={styles.circleRound}>
-              Round {circle.round} of {circle.totalRounds}
+              Round {circle.current_round || 1} of {circle.member_limit}
             </Text>
-            <AvatarStack
-              members={circle.members}
-              extra={circle.extraMembers}
-            />
+            <AvatarStack members={circle.members} extra={circle.extraMembers} />
           </View>
         </View>
-        <RoleBadge role={circle.role} />
+        <RoleBadge role={circle.myRole} />
       </View>
 
-      {/* Progress bar + amount */}
       <View style={styles.circleProgressRow}>
         <View style={styles.progressBarBg}>
-          <View
-            style={[styles.progressBarFill, { width: `${progressPct}%` }]}
-          />
+          <View style={[styles.progressBarFill, { width: `${progressPct}%` }]} />
         </View>
         <Text style={styles.circleProgressAmount}>
-          <Text style={{ color: colors.ink }}>
-            {formatNairaK(circle.progressCurrent)}
-          </Text>
-          <Text style={{ color: colors.ink3 }}>
-            {' '}/ {formatNairaK(circle.progressTotal)}
-          </Text>
+          <Text style={{ color: colors.ink }}>{formatNairaK(circle.progressCurrent)}</Text>
+          <Text style={{ color: colors.ink3 }}> / {formatNairaK(circle.progressTotal)}</Text>
         </Text>
       </View>
 
-      {/* Dashed divider */}
       <View style={styles.dashedDivider} />
 
-      {/* Footer: status + slot info */}
       <View style={styles.circleFooter}>
         <View style={styles.circleStatusBox}>
           {StatusIcon}
-          <Text style={[styles.circleStatusText, { color: statusColor }]}>
-            {circle.statusLabel}
-          </Text>
+          <Text style={[styles.circleStatusText, { color: statusColor }]}>{statusLabel}</Text>
         </View>
-        {circle.allPaid ? (
+        {isCompleted ? (
           <Text style={styles.circleSlotText}>ALL PAID</Text>
-        ) : (
+        ) : circle.mySlot ? (
           <Text style={styles.circleSlotText}>
-            SLOT #{circle.slot} · ₦{formatNaira(circle.slotAmount)}
+            SLOT #{circle.mySlot} · ₦
+            {formatNaira(Number(circle.contribution_amount) * circle.member_limit)}
           </Text>
+        ) : (
+          <Text style={styles.circleSlotText}>SLOT NOT ASSIGNED</Text>
         )}
       </View>
     </Pressable>
   );
 }
 
-// Small reusable: stack of overlapping member avatars
 function AvatarStack({ members, extra }) {
+  if (!members || members.length === 0) return null;
   return (
     <View style={styles.avatarStack}>
       {members.map((m, i) => (
@@ -298,15 +397,11 @@ function AvatarStack({ members, extra }) {
   );
 }
 
-// Small reusable: LEADING/MEMBER pill
 function RoleBadge({ role }) {
-  const isLeading = role === 'leading';
+  const isLeading = role === 'leader';
   return (
     <View
-      style={[
-        styles.roleBadge,
-        isLeading ? styles.roleBadgeLeading : styles.roleBadgeMember,
-      ]}
+      style={[styles.roleBadge, isLeading ? styles.roleBadgeLeading : styles.roleBadgeMember]}
     >
       <Text
         style={[
@@ -320,8 +415,7 @@ function RoleBadge({ role }) {
   );
 }
 
-// ─── 6. Activity Section ─────────────────────────────────────────────────────
-function ActivitySection() {
+function ActivitySection({ activity }) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
@@ -331,21 +425,22 @@ function ActivitySection() {
         </Pressable>
       </View>
 
-      <View style={styles.activityCard}>
-        {MOCK_ACTIVITY.map((item, i) => (
-          <ActivityRow
-            key={item.id}
-            item={item}
-            isLast={i === MOCK_ACTIVITY.length - 1}
-          />
-        ))}
-      </View>
+      {activity.length === 0 ? (
+        <View style={styles.activityEmpty}>
+          <Text style={styles.activityEmptyText}>No activity yet</Text>
+        </View>
+      ) : (
+        <View style={styles.activityCard}>
+          {activity.map((item, i) => (
+            <ActivityRow key={item.id} item={item} isLast={i === activity.length - 1} />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
 
 function ActivityRow({ item, isLast }) {
-  // Per-type icon + background tint
   let iconName = 'arrow-down-left';
   let iconBg = colors.greenSub;
   let iconColor = colors.greenD;
@@ -360,24 +455,16 @@ function ActivityRow({ item, isLast }) {
     iconColor = colors.blueD;
   }
 
-  const amountColor =
-    item.sign === 'positive' ? colors.greenD : colors.ink;
+  const amountColor = item.sign === 'positive' ? colors.greenD : colors.ink;
   const amountPrefix = item.sign === 'positive' ? '+ ' : '- ';
 
   return (
-    <View
-      style={[
-        styles.activityRow,
-        !isLast && styles.activityRowBorder,
-      ]}
-    >
+    <View style={[styles.activityRow, !isLast && styles.activityRowBorder]}>
       <View style={[styles.activityIconBox, { backgroundColor: iconBg }]}>
         <Feather name={iconName} size={16} color={iconColor} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.activityTitle} numberOfLines={1}>
-          {item.title}
-        </Text>
+        <Text style={styles.activityTitle} numberOfLines={1}>{item.title}</Text>
         <Text style={styles.activitySub}>{item.subtitle}</Text>
       </View>
       <View style={styles.activityRight}>
@@ -390,497 +477,141 @@ function ActivityRow({ item, isLast }) {
   );
 }
 
-// ─── Styles ─────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  centerFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scrollContent: { paddingHorizontal: 20, paddingBottom: 40, paddingTop: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg },
+  avatarText: { fontFamily: fonts.heading, fontSize: 13, color: colors.ink },
+  headerDate: { fontFamily: fonts.bodyRegular, fontSize: 11, color: '#c3c3c3', marginBottom: 2 },
+  headerGreeting: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink },
+  bellBtn: { width: 36, height: 36, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  bellBadge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: colors.bg },
+  bellBadgeText: { fontFamily: fonts.bodyBold, fontSize: 9, color: '#fff' },
 
-  // ─── Header ───
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.green,
+  /* Empty state */
+  emptyWrap: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.bg,
+    paddingHorizontal: 32,
+    paddingBottom: 80,
   },
-  avatarText: {
-    fontFamily: fonts.heading,
-    fontSize: 13,
-    color: colors.ink,
-  },
-  headerDate: {
-    fontFamily: fonts.bodyRegular,
-    fontSize: 11,
-    color: '#c3c3c3',
-    marginBottom: 2,
-  },
-  headerGreeting: {
-    fontFamily: fonts.heading,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  bellBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+  emptyIcon: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: colors.greenSub,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  bellBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.red,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    borderWidth: 2,
-    borderColor: colors.bg,
-  },
-  bellBadgeText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 9,
-    color: '#fff',
-  },
-
-  // ─── Hero Card ───
-  heroCard: {
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 12,
-    overflow: 'hidden',
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  heroLabel: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 11,
-    color: colors.ink3,
-    letterSpacing: 0.6,
-  },
-  heroMonthPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: 'rgba(229,255,225,0.34)',
-    borderWidth: 0.5,
-    borderColor: colors.greenD,
-  },
-  heroMonthDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.green,
-  },
-  heroMonthText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 11,
-    color: colors.green,
-  },
-  heroAmountRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    marginBottom: 8,
-  },
-  heroCurrency: {
-    fontFamily: fonts.heading,
-    fontSize: 16,
-    color: colors.ink3,
-    marginBottom: 4,
-    marginRight: 2,
-  },
-  heroAmount: {
-    fontFamily: fonts.heading,
-    fontSize: 36,
-    color: '#fff',
-    letterSpacing: -1.5,
-    lineHeight: 38,
-  },
-  heroDecimals: {
-    fontFamily: fonts.heading,
-    fontSize: 14,
-    color: colors.ink3,
-    marginBottom: 6,
-  },
-  heroComparisonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-    marginBottom: 18,
-  },
-  heroComparisonText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    color: colors.ink3,
-  },
-  heroDeltaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  heroDeltaText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 11,
-    color: colors.green,
-  },
-  heroVsText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 9,
-    color: colors.ink3,
-  },
-  heroDivider: {
-    height: 0.5,
-    backgroundColor: 'rgba(217,217,217,0.3)',
     marginBottom: 20,
   },
-  heroStatsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  heroStatCol: {
-    flex: 1,
-  },
-  heroStatLabel: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 9,
-    color: colors.ink3,
-    letterSpacing: 0.4,
-    marginBottom: 6,
-  },
-  heroStatValue: {
+  emptyTitle: {
     fontFamily: fonts.heading,
-    fontSize: 16,
-    color: '#fff',
-    marginBottom: 2,
-  },
-  heroStatSub: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 10,
-    color: colors.ink3,
-  },
-
-  // ─── Upcoming Alert ───
-  upcomingCard: {
-    backgroundColor: colors.amber,
-    borderRadius: 18,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  upcomingDuePill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 20,
-    backgroundColor: '#d2ac63',
+    fontSize: 22,
+    color: colors.ink,
+    textAlign: 'center',
     marginBottom: 8,
   },
-  upcomingDueText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 8,
-    color: colors.ink,
-    letterSpacing: 0.7,
-  },
-  upcomingName: {
-    fontFamily: fonts.heading,
-    fontSize: 16,
-    color: colors.ink,
-    marginBottom: 2,
-  },
-  upcomingMeta: {
+  emptyBody: {
     fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    color: colors.ink3,
+    fontSize: 13,
+    color: colors.ink2,
+    textAlign: 'center',
+    lineHeight: 19,
+    marginBottom: 24,
   },
-  upcomingRight: {
-    alignItems: 'flex-end',
+  emptyCTA: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: colors.green,
   },
-  upcomingAmount: {
-    fontFamily: fonts.heading,
+  emptyCTAText: {
+    fontFamily: fonts.bodySemiBold,
     fontSize: 15,
     color: colors.ink,
   },
-  payEarlyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    backgroundColor: colors.ink,
-    borderRadius: 14,
-  },
-  payEarlyText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 11,
-    color: colors.amber,
-  },
 
-  // ─── Protection Row ───
-  protectionRow: {
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#ededed',
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 18,
-  },
-  protectionIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#e9fff4',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  protectionTitle: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 13,
-    color: colors.ink,
-    marginBottom: 2,
-  },
-  protectionSub: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    color: colors.ink3,
-  },
+  heroCard: { borderRadius: 20, padding: 18, marginBottom: 12, overflow: 'hidden' },
+  heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  heroLabel: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink3, letterSpacing: 0.6 },
+  heroMonthPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: 'rgba(229,255,225,0.34)', borderWidth: 0.5, borderColor: colors.greenD },
+  heroMonthDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.green },
+  heroMonthText: { fontFamily: fonts.bodySemiBold, fontSize: 11, color: colors.green },
+  heroAmountRow: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 8 },
+  heroCurrency: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink3, marginBottom: 4, marginRight: 2 },
+  heroAmount: { fontFamily: fonts.heading, fontSize: 36, color: '#fff', letterSpacing: -1.5, lineHeight: 38 },
+  heroDecimals: { fontFamily: fonts.heading, fontSize: 14, color: colors.ink3, marginBottom: 6 },
+  heroComparisonRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 18 },
+  heroComparisonText: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
+  heroDeltaPill: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  heroDeltaText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.green },
+  heroVsText: { fontFamily: fonts.bodyMedium, fontSize: 9, color: colors.ink3 },
+  heroDivider: { height: 0.5, backgroundColor: 'rgba(217,217,217,0.3)', marginBottom: 20 },
+  heroStatsRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  heroStatCol: { flex: 1 },
+  heroStatLabel: { fontFamily: fonts.bodyBold, fontSize: 9, color: colors.ink3, letterSpacing: 0.4, marginBottom: 6 },
+  heroStatValue: { fontFamily: fonts.heading, fontSize: 16, color: '#fff', marginBottom: 2 },
+  heroStatSub: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink3 },
 
-  // ─── Section common ───
-  section: {
-    marginBottom: 20,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  sectionLink: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 12,
-    color: colors.green,
-    textDecorationLine: 'underline',
-  },
+  upcomingCard: { backgroundColor: colors.amber, borderRadius: 18, padding: 14, flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  upcomingDuePill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20, backgroundColor: '#d2ac63', marginBottom: 8 },
+  upcomingDueText: { fontFamily: fonts.bodyBold, fontSize: 8, color: colors.ink, letterSpacing: 0.7 },
+  upcomingName: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink, marginBottom: 2 },
+  upcomingMeta: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
+  upcomingRight: { alignItems: 'flex-end', gap: 8 },
+  upcomingAmount: { fontFamily: fonts.heading, fontSize: 15, color: colors.ink },
+  payEarlyBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.ink, borderRadius: 14 },
+  payEarlyText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.amber },
 
-  // ─── Circle Card ───
-  circleCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    borderWidth: 0.5,
-    borderColor: colors.border,
-    padding: 14,
-    marginBottom: 8,
-  },
-  circleTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 10,
-  },
-  circleName: {
-    fontFamily: fonts.heading,
-    fontSize: 16,
-    color: colors.ink,
-    marginBottom: 5,
-  },
-  circleMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  circleRound: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    color: colors.ink3,
-  },
-  avatarStack: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  miniAvatar: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.surface,
-  },
-  miniAvatarText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 9,
-    color: colors.ink,
-  },
-  avatarStackPlus: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    color: colors.ink3,
-    marginLeft: 2,
-  },
+  protectionRow: { backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: '#ededed', padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
+  protectionIconBox: { width: 38, height: 38, borderRadius: 10, backgroundColor: '#e9fff4', alignItems: 'center', justifyContent: 'center' },
+  protectionTitle: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink, marginBottom: 2 },
+  protectionSub: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
 
-  // Role badge
-  roleBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
-    borderWidth: 0.5,
-  },
-  roleBadgeLeading: {
-    backgroundColor: '#fffae8',
-    borderColor: '#ffd480',
-  },
-  roleBadgeMember: {
-    backgroundColor: '#ededed',
-    borderColor: '#bfbfbf',
-  },
-  roleBadgeText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 9,
-    letterSpacing: 0.4,
-  },
+  section: { marginBottom: 20 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  sectionTitle: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink },
+  sectionLink: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.green, textDecorationLine: 'underline' },
 
-  // Progress bar
-  circleProgressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 14,
-  },
-  progressBarBg: {
-    flex: 1,
-    height: 3,
-    backgroundColor: '#e9e9e9',
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: colors.amber,
-    borderRadius: 2,
-  },
-  circleProgressAmount: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 10,
-  },
+  circleCard: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 0.5, borderColor: colors.border, padding: 14, marginBottom: 8 },
+  circleTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
+  circleName: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink, marginBottom: 5 },
+  circleMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  circleRound: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
+  avatarStack: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  miniAvatar: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.surface },
+  miniAvatarText: { fontFamily: fonts.bodyBold, fontSize: 9, color: colors.ink },
+  avatarStackPlus: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3, marginLeft: 2 },
+  roleBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4, borderWidth: 0.5 },
+  roleBadgeLeading: { backgroundColor: '#fffae8', borderColor: '#ffd480' },
+  roleBadgeMember: { backgroundColor: '#ededed', borderColor: '#bfbfbf' },
+  roleBadgeText: { fontFamily: fonts.bodyMedium, fontSize: 9, letterSpacing: 0.4 },
+  circleProgressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+  progressBarBg: { flex: 1, height: 3, backgroundColor: '#e9e9e9', borderRadius: 2, overflow: 'hidden' },
+  progressBarFill: { height: '100%', backgroundColor: colors.amber, borderRadius: 2 },
+  circleProgressAmount: { fontFamily: fonts.bodyMedium, fontSize: 10 },
+  dashedDivider: { height: 1, borderBottomWidth: 1, borderColor: colors.border, borderStyle: 'dashed', marginBottom: 12 },
+  circleFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  circleStatusBox: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  circleStatusText: { fontFamily: fonts.bodySemiBold, fontSize: 11 },
+  circleSlotText: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink },
 
-  dashedDivider: {
-    height: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
-    marginBottom: 12,
-  },
-
-  circleFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  circleStatusBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  circleStatusText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 11,
-  },
-  circleSlotText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 10,
-    color: colors.ink,
-  },
-
-  // ─── Activity card ───
-  activityCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 0.5,
-    borderColor: colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  activityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-  },
-  activityRowBorder: {
-    borderBottomWidth: 0.5,
-    borderBottomColor: colors.border,
-  },
-  activityIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activityTitle: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-    color: colors.ink,
-    marginBottom: 4,
-  },
-  activitySub: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    color: colors.ink3,
-  },
-  activityRight: {
-    alignItems: 'flex-end',
-  },
-  activityAmount: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 13,
-    marginBottom: 4,
-  },
-  activityStatus: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 10,
-    color: colors.ink3,
-    letterSpacing: 0.5,
-  },
+  activityCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 0.5, borderColor: colors.border, paddingHorizontal: 10, paddingVertical: 6 },
+  activityEmpty: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 0.5, borderColor: colors.border, padding: 24, alignItems: 'center' },
+  activityEmptyText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3 },
+  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  activityRowBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.border },
+  activityIconBox: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  activityTitle: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink, marginBottom: 4 },
+  activitySub: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
+  activityRight: { alignItems: 'flex-end' },
+  activityAmount: { fontFamily: fonts.bodyBold, fontSize: 13, marginBottom: 4 },
+  activityStatus: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink3, letterSpacing: 0.5 },
 });
