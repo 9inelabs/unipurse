@@ -344,7 +344,7 @@ function LiveCalcCard({
           label="Insurance pool (10%)"
           value={formatNaira(insuranceCut, { negative: true })}
         />
-        <CalcRow label="Actual debit per member" value={formatNaira(debitPerMember)} />
+        <CalcRow label="Actual contribution per member" value={formatNaira(debitPerMember)} />
         <CalcRow label="Total pool per round" value={formatNaira(poolPerRound)} />
         <CalcRow
           label="Service fee on payout (2%)"

@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
+  Image,
   ScrollView,
   StyleSheet,
   Pressable,
@@ -57,6 +58,7 @@ function mapDbCircleToCard(circle, userId) {
   return {
     id: circle.id,
     name: circle.name,
+    avatarUrl: circle.avatar_url,
     memberCount,
     frequency: capitalizeCadence(circle.frequency),
     round,
@@ -106,6 +108,7 @@ export default function Circles({ navigation }) {
           start_date,
           next_contribution_date,
           created_at,
+          avatar_url,
           circle_members (user_id, role, slot_number)
         `
         )
@@ -290,9 +293,15 @@ export default function Circles({ navigation }) {
             })}
           </View>
 
-          {/* Circle cards */}
+          {/* Circle cards — tapping a card opens its detail screen */}
           {filteredCircles.map((circle) => (
-            <CircleCard key={circle.id} circle={circle} />
+            <CircleCard
+              key={circle.id}
+              circle={circle}
+              onPress={() =>
+                navigation.navigate('CircleDetail', { circleId: circle.id })
+              }
+            />
           ))}
 
           {/* Sub-empty state when the active filter has no matches */}
@@ -326,22 +335,36 @@ export default function Circles({ navigation }) {
 }
 
 // ─── Single circle card ─────────────────────────────────────────────────────
-function CircleCard({ circle }) {
+function CircleCard({ circle, onPress }) {
   const progressColor =
     circle.progressColor === 'green' ? colors.green : colors.amber;
 
   return (
-    <Pressable style={[styles.circleCard, circle.isDue && styles.circleCardDue]}>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.circleCard,
+        circle.isDue && styles.circleCardDue,
+        pressed && { opacity: 0.85 },
+      ]}
+    >
       {/* Top row: avatar + name + meta */}
       <View style={styles.cardTopRow}>
-        <LinearGradient
-          colors={['#74ff5e', '#1fbf75', '#2a8a6a']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.cardAvatar}
-        >
-          <Feather name="users" size={20} color={colors.ink} />
-        </LinearGradient>
+        {circle.avatarUrl ? (
+          <Image
+            source={{ uri: circle.avatarUrl }}
+            style={styles.cardAvatarImage}
+          />
+        ) : (
+          <LinearGradient
+            colors={['#74ff5e', '#1fbf75', '#2a8a6a']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.cardAvatar}
+          >
+            <Feather name="users" size={20} color={colors.ink} />
+          </LinearGradient>
+        )}
 
         <View style={{ flex: 1 }}>
           <View style={styles.cardNameRow}>
@@ -611,6 +634,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  cardAvatarImage: {
+    width: 45,
+    height: 45,
+    borderRadius: 12,
   },
   cardNameRow: {
     flexDirection: 'row',

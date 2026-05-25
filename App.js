@@ -21,6 +21,8 @@ import {
   Inter_500Medium,
   Inter_600SemiBold,
   Inter_700Bold,
+  Inter_800ExtraBold,
+  Inter_900Black,
 } from '@expo-google-fonts/inter';
 
 // Add to your imports at the top
@@ -118,6 +120,8 @@ import ConfirmPIN from './screens/ConfirmPIN';
 import CreateCircleStack from './screens/circles/CreateCircleStack';
 import JoinCircle from './screens/JoinCircle';
 import CircleInvitePreview from './screens/CircleInvitePreview';
+import CircleJoined from './screens/CircleJoined';
+import CircleDetail from './screens/CircleDetail';
 
 const Stack = createNativeStackNavigator();
 
@@ -130,6 +134,8 @@ export default function App() {
   Inter_500Medium,
   Inter_600SemiBold,
   Inter_700Bold,
+  Inter_800ExtraBold,
+  Inter_900Black,
   JetBrainsMono_400Regular, // ← NEW
   JetBrainsMono_500Medium,  // ← NEW
   JetBrainsMono_700Bold,    // ← NEW
@@ -174,6 +180,12 @@ export default function App() {
           <Stack.Screen name="CreateCircle" component={CreateCircleStack} />
           <Stack.Screen name="JoinCircle" component={JoinCircle} />
           <Stack.Screen name="CircleInvitePreview" component={CircleInvitePreview} />
+          <Stack.Screen
+  name="CircleJoined"
+  component={CircleJoined}
+  options={{ gestureEnabled: false }}
+/>
+          <Stack.Screen name="CircleDetail" component={CircleDetail} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

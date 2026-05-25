@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
+  Image,
   ScrollView,
   StyleSheet,
   Pressable,
@@ -18,9 +19,6 @@ import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { supabase } from '../lib/supabase';
 
-// Match the defaults from the Protection Policy step of the Create wizard.
-// When `insurance_rate` becomes a column on `circles`, replace these constants
-// with values from the row.
 const INSURANCE_RATE = 0.1;
 const SERVICE_FEE_RATE = 0.02;
 
@@ -87,7 +85,7 @@ export default function CircleInvitePreview({ navigation, route }) {
       try {
         if (!inviteCode) throw new Error('Missing invite code');
         const { data, error: rpcErr } = await supabase.rpc(
-          'lookup_circle_by_code',
+          'preview_circle_by_code',
           { p_code: inviteCode }
         );
         if (cancelled) return;
@@ -134,25 +132,23 @@ export default function CircleInvitePreview({ navigation, route }) {
       });
       if (rpcErr) throw rpcErr;
 
-      Alert.alert(
-        "You're in!",
-        `Welcome to ${circle.name}.`,
-        [
+      // Drop the join screens from the stack and show the success screen.
+      // Going back from CircleJoined will land on Dashboard (Circles tab).
+      navigation.reset({
+        index: 1,
+        routes: [
+          { name: 'Dashboard' },
           {
-            text: 'View Circle',
-            onPress: () => {
-              // Pop CircleInvitePreview + JoinCircle to land back on Circles tab.
-              // useFocusEffect on Circles.js refreshes the list automatically.
-              try {
-                navigation.pop(2);
-              } catch {
-                navigation.goBack();
-              }
+            name: 'CircleJoined',
+            params: {
+              circleName: circle.name,
+              yourSlot,
+              payoutAmount: netPayout,
+              payoutDate,
             },
           },
         ],
-        { cancelable: false }
-      );
+      });
     } catch (e) {
       console.error('Join failed:', e);
       Alert.alert(
@@ -191,14 +187,15 @@ export default function CircleInvitePreview({ navigation, route }) {
     );
   }
 
-  // Derived values
   const leaderName = circle.leader_name?.trim() || 'Unknown';
   const memberCount = Number(circle.member_count || 0);
   const memberLimit = Number(circle.member_limit || 0);
   const isFull = memberCount >= memberLimit;
   const contribution = Number(circle.contribution_amount || 0);
   const insuranceCut = contribution * INSURANCE_RATE;
-  const debit = contribution - insuranceCut;
+// Bank debits the FULL contribution; the insurance cut is withheld internally,
+  // not deducted from the debit itself.
+  const debit = contribution;
   const grossPayout = contribution * memberLimit;
   const serviceFee = grossPayout * SERVICE_FEE_RATE;
   const netPayout = grossPayout - serviceFee;
@@ -206,6 +203,9 @@ export default function CircleInvitePreview({ navigation, route }) {
   const payoutDate = getPayoutDate(circle.start_date, yourSlot, circle.frequency);
   const debitDayLabel = getDebitFrequencyLabel(circle.frequency, circle.start_date);
   const debitLabel = getDebitLabel(circle.frequency);
+
+  const trustScore = Number(circle.leader_trust_score || 0);
+  const completedCycles = Number(circle.leader_completed_cycles || 0);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -222,12 +222,12 @@ export default function CircleInvitePreview({ navigation, route }) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero card */}
+        {/* Hero card — smoother 4-stop gradient with diagonal direction */}
         <LinearGradient
-          colors={['#1a1a1a', '#2a2a2a', '#3a6243', '#74ff5e']}
-          locations={[0, 0.5, 0.9, 1.6]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0.4 }}
+          colors={['#1a1a1a', '#2d3a2d', '#4a8a4a', '#74ff5e']}
+          locations={[0, 0.4, 0.75, 1]}
+          start={{ x: 0, y: 0.1 }}
+          end={{ x: 1, y: 0.7 }}
           style={styles.heroCard}
         >
           <View style={styles.heroIcon}>
@@ -240,13 +240,23 @@ export default function CircleInvitePreview({ navigation, route }) {
 
         {/* Leader info */}
         <View style={styles.leaderBlock}>
-          <View style={styles.leaderAvatar}>
-            <Text style={styles.leaderAvatarText}>{getInitials(leaderName)}</Text>
-          </View>
+          {circle.leader_avatar_url ? (
+            <Image
+              source={{ uri: circle.leader_avatar_url }}
+              style={styles.leaderAvatarImage}
+            />
+          ) : (
+            <View style={styles.leaderAvatar}>
+              <Text style={styles.leaderAvatarText}>{getInitials(leaderName)}</Text>
+            </View>
+          )}
           <View style={styles.leaderPill}>
             <Text style={styles.leaderPillText}>LEADER</Text>
           </View>
           <Text style={styles.leaderName}>{`Led by ${leaderName}`}</Text>
+          <Text style={styles.leaderStats}>
+            {`Trust score ${trustScore} · ${completedCycles} completed cycle${completedCycles === 1 ? '' : 's'}`}
+          </Text>
         </View>
 
         {/* Info chips */}
@@ -258,7 +268,7 @@ export default function CircleInvitePreview({ navigation, route }) {
             </Text>
           </View>
           <View style={styles.chip}>
-            <Feather name="dollar-sign" size={11} color={colors.ink} />
+            <Text style={styles.chipNaira}>₦</Text>
             <Text style={styles.chipText}>
               {`${formatNaira(contribution)} / ${getFrequencyShort(circle.frequency)}`}
             </Text>
@@ -351,7 +361,6 @@ export default function CircleInvitePreview({ navigation, route }) {
         </View>
       </ScrollView>
 
-      {/* Sticky Join Circle button */}
       <View style={[styles.bottomButtonWrap, { bottom: insets.bottom + 16 }]}>
         <PrimaryButton
           label={
@@ -428,7 +437,6 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
 
-  // Header
   headerInline: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -467,7 +475,6 @@ const styles = StyleSheet.create({
 
   scrollContent: { paddingHorizontal: 20 },
 
-  // Hero card
   heroCard: {
     borderRadius: 18,
     paddingVertical: 32,
@@ -494,7 +501,6 @@ const styles = StyleSheet.create({
     letterSpacing: -1.5,
   },
 
-  // Leader block
   leaderBlock: {
     alignItems: 'center',
     paddingVertical: 20,
@@ -507,6 +513,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.greenSub || '#e5ffe1',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  leaderAvatarImage: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
   },
   leaderAvatarText: {
     fontFamily: fonts.bodyBold,
@@ -531,8 +542,13 @@ const styles = StyleSheet.create({
     color: colors.ink,
     marginTop: 4,
   },
+  leaderStats: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 10,
+    color: '#6c6c6c',
+    marginTop: -2,
+  },
 
-  // Info chips
   chipsRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -555,8 +571,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.ink,
   },
+  chipNaira: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 12,
+    color: colors.ink,
+    lineHeight: 12,
+  },
 
-  // Preview card
   previewCard: {
     borderRadius: 24,
     borderWidth: 0.5,
@@ -639,7 +660,6 @@ const styles = StyleSheet.create({
     color: '#1fbf75',
   },
 
-  // Agreement section
   agreementHeader: {
     fontFamily: fonts.bodyBold,
     fontSize: 11,
@@ -677,7 +697,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemiBold,
   },
 
-  // Sticky button
   bottomButtonWrap: {
     position: 'absolute',
     left: 20,
