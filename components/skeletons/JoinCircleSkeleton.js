@@ -1,0 +1,77 @@
+import { View, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Skeleton from '../Skeleton';
+import { colors } from '../../theme/colors';
+
+/**
+ * Skeleton for JoinCircle. Header + search bar + section title + suggested
+ * circle row placeholders.
+ */
+export default function JoinCircleSkeleton() {
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Skeleton width={36} height={36} borderRadius={12} />
+        <Skeleton width={140} height={20} borderRadius={4} />
+        <View style={{ width: 36 }} />
+      </View>
+
+      <View style={styles.body}>
+        {/* Search bar */}
+        <Skeleton
+          width="100%"
+          height={48}
+          borderRadius={14}
+          style={{ marginTop: 6 }}
+        />
+
+        {/* Section title */}
+        <Skeleton
+          width={160}
+          height={18}
+          borderRadius={4}
+          style={{ marginTop: 22 }}
+        />
+
+        {/* Suggested circle cards */}
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} style={styles.card}>
+            <Skeleton width={48} height={48} borderRadius={12} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <Skeleton width="55%" height={16} borderRadius={3} />
+              <Skeleton width="80%" height={11} borderRadius={3} />
+              <Skeleton width="40%" height={11} borderRadius={3} />
+            </View>
+            <Skeleton width={56} height={28} borderRadius={14} />
+          </View>
+        ))}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 12,
+  },
+  body: { paddingHorizontal: 20 },
+
+  card: {
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 0.5,
+    borderColor: colors.borderS,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+});

@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Pressable,
-  ActivityIndicator,
   Alert,
   Share,
 } from 'react-native';
@@ -15,6 +14,7 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import PrimaryButton from '../components/PrimaryButton';
+import Skeleton from '../components/Skeleton';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { supabase } from '../lib/supabase';
@@ -161,12 +161,103 @@ export default function CircleInvitePreview({ navigation, route }) {
     }
   };
 
+  /* ───────────────────────── Skeleton loading state ─────────────────────────
+     Mirrors every section of the real screen so nothing shifts when data lands.
+     Header renders immediately (no data needed). Bottom button gets its own
+     skeleton bar so the floating CTA area isn't blank. */
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <HeaderBar onBack={() => navigation.goBack()} title="Circle Invite" />
-        <View style={styles.loaderWrap}>
-          <ActivityIndicator size="large" color={colors.ink} />
+
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: insets.bottom + 100 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Hero card skeleton */}
+          <Skeleton width="100%" height={104} borderRadius={18} />
+
+          {/* Leader block skeleton — centered, matches paddingVertical: 20 */}
+          <View style={styles.leaderBlock}>
+            <Skeleton width={36} height={36} borderRadius={18} />
+            <Skeleton
+              width={56}
+              height={16}
+              borderRadius={8}
+              style={{ marginTop: 6 }}
+            />
+            <Skeleton
+              width={150}
+              height={14}
+              borderRadius={4}
+              style={{ marginTop: 4 }}
+            />
+            <Skeleton width={200} height={11} borderRadius={3} />
+          </View>
+
+          {/* Chips row skeleton */}
+          <View style={styles.chipsRow}>
+            <Skeleton width={120} height={32} borderRadius={22} />
+            <Skeleton width={150} height={32} borderRadius={22} />
+          </View>
+
+          {/* Preview card skeleton */}
+          <View style={styles.previewCardSkeleton}>
+            <View style={styles.previewHeader}>
+              <View style={styles.previewHeaderLeft}>
+                <Skeleton width={32} height={32} borderRadius={10} />
+                <Skeleton
+                  width={160}
+                  height={13}
+                  borderRadius={3}
+                  style={{ flex: 0 }}
+                />
+              </View>
+              <Skeleton width={90} height={22} borderRadius={12} />
+            </View>
+
+            <View style={styles.previewRows}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={styles.previewRow}>
+                  <Skeleton width={150} height={11} borderRadius={3} />
+                  <Skeleton width={70} height={12} borderRadius={3} />
+                </View>
+              ))}
+              <View style={styles.previewRowDivider}>
+                <Skeleton width={160} height={13} borderRadius={3} />
+                <Skeleton width={100} height={16} borderRadius={3} />
+              </View>
+            </View>
+          </View>
+
+          {/* "YOU'RE AGREEING TO" header skeleton */}
+          <Skeleton
+            width={140}
+            height={11}
+            borderRadius={3}
+            style={{ marginBottom: 8 }}
+          />
+
+          {/* Agreement items skeleton — 5 items matching the real list */}
+          <View style={styles.agreementList}>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <View key={i} style={styles.agreementItem}>
+                <Skeleton width={22} height={22} borderRadius={6} />
+                <View style={{ flex: 1, gap: 5 }}>
+                  <Skeleton width="92%" height={12} borderRadius={3} />
+                  <Skeleton width="65%" height={12} borderRadius={3} />
+                </View>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+
+        {/* Bottom Join button skeleton — sits in the same spot as the real CTA */}
+        <View style={[styles.bottomButtonWrap, { bottom: insets.bottom + 16 }]}>
+          <Skeleton width="100%" height={54} borderRadius={16} />
         </View>
       </SafeAreaView>
     );
@@ -193,7 +284,7 @@ export default function CircleInvitePreview({ navigation, route }) {
   const isFull = memberCount >= memberLimit;
   const contribution = Number(circle.contribution_amount || 0);
   const insuranceCut = contribution * INSURANCE_RATE;
-// Bank debits the FULL contribution; the insurance cut is withheld internally,
+  // Bank debits the FULL contribution; the insurance cut is withheld internally,
   // not deducted from the debit itself.
   const debit = contribution;
   const grossPayout = contribution * memberLimit;
@@ -414,8 +505,6 @@ function AgreementItem({ children }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
 
-  loaderWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-
   errorWrap: {
     flex: 1,
     alignItems: 'center',
@@ -582,6 +671,15 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 0.5,
     borderColor: '#1fbf75',
+    padding: 15,
+    marginBottom: 24,
+  },
+  // Skeleton variant — same dimensions, neutral fill (no green tint while loading)
+  previewCardSkeleton: {
+    borderRadius: 24,
+    borderWidth: 0.5,
+    borderColor: '#d9d9d9',
+    backgroundColor: '#fff',
     padding: 15,
     marginBottom: 24,
   },

@@ -6,7 +6,6 @@ import {
   StyleSheet,
   Pressable,
   TextInput,
-  ActivityIndicator,
   Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { supabase } from '../lib/supabase';
+import Skeleton from '../components/Skeleton';
 
 function getInitials(name) {
   if (!name) return '??';
@@ -188,10 +188,13 @@ export default function JoinCircle({ navigation }) {
           )}
         </View>
 
+        {/* Loading: three skeleton result cards that mirror the real card shape */}
         {isLoadingList && (
-          <View style={styles.loaderWrap}>
-            <ActivityIndicator size="small" color={colors.ink3} />
-          </View>
+          <>
+            <SkeletonResultCard />
+            <SkeletonResultCard />
+            <SkeletonResultCard />
+          </>
         )}
 
         {!isLoadingList && listData.length === 0 && (
@@ -264,6 +267,52 @@ function CircleResultCard({ circle, onPress }) {
         </View>
       </View>
     </Pressable>
+  );
+}
+
+// Skeleton placeholder that mirrors CircleResultCard's structure precisely
+// so the layout doesn't shift when real data lands.
+function SkeletonResultCard() {
+  return (
+    <View style={styles.resultCard}>
+      <View style={styles.resultTopRow}>
+        <Skeleton width={42} height={42} borderRadius={14} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Skeleton width="55%" height={14} borderRadius={3} />
+          <Skeleton width="80%" height={11} borderRadius={3} />
+        </View>
+      </View>
+
+      <View style={styles.resultStatsRow}>
+        <View style={styles.statCol}>
+          <Skeleton
+            width={70}
+            height={12}
+            borderRadius={3}
+            style={{ marginBottom: 4 }}
+          />
+          <Skeleton width={60} height={9} borderRadius={3} />
+        </View>
+        <View style={[styles.statCol, { alignItems: 'center' }]}>
+          <Skeleton
+            width={56}
+            height={12}
+            borderRadius={3}
+            style={{ marginBottom: 4 }}
+          />
+          <Skeleton width={50} height={9} borderRadius={3} />
+        </View>
+        <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
+          <Skeleton
+            width={42}
+            height={12}
+            borderRadius={3}
+            style={{ marginBottom: 4 }}
+          />
+          <Skeleton width={32} height={9} borderRadius={3} />
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -352,7 +401,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
 
-  loaderWrap: { paddingVertical: 24, alignItems: 'center' },
   emptyWrap: {
     paddingVertical: 32,
     paddingHorizontal: 12,

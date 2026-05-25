@@ -20,6 +20,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import CircleDetailSkeleton from '../components/skeletons/CircleDetailSkeleton';
 
 const INSURANCE_RATE = 0.10;
 const SERVICE_FEE_RATE = 0.02;
@@ -168,13 +169,7 @@ export default function CircleDetail({ navigation, route }) {
 
   /* ───── loading / error ───── */
   if (loading) {
-    return (
-      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator color={colors.green} />
-        </View>
-      </SafeAreaView>
-    );
+    return <CircleDetailSkeleton />;
   }
   if (!circle) {
     return (

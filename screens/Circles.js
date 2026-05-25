@@ -19,6 +19,7 @@ import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { supabase } from '../lib/supabase';
 import { formatNaira, formatNairaK } from '../data/circlesMockData';
+import CirclesSkeleton from '../components/skeletons/CirclesSkeleton';
 
 const FILTERS = ['All', 'Leading', 'Member'];
 
@@ -193,9 +194,7 @@ export default function Circles({ navigation }) {
       </View>
 
       {loading ? (
-        <View style={styles.loaderWrap}>
-          <ActivityIndicator size="small" color={colors.ink} />
-        </View>
+        <CirclesSkeleton />
       ) : isEmpty ? (
         <View style={styles.emptyWrap}>
           <View style={styles.emptyIconWrap}>
