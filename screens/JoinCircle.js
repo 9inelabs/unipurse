@@ -1,0 +1,450 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  Pressable,
+  TextInput,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import { colors } from '../theme/colors';
+import { fonts } from '../theme/fonts';
+import { supabase } from '../lib/supabase';
+
+function getInitials(name) {
+  if (!name) return '??';
+  return name.trim().substring(0, 2).toUpperCase();
+}
+
+function shortLeader(fullName) {
+  if (!fullName || !fullName.trim()) return 'Unknown';
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]} ${parts[1][0]}.`;
+}
+
+function capitalizeCadence(c) {
+  if (c === 'weekly') return 'Weekly';
+  if (c === 'monthly') return 'Monthly';
+  if (c === 'daily') return 'Daily';
+  return c || '—';
+}
+
+function getCycleLabel(memberLimit, frequency) {
+  if (frequency === 'weekly') return `${memberLimit} wk`;
+  if (frequency === 'monthly') return `${memberLimit} mo`;
+  if (frequency === 'daily') return `${memberLimit} days`;
+  return `${memberLimit}`;
+}
+
+function formatNaira(n) {
+  return Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
+}
+
+export default function JoinCircle({ navigation }) {
+  // Read device safe-area insets so the absolute-positioned safety note
+  // sits above the gesture bar / nav buttons on any device.
+  const insets = useSafeAreaInsets();
+
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const [suggested, setSuggested] = useState([]);
+  const [loadingSuggested, setLoadingSuggested] = useState(true);
+  const [searching, setSearching] = useState(false);
+
+  const debounceRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await supabase.rpc('get_suggested_circles', {
+          p_limit: 5,
+        });
+        if (cancelled) return;
+        if (error) throw error;
+        setSuggested(data || []);
+      } catch (e) {
+        console.error('Failed to load suggested circles:', e);
+      } finally {
+        if (!cancelled) setLoadingSuggested(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!query.trim()) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    debounceRef.current = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.rpc('search_circles', {
+          p_query: query.trim(),
+          p_limit: 20,
+        });
+        if (error) throw error;
+        setResults(data || []);
+      } catch (e) {
+        console.error('Search failed:', e);
+        Alert.alert('Search error', e.message || 'Please try again.');
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [query]);
+
+  const handleSelectCircle = useCallback(
+    (circle) => {
+      navigation.navigate('CircleInvitePreview', { code: circle.invite_code });
+    },
+    [navigation]
+  );
+
+  const hasQuery = query.trim().length > 0;
+  const listData = hasQuery ? results : suggested;
+  const isLoadingList = hasQuery ? searching : loadingSuggested;
+
+  // Reserve enough space at the bottom of the scroll content so the safety
+  // note (which is absolute-positioned) never sits on top of the last card.
+  // safety note height ≈ 54, plus 16 base offset, plus the device inset.
+  const scrollBottomPadding = insets.bottom + 90;
+
+  return (
+    // Top edge only — bottom is handled manually below with insets.bottom
+    <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+        >
+          <Feather name="chevron-left" size={18} color={colors.ink} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Join a circle</Text>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: scrollBottomPadding },
+        ]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Search input */}
+        <View style={styles.searchInputRow}>
+          <Feather name="search" size={13} color={colors.ink3} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Enter circle code or invite link"
+            placeholderTextColor="#9b9b9b"
+            style={styles.searchInput}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+          />
+          {hasQuery && (
+            <Pressable onPress={() => setQuery('')} hitSlop={8}>
+              <Feather name="x" size={14} color={colors.ink3} />
+            </Pressable>
+          )}
+        </View>
+
+        {/* Tip (only when no query) */}
+        {!hasQuery && (
+          <View style={styles.tipBox}>
+            <Text style={styles.tipText}>
+              💡 Tip: ask the circle leader for a code or a unipurse.app/i/... link
+            </Text>
+          </View>
+        )}
+
+        {/* Section header */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionLabel}>
+            {hasQuery ? 'SEARCH RESULTS' : 'SUGGESTED FOR YOU'}
+          </Text>
+          {!hasQuery && (
+            <Text style={styles.sectionSubLabel}>Based on your contacts</Text>
+          )}
+        </View>
+
+        {isLoadingList && (
+          <View style={styles.loaderWrap}>
+            <ActivityIndicator size="small" color={colors.ink3} />
+          </View>
+        )}
+
+        {!isLoadingList && listData.length === 0 && (
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyText}>
+              {hasQuery
+                ? `No circles found for "${query.trim()}"`
+                : 'No circles available right now. Ask a leader for an invite code.'}
+            </Text>
+          </View>
+        )}
+
+        {!isLoadingList &&
+          listData.map((circle) => (
+            <CircleResultCard
+              key={circle.id}
+              circle={circle}
+              onPress={() => handleSelectCircle(circle)}
+            />
+          ))}
+      </ScrollView>
+
+      {/* Bottom safety note — pushed above the device gesture bar / nav buttons */}
+      <View style={[styles.safetyNote, { bottom: insets.bottom + 16 }]}>
+        <Feather name="shield" size={16} color={colors.greenD || '#1fbf75'} />
+        <Text style={styles.safetyText}>
+          Only join circles led by people you trust. UniPurse insures every cycle.
+        </Text>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function CircleResultCard({ circle, onPress }) {
+  return (
+    <Pressable onPress={onPress} style={styles.resultCard}>
+      <View style={styles.resultTopRow}>
+        <LinearGradient
+          colors={['#339dff', '#1568cc']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.resultAvatar}
+        >
+          <Text style={styles.resultAvatarText}>{getInitials(circle.name)}</Text>
+        </LinearGradient>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.resultName} numberOfLines={1}>
+            {circle.name}
+          </Text>
+          <Text style={styles.resultMeta} numberOfLines={1}>
+            {`Leader: ${shortLeader(circle.leader_name)} · ${circle.member_count} of ${circle.member_limit} members`}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.resultStatsRow}>
+        <View style={styles.statCol}>
+          <Text style={styles.statValue}>₦{formatNaira(circle.contribution_amount)}</Text>
+          <Text style={styles.statLabel}>CONTRIBUTION</Text>
+        </View>
+        <View style={[styles.statCol, { alignItems: 'center' }]}>
+          <Text style={styles.statValue}>{capitalizeCadence(circle.frequency)}</Text>
+          <Text style={styles.statLabel}>FREQUENCY</Text>
+        </View>
+        <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
+          <Text style={styles.statValue}>
+            {getCycleLabel(circle.member_limit, circle.frequency)}
+          </Text>
+          <Text style={styles.statLabel}>CYCLE</Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 16,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#ededed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    flex: 1,
+    fontFamily: fonts.heading,
+    fontSize: 18,
+    color: '#2a2a2a',
+    letterSpacing: -0.18,
+  },
+
+  scrollContent: { paddingHorizontal: 20 },
+
+  searchInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    borderWidth: 0.5,
+    borderColor: '#d9d9d9',
+    paddingHorizontal: 16,
+    height: 42,
+    marginBottom: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: fonts.bodyRegular,
+    fontSize: 13,
+    color: colors.ink,
+    padding: 0,
+  },
+
+  tipBox: {
+    backgroundColor: '#eaf3ff',
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    marginBottom: 18,
+  },
+  tipText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    color: '#6c6c6c',
+    lineHeight: 16,
+  },
+
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    marginTop: 4,
+  },
+  sectionLabel: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 10,
+    color: '#9b9b9b',
+    letterSpacing: 1.2,
+  },
+  sectionSubLabel: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 10,
+    color: '#9b9b9b',
+    letterSpacing: 0.6,
+  },
+
+  loaderWrap: { paddingVertical: 24, alignItems: 'center' },
+  emptyWrap: {
+    paddingVertical: 32,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
+    color: colors.ink3,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+
+  resultCard: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#ededed',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 10,
+  },
+  resultTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 8,
+  },
+  resultAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resultAvatarText: {
+    fontFamily: fonts.heading,
+    fontSize: 14,
+    color: '#fff',
+  },
+  resultName: {
+    fontFamily: fonts.heading,
+    fontSize: 14,
+    color: '#2a2a2a',
+    letterSpacing: -0.14,
+    marginBottom: 2,
+  },
+  resultMeta: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    color: '#6c6c6c',
+  },
+  resultStatsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingLeft: 52,
+    paddingTop: 6,
+  },
+  statCol: { flex: 1 },
+  statValue: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 12,
+    color: '#2a2a2a',
+    marginBottom: 2,
+  },
+  statLabel: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 9,
+    color: '#9b9b9b',
+    letterSpacing: 0.54,
+  },
+
+  // Bottom safety note — `bottom` is overridden in the JSX to use insets
+  safetyNote: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#e9fff4',
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: '#c9e6c4',
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  safetyText: {
+    flex: 1,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    color: '#2a2a2a',
+    lineHeight: 16,
+  },
+});

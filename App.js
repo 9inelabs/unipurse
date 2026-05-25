@@ -116,6 +116,8 @@ import Loading from './screens/Loading.js';
 import AccountCreated from './screens/AccountCreated.js';
 import ConfirmPIN from './screens/ConfirmPIN';
 import CreateCircleStack from './screens/circles/CreateCircleStack';
+import JoinCircle from './screens/JoinCircle';
+import CircleInvitePreview from './screens/CircleInvitePreview';
 
 const Stack = createNativeStackNavigator();
 
@@ -170,6 +172,8 @@ export default function App() {
           <Stack.Screen name="ConfirmPIN" component={ConfirmPIN} />
           <Stack.Screen name="Dashboard" component={MainTabs} />
           <Stack.Screen name="CreateCircle" component={CreateCircleStack} />
+          <Stack.Screen name="JoinCircle" component={JoinCircle} />
+          <Stack.Screen name="CircleInvitePreview" component={CircleInvitePreview} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

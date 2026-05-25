@@ -28,8 +28,6 @@ function slugify(s) {
   );
 }
 
-// Generates 6 random base36 chars. Using Date.now() seeds the prefix so two
-// rapid calls produce different codes even if Math.random() ever repeated.
 function randomCode() {
   const a = Math.random().toString(36).slice(2, 6);
   const b = Date.now().toString(36).slice(-3);
@@ -56,17 +54,13 @@ export default function InviteMembersScreen({ navigation }) {
   const [copied, setCopied] = useState(false);
   const [creating, setCreating] = useState(false);
 
-  // Synchronous mutex — read instantly, unlike useState which is async
+  // Synchronous mutex prevents double-tap from firing two inserts
   const creatingRef = useRef(false);
 
-  // Track how many times handleCreate has been called (diagnostic)
-  const callCountRef = useRef(0);
-
-  // Invite code lives in state so we can regenerate on collision
   const [inviteCode, setInviteCode] = useState(() => makeInviteCode(draft.name));
   const inviteUrl = `unipurse.app/i/${inviteCode}`;
 
-  // If the user goes back and renames the circle, regenerate the code
+  // Regenerate the displayed code if the user goes back and renames the circle
   useEffect(() => {
     setInviteCode(makeInviteCode(draft.name));
   }, [draft.name]);
@@ -89,42 +83,24 @@ export default function InviteMembersScreen({ navigation }) {
   };
 
   const handleCreate = async () => {
-    callCountRef.current += 1;
-    const callId = callCountRef.current;
-    console.log(`[handleCreate] Call #${callId} fired`);
-
-    // Synchronous mutex — second tap bails immediately
-    if (creatingRef.current) {
-      console.log(`[handleCreate] Call #${callId} BLOCKED (already creating)`);
-      return;
-    }
+    if (creatingRef.current) return;
     creatingRef.current = true;
     setCreating(true);
 
-    // Use a fresh code for this attempt so even race-condition double-fires use
-    // different codes
+    // Fresh code per attempt so a rare collision can't repeat
     const codeForThisAttempt = makeInviteCode(draft.name);
-    console.log(`[handleCreate] Call #${callId} using invite_code: ${codeForThisAttempt}`);
-    setInviteCode(codeForThisAttempt); // keep display in sync
+    setInviteCode(codeForThisAttempt);
 
     try {
-      console.log(`\n========== CREATE CIRCLE DIAGNOSTIC (call ${callId}) ==========`);
-
       const userResult = await supabase.auth.getUser();
-      console.log('[CLIENT] getUser id:', userResult.data?.user?.id);
-
-      const { data: serverUid } = await supabase.rpc('whoami');
-      console.log('[SERVER] auth.uid():', serverUid);
-      console.log('============================================================\n');
-
       if (userResult.error || !userResult.data?.user) {
         throw new Error('Please sign in again to create a circle.');
       }
       const authUser = userResult.data.user;
 
-      // 1. Insert the circle
+      // Insert the circle. The `on_circle_created` DB trigger automatically
+      // adds the creator to circle_members as leader — do NOT insert manually.
       const startDateStr = toDateString(draft.startDate);
-      console.log(`[handleCreate] Call #${callId} INSERTING circle...`);
       const { data: newCircle, error: circleErr } = await supabase
         .from('circles')
         .insert({
@@ -141,28 +117,10 @@ export default function InviteMembersScreen({ navigation }) {
         .single();
 
       if (circleErr) throw circleErr;
-      console.log(`[handleCreate] Call #${callId} circle inserted, id: ${newCircle.id}`);
-
-      // 2. Insert the creator as leader
-      console.log(`[handleCreate] Call #${callId} INSERTING circle_member...`);
-      const { error: memberErr } = await supabase
-        .from('circle_members')
-        .insert({
-          circle_id: newCircle.id,
-          user_id: authUser.id,
-          role: 'leader',
-          slot_number: 1,
-        });
-
-      if (memberErr) throw memberErr;
-      console.log(`[handleCreate] Call #${callId} member inserted, navigating...`);
 
       navigation.navigate('CircleLive');
     } catch (e) {
-      console.error(`[handleCreate] Call #${callId} ERROR:`, e);
-
-      // If invite_code collision, regenerate the displayed code so any retry
-      // uses something new
+      // If invite_code collision, regenerate so any retry uses a new code
       if (e?.code === '23505' && e?.message?.includes('invite_code')) {
         setInviteCode(makeInviteCode(draft.name));
       }

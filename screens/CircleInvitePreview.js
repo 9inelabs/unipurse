@@ -1,0 +1,686 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  Pressable,
+  ActivityIndicator,
+  Alert,
+  Share,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import PrimaryButton from '../components/PrimaryButton';
+import { colors } from '../theme/colors';
+import { fonts } from '../theme/fonts';
+import { supabase } from '../lib/supabase';
+
+// Match the defaults from the Protection Policy step of the Create wizard.
+// When `insurance_rate` becomes a column on `circles`, replace these constants
+// with values from the row.
+const INSURANCE_RATE = 0.1;
+const SERVICE_FEE_RATE = 0.02;
+
+function formatNaira(n) {
+  return Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
+}
+
+function getInitials(name) {
+  if (!name) return '??';
+  return name.trim().substring(0, 2).toUpperCase();
+}
+
+function getDayName(dateStr) {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleDateString('en-US', { weekday: 'long' });
+}
+
+function getDebitFrequencyLabel(frequency, dateStr) {
+  if (frequency === 'weekly') return `every ${getDayName(dateStr)}`;
+  if (frequency === 'monthly') return 'every month';
+  if (frequency === 'daily') return 'every day';
+  return '';
+}
+
+function getDebitLabel(frequency) {
+  if (frequency === 'weekly') return 'Your weekly debit';
+  if (frequency === 'monthly') return 'Your monthly debit';
+  if (frequency === 'daily') return 'Your daily debit';
+  return 'Your debit';
+}
+
+function getFrequencyShort(frequency) {
+  if (frequency === 'weekly') return 'week';
+  if (frequency === 'monthly') return 'month';
+  if (frequency === 'daily') return 'day';
+  return frequency || '';
+}
+
+function getPayoutDate(startDate, slot, frequency) {
+  if (!startDate || !slot) return '';
+  const date = new Date(startDate);
+  const offset = slot - 1;
+  if (frequency === 'weekly') date.setDate(date.getDate() + offset * 7);
+  else if (frequency === 'monthly') date.setMonth(date.getMonth() + offset);
+  else if (frequency === 'daily') date.setDate(date.getDate() + offset);
+  return date
+    .toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+    .toUpperCase();
+}
+
+export default function CircleInvitePreview({ navigation, route }) {
+  const insets = useSafeAreaInsets();
+  const inviteCode = route.params?.code;
+
+  const [circle, setCircle] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [joining, setJoining] = useState(false);
+  const joiningRef = useRef(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        if (!inviteCode) throw new Error('Missing invite code');
+        const { data, error: rpcErr } = await supabase.rpc(
+          'lookup_circle_by_code',
+          { p_code: inviteCode }
+        );
+        if (cancelled) return;
+        if (rpcErr) throw rpcErr;
+        if (!data || data.length === 0) {
+          throw new Error(
+            'This invite is invalid, expired, or the circle is no longer accepting members.'
+          );
+        }
+        setCircle(data[0]);
+      } catch (e) {
+        console.error('Failed to load invite:', e);
+        if (!cancelled) setError(e.message || 'Could not load circle');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteCode]);
+
+  const handleShare = async () => {
+    if (!circle) return;
+    try {
+      const url = `unipurse.app/i/${circle.invite_code}`;
+      await Share.share({
+        message: `Check out this UniPurse circle "${circle.name}": https://${url}`,
+        url: `https://${url}`,
+      });
+    } catch {
+      /* user cancelled */
+    }
+  };
+
+  const handleJoin = async () => {
+    if (joiningRef.current) return;
+    joiningRef.current = true;
+    setJoining(true);
+
+    try {
+      const { error: rpcErr } = await supabase.rpc('join_circle', {
+        p_code: inviteCode,
+      });
+      if (rpcErr) throw rpcErr;
+
+      Alert.alert(
+        "You're in!",
+        `Welcome to ${circle.name}.`,
+        [
+          {
+            text: 'View Circle',
+            onPress: () => {
+              // Pop CircleInvitePreview + JoinCircle to land back on Circles tab.
+              // useFocusEffect on Circles.js refreshes the list automatically.
+              try {
+                navigation.pop(2);
+              } catch {
+                navigation.goBack();
+              }
+            },
+          },
+        ],
+        { cancelable: false }
+      );
+    } catch (e) {
+      console.error('Join failed:', e);
+      Alert.alert(
+        'Could not join',
+        e.message || 'Something went wrong. Please try again.'
+      );
+    } finally {
+      joiningRef.current = false;
+      setJoining(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <HeaderBar onBack={() => navigation.goBack()} title="Circle Invite" />
+        <View style={styles.loaderWrap}>
+          <ActivityIndicator size="large" color={colors.ink} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error || !circle) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <HeaderBar onBack={() => navigation.goBack()} title="Circle Invite" />
+        <View style={styles.errorWrap}>
+          <Feather name="alert-circle" size={32} color={colors.red} />
+          <Text style={styles.errorTitle}>Invalid invite</Text>
+          <Text style={styles.errorText}>
+            {error || 'This invite is not valid.'}
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Derived values
+  const leaderName = circle.leader_name?.trim() || 'Unknown';
+  const memberCount = Number(circle.member_count || 0);
+  const memberLimit = Number(circle.member_limit || 0);
+  const isFull = memberCount >= memberLimit;
+  const contribution = Number(circle.contribution_amount || 0);
+  const insuranceCut = contribution * INSURANCE_RATE;
+  const debit = contribution - insuranceCut;
+  const grossPayout = contribution * memberLimit;
+  const serviceFee = grossPayout * SERVICE_FEE_RATE;
+  const netPayout = grossPayout - serviceFee;
+  const yourSlot = Math.min(memberCount + 1, memberLimit);
+  const payoutDate = getPayoutDate(circle.start_date, yourSlot, circle.frequency);
+  const debitDayLabel = getDebitFrequencyLabel(circle.frequency, circle.start_date);
+  const debitLabel = getDebitLabel(circle.frequency);
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <HeaderBar
+        onBack={() => navigation.goBack()}
+        title="Circle Invite"
+        onShare={handleShare}
+      />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 100 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hero card */}
+        <LinearGradient
+          colors={['#1a1a1a', '#2a2a2a', '#3a6243', '#74ff5e']}
+          locations={[0, 0.5, 0.9, 1.6]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0.4 }}
+          style={styles.heroCard}
+        >
+          <View style={styles.heroIcon}>
+            <Feather name="users" size={20} color="#fff" />
+          </View>
+          <Text style={styles.heroName} numberOfLines={2}>
+            {circle.name}
+          </Text>
+        </LinearGradient>
+
+        {/* Leader info */}
+        <View style={styles.leaderBlock}>
+          <View style={styles.leaderAvatar}>
+            <Text style={styles.leaderAvatarText}>{getInitials(leaderName)}</Text>
+          </View>
+          <View style={styles.leaderPill}>
+            <Text style={styles.leaderPillText}>LEADER</Text>
+          </View>
+          <Text style={styles.leaderName}>{`Led by ${leaderName}`}</Text>
+        </View>
+
+        {/* Info chips */}
+        <View style={styles.chipsRow}>
+          <View style={styles.chip}>
+            <Feather name="users" size={11} color={colors.ink} />
+            <Text style={styles.chipText}>
+              {`${memberCount}/${memberLimit} members`}
+            </Text>
+          </View>
+          <View style={styles.chip}>
+            <Feather name="dollar-sign" size={11} color={colors.ink} />
+            <Text style={styles.chipText}>
+              {`${formatNaira(contribution)} / ${getFrequencyShort(circle.frequency)}`}
+            </Text>
+          </View>
+        </View>
+
+        {/* Pool preview card */}
+        <LinearGradient
+          colors={['#ffffff', '#e5ffe1']}
+          start={{ x: 1, y: 1 }}
+          end={{ x: 0, y: 0 }}
+          style={styles.previewCard}
+        >
+          <View style={styles.previewHeader}>
+            <View style={styles.previewHeaderLeft}>
+              <View style={styles.boltIcon}>
+                <Feather name="zap" size={14} color="#1fbf75" />
+              </View>
+              <Text style={styles.previewHeaderText}>
+                {`You're joining ${memberCount} other${memberCount === 1 ? '' : 's'}`}
+              </Text>
+            </View>
+            <View style={styles.slotPill}>
+              <Text style={styles.slotPillText}>
+                {`SLOT #${yourSlot}${payoutDate ? ` · ${payoutDate}` : ''}`}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.previewRows}>
+            <View style={styles.previewRow}>
+              <Text style={styles.previewLabel}>Contribution per member</Text>
+              <Text style={styles.previewValue}>₦{formatNaira(contribution)}</Text>
+            </View>
+            <View style={styles.previewRow}>
+              <Text style={styles.previewLabel}>
+                {`Insurance pool (${Math.round(INSURANCE_RATE * 100)}%)`}
+              </Text>
+              <Text style={styles.previewValue}>-₦{formatNaira(insuranceCut)}</Text>
+            </View>
+            <View style={styles.previewRow}>
+              <Text style={styles.previewLabel}>{debitLabel}</Text>
+              <Text style={styles.previewValue}>₦{formatNaira(debit)}</Text>
+            </View>
+            <View style={styles.previewRowDivider}>
+              <Text style={styles.previewLabelBold}>Expected payout (net)</Text>
+              <Text style={styles.previewValueGreen}>
+                ₦{formatNaira(netPayout)}
+              </Text>
+            </View>
+          </View>
+        </LinearGradient>
+
+        {/* Agreement section */}
+        <Text style={styles.agreementHeader}>YOU'RE AGREEING TO</Text>
+        <View style={styles.agreementList}>
+          <AgreementItem>
+            <Text style={styles.agreementText}>
+              Your bank is debited{' '}
+              <Text style={styles.agreementBold}>
+                ₦{formatNaira(debit)} {debitDayLabel}
+              </Text>
+            </Text>
+          </AgreementItem>
+          <AgreementItem>
+            <Text style={styles.agreementText}>
+              If you default, your BVN{' '}
+              <Text style={styles.agreementBold}>is reported after 14 days</Text>
+            </Text>
+          </AgreementItem>
+          <AgreementItem>
+            <Text style={styles.agreementText}>
+              You complete the full {memberLimit}-round cycle unless approved exit
+            </Text>
+          </AgreementItem>
+          <AgreementItem>
+            <Text style={styles.agreementText}>
+              {`${Math.round(INSURANCE_RATE * 100)}% goes into the `}
+              <Text style={styles.agreementBold}>insurance pool</Text>
+              , refunded if clean
+            </Text>
+          </AgreementItem>
+          <AgreementItem>
+            <Text style={styles.agreementText}>
+              {`${Math.round(SERVICE_FEE_RATE * 100)}% service fee on payout · receive `}
+              <Text style={styles.agreementBold}>₦{formatNaira(netPayout)}</Text>
+              {' net'}
+            </Text>
+          </AgreementItem>
+        </View>
+      </ScrollView>
+
+      {/* Sticky Join Circle button */}
+      <View style={[styles.bottomButtonWrap, { bottom: insets.bottom + 16 }]}>
+        <PrimaryButton
+          label={
+            joining ? 'Joining...' : isFull ? 'Circle is full' : 'Join Circle'
+          }
+          onPress={handleJoin}
+          disabled={joining || isFull}
+        />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function HeaderBar({ onBack, title, onShare }) {
+  return (
+    <View style={styles.headerInline}>
+      <Pressable
+        onPress={onBack}
+        style={styles.backBtn}
+        accessibilityLabel="Go back"
+      >
+        <Feather name="chevron-left" size={18} color={colors.ink} />
+      </Pressable>
+      <Text style={styles.headerTitle}>{title}</Text>
+      {onShare ? (
+        <Pressable
+          onPress={onShare}
+          style={styles.shareBtn}
+          accessibilityLabel="Share"
+        >
+          <Feather name="share-2" size={15} color={colors.ink} />
+        </Pressable>
+      ) : (
+        <View style={styles.headerSpacer} />
+      )}
+    </View>
+  );
+}
+
+function AgreementItem({ children }) {
+  return (
+    <View style={styles.agreementItem}>
+      <View style={styles.agreementCheck}>
+        <Feather name="check" size={14} color="#fff" />
+      </View>
+      <View style={{ flex: 1 }}>{children}</View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg },
+
+  loaderWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+
+  errorWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    gap: 8,
+  },
+  errorTitle: {
+    fontFamily: fonts.heading,
+    fontSize: 18,
+    color: colors.ink,
+    marginTop: 8,
+  },
+  errorText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
+    color: colors.ink3,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+
+  // Header
+  headerInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 16,
+  },
+  backBtn: {
+    width: 35,
+    height: 35,
+    borderRadius: 11,
+    backgroundColor: '#fff',
+    borderWidth: 0.5,
+    borderColor: '#d9d9d9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareBtn: {
+    width: 35,
+    height: 35,
+    borderRadius: 11,
+    backgroundColor: '#fff',
+    borderWidth: 0.5,
+    borderColor: '#d9d9d9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerSpacer: { width: 35, height: 35 },
+  headerTitle: {
+    flex: 1,
+    fontFamily: fonts.heading,
+    fontSize: 16,
+    color: '#2a2a2a',
+  },
+
+  scrollContent: { paddingHorizontal: 20 },
+
+  // Hero card
+  heroCard: {
+    borderRadius: 18,
+    paddingVertical: 32,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    overflow: 'hidden',
+  },
+  heroIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroName: {
+    flexShrink: 1,
+    fontFamily: fonts.heading,
+    fontSize: 30,
+    color: '#fff',
+    letterSpacing: -1.5,
+  },
+
+  // Leader block
+  leaderBlock: {
+    alignItems: 'center',
+    paddingVertical: 20,
+    gap: 6,
+  },
+  leaderAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.greenSub || '#e5ffe1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  leaderAvatarText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 12,
+    color: colors.greenD || '#1fbf75',
+  },
+  leaderPill: {
+    backgroundColor: '#fff8db',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  leaderPillText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 8,
+    color: '#ffb423',
+    letterSpacing: 0.5,
+  },
+  leaderName: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 14,
+    color: colors.ink,
+    marginTop: 4,
+  },
+
+  // Info chips
+  chipsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 11,
+    marginBottom: 18,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#fff',
+    borderWidth: 0.2,
+    borderColor: '#d9d9d9',
+    borderRadius: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  chipText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    color: colors.ink,
+  },
+
+  // Preview card
+  previewCard: {
+    borderRadius: 24,
+    borderWidth: 0.5,
+    borderColor: '#1fbf75',
+    padding: 15,
+    marginBottom: 24,
+  },
+  previewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    gap: 8,
+  },
+  previewHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  boltIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewHeaderText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 13,
+    color: colors.ink,
+    flex: 1,
+  },
+  slotPill: {
+    backgroundColor: '#e5ffe1',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  slotPillText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 10,
+    color: '#1fbf75',
+  },
+  previewRows: { gap: 0 },
+  previewRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  previewRowDivider: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderTopWidth: 0.5,
+    borderTopColor: '#d9d9d9',
+    marginTop: 4,
+  },
+  previewLabel: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    color: '#6c6c6c',
+  },
+  previewLabelBold: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
+    color: colors.ink,
+  },
+  previewValue: {
+    fontFamily: fonts.monoBold || fonts.bodyMedium,
+    fontSize: 12,
+    color: colors.ink,
+  },
+  previewValueGreen: {
+    fontFamily: fonts.monoBold || fonts.bodyBold,
+    fontSize: 16,
+    color: '#1fbf75',
+  },
+
+  // Agreement section
+  agreementHeader: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+    color: '#a5a5a5',
+    letterSpacing: 1.1,
+    marginBottom: 8,
+  },
+  agreementList: { gap: 5 },
+  agreementItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: '#fff',
+    borderWidth: 0.4,
+    borderColor: '#d9d9d9',
+    borderRadius: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+  },
+  agreementCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    backgroundColor: colors.green || '#74ff5e',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  agreementText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 12,
+    color: colors.ink,
+    lineHeight: 17,
+  },
+  agreementBold: {
+    fontFamily: fonts.bodySemiBold,
+  },
+
+  // Sticky button
+  bottomButtonWrap: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+  },
+});
