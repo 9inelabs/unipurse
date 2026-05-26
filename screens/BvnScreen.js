@@ -23,34 +23,39 @@ export default function BvnScreen({ navigation }) {
   const isValid = bvn.length === 11;
   const counter = `${bvn.length}/11`;
 
+  // On Continue: call our Supabase Edge Function which talks to Paystack,
+  // verifies the BVN, and writes the returned name + DOB into the profile.
+  // We don't write to profiles directly here — the function does it
+  // server-side using the service role key so bvn_verified can be set.
   const handleContinue = async () => {
     if (!isValid) return;
     setError(null);
     setIsLoading(true);
 
-    // Get the currently signed-in user's ID
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    try {
+      const { data, error: invokeErr } = await supabase.functions.invoke(
+        'verify-bvn',
+        { body: { bvn } }
+      );
 
-    if (userError || !user) {
+      if (invokeErr) {
+        // Network or function-level error
+        throw new Error(invokeErr.message || 'Could not reach verification service');
+      }
+
+      if (!data?.success) {
+        // Function returned a 400 with a known error message
+        throw new Error(data?.error || 'BVN verification failed');
+      }
+
+      // All good — function has already saved everything to the profile.
+      // TellUsAboutYou will read the saved values when it mounts.
+      navigation.navigate('NinScreen');
+    } catch (e) {
+      setError(e.message || 'Something went wrong. Please try again.');
+    } finally {
       setIsLoading(false);
-      setError('Session expired. Please sign in again.');
-      return;
     }
-
-    // Save BVN to the user's profile row
-    const { error: updateError } = await supabase
-      .from('profiles')
-      .update({ bvn })
-      .eq('id', user.id);
-
-    setIsLoading(false);
-
-    if (updateError) {
-      setError(updateError.message || 'Failed to save BVN. Please try again.');
-      return;
-    }
-
-    navigation.navigate('NinScreen');
   };
 
   return (
@@ -126,7 +131,7 @@ export default function BvnScreen({ navigation }) {
       <View style={{ flex: 1 }} />
 
       <PrimaryButton
-        label={isLoading ? 'Saving...' : 'Continue'}
+        label={isLoading ? 'Verifying with your bank...' : 'Continue'}
         disabled={!isValid || isLoading}
         onPress={handleContinue}
       />

@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Pressable,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -17,6 +16,7 @@ import { fonts } from '../theme/fonts';
 import { useProfile } from '../lib/useProfile';
 import { useDashboard } from '../lib/useDashboard';
 import { formatNaira, formatNairaK } from '../data/dashboardMockData';
+import Skeleton from '../components/Skeleton';
 
 function getInitials(firstName, lastName) {
   const a = (firstName?.[0] || '').toUpperCase();
@@ -27,9 +27,7 @@ function getInitials(firstName, lastName) {
 function formatTodayDate() {
   const d = new Date();
   return d.toLocaleDateString('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
+    weekday: 'long', day: 'numeric', month: 'long',
   });
 }
 
@@ -42,36 +40,24 @@ function formatDateShort(iso) {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 }
 
-// ─── Main screen ─────────────────────────────────────────────────────────────
+// ─── Main screen ──────────────────────────────────────────────────────
 export default function Dashboard() {
+  const navigation = useNavigation();
   const { profile } = useProfile();
   const { circles, stats, activity, loading, refresh } = useDashboard();
 
-  // Re-fetch every time this screen comes back into focus
-  // (e.g. after creating a new circle in the wizard).
   useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh])
+    useCallback(() => { refresh(); }, [refresh])
   );
 
-  // First-time load — nothing in state yet
   if (loading && !stats) {
-    return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.centerFill}>
-          <ActivityIndicator size="small" color={colors.green} />
-        </View>
-      </SafeAreaView>
-    );
+    return <DashboardSkeleton />;
   }
 
-  // Empty state — user has no circles yet
   if (circles.length === 0) {
     return <EmptyDashboard profile={profile} />;
   }
 
-  // Real data
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
@@ -80,16 +66,80 @@ export default function Dashboard() {
       >
         <Header profile={profile} stats={stats} />
         <HeroCard stats={stats} />
-        {stats.upcomingAmount > 0 && <UpcomingAlert stats={stats} />}
+        {stats.upcomingAmount > 0 && (
+          <UpcomingAlert stats={stats} navigation={navigation} />
+        )}
         <ProtectionRow stats={stats} />
-        <CirclesSection circles={circles} />
-        <ActivitySection activity={activity} />
+        <CirclesSection
+          circles={circles}
+          totalCircles={stats.totalCircles}
+          navigation={navigation}
+        />
+        <ActivitySection activity={activity} navigation={navigation} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-// ─── Empty state ─────────────────────────────────────────────────────────────
+// ─── Skeleton mockup ──────────────────────────────────────────────────
+function DashboardSkeleton() {
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Skeleton width={32} height={32} borderRadius={8} />
+            <Skeleton width={36} height={36} borderRadius={18} />
+            <View style={{ gap: 5 }}>
+              <Skeleton width={140} height={11} borderRadius={3} />
+              <Skeleton width={100} height={16} borderRadius={4} />
+            </View>
+          </View>
+          <Skeleton width={36} height={36} borderRadius={8} />
+        </View>
+
+        <Skeleton width="100%" height={260} borderRadius={20} style={{ marginBottom: 12 }} />
+        <Skeleton width="100%" height={62} borderRadius={14} style={{ marginBottom: 18 }} />
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Skeleton width={100} height={16} borderRadius={4} />
+            <Skeleton width={140} height={12} borderRadius={3} />
+          </View>
+          <Skeleton width="100%" height={142} borderRadius={18} style={{ marginBottom: 8 }} />
+          <Skeleton width="100%" height={142} borderRadius={18} style={{ marginBottom: 8 }} />
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Skeleton width={130} height={16} borderRadius={4} />
+            <Skeleton width={56} height={12} borderRadius={3} />
+          </View>
+          <View style={styles.activityCard}>
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={[styles.activityRow, i < 2 && styles.activityRowBorder]}>
+                <Skeleton width={34} height={34} borderRadius={10} />
+                <View style={{ flex: 1, gap: 5 }}>
+                  <Skeleton width="65%" height={13} borderRadius={3} />
+                  <Skeleton width="45%" height={11} borderRadius={3} />
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 5 }}>
+                  <Skeleton width={80} height={13} borderRadius={3} />
+                  <Skeleton width={50} height={10} borderRadius={3} />
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+// ─── Empty state ──────────────────────────────────────────────────────
 function EmptyDashboard({ profile }) {
   const navigation = useNavigation();
   const initials = profile ? getInitials(profile.first_name, profile.last_name) : '';
@@ -100,6 +150,11 @@ function EmptyDashboard({ profile }) {
       <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>
         <View style={styles.header}>
           <View style={styles.headerLeft}>
+            <Image
+              source={require('../assets/logo.png')}
+              style={styles.headerLogo}
+              resizeMode="contain"
+            />
             {profile?.profile_photo_url ? (
               <Image source={{ uri: profile.profile_photo_url }} style={styles.avatar} />
             ) : (
@@ -138,7 +193,7 @@ function EmptyDashboard({ profile }) {
   );
 }
 
-// ─── 1. Header ───────────────────────────────────────────────────────────────
+// ─── Header ───────────────────────────────────────────────────────────
 function Header({ profile, stats }) {
   const initials = profile ? getInitials(profile.first_name, profile.last_name) : '';
   const firstName = profile?.first_name || '';
@@ -146,6 +201,14 @@ function Header({ profile, stats }) {
   return (
     <View style={styles.header}>
       <View style={styles.headerLeft}>
+        {/* UniPurse logo */}
+        <Image
+          source={require('../assets/logo.png')}
+          style={styles.headerLogo}
+          resizeMode="contain"
+        />
+
+        {/* Profile avatar */}
         {profile?.profile_photo_url ? (
           <Image source={{ uri: profile.profile_photo_url }} style={styles.avatar} />
         ) : (
@@ -153,11 +216,14 @@ function Header({ profile, stats }) {
             <Text style={styles.avatarText}>{initials}</Text>
           </View>
         )}
+
+        {/* Greeting block */}
         <View>
           <Text style={styles.headerDate}>{formatTodayDate()}</Text>
           {profile && <Text style={styles.headerGreeting}>Hey, {firstName}</Text>}
         </View>
       </View>
+
       <Pressable style={styles.bellBtn}>
         <Feather name="bell" size={16} color={colors.ink} />
         {stats.notificationCount > 0 && (
@@ -170,7 +236,7 @@ function Header({ profile, stats }) {
   );
 }
 
-// ─── 2. Hero Card ────────────────────────────────────────────────────────────
+// ─── Hero ─────────────────────────────────────────────────────────────
 function HeroCard({ stats }) {
   return (
     <LinearGradient
@@ -223,11 +289,13 @@ function HeroCard({ stats }) {
         <View style={[styles.heroStatCol, { alignItems: 'center' }]}>
           <Text style={styles.heroStatLabel}>NEXT PAYOUT</Text>
           <Text style={[styles.heroStatValue, { color: colors.green }]}>
-            ₦{formatNaira(stats.nextPayoutAmount)}
+            {stats.nextPayoutAmount > 0
+              ? `₦${formatNaira(stats.nextPayoutAmount)}`
+              : '—'}
           </Text>
           <Text style={styles.heroStatSub}>
             {stats.nextPayoutDate
-              ? `${formatDateShort(stats.nextPayoutDate)} · ${stats.nextPayoutDaysLeft} days`
+              ? `${formatDateShort(stats.nextPayoutDate)} · ${stats.nextPayoutDaysLeft}d`
               : 'No upcoming payout'}
           </Text>
         </View>
@@ -244,28 +312,39 @@ function HeroCard({ stats }) {
   );
 }
 
-function UpcomingAlert({ stats }) {
+// ─── Upcoming alert ───────────────────────────────────────────────────
+function UpcomingAlert({ stats, navigation }) {
+  const onPress = () => {
+    if (stats.upcomingCircleId) {
+      navigation.navigate('CircleDetail', { circleId: stats.upcomingCircleId });
+    }
+  };
   return (
-    <View style={styles.upcomingCard}>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.upcomingCard, pressed && { opacity: 0.92 }]}
+    >
       <View style={{ flex: 1 }}>
         <View style={styles.upcomingDuePill}>
           <Feather name="clock" size={9} color={colors.ink} />
-          <Text style={styles.upcomingDueText}>DUE IN {stats.upcomingDaysLeft} DAYS</Text>
+          <Text style={styles.upcomingDueText}>
+            {stats.upcomingDaysLeft === 0 ? 'DUE TODAY' : `DUE IN ${stats.upcomingDaysLeft} DAY${stats.upcomingDaysLeft === 1 ? '' : 'S'}`}
+          </Text>
         </View>
         <Text style={styles.upcomingName}>{stats.upcomingCircleName}</Text>
         <Text style={styles.upcomingMeta}>
-          Round {stats.upcomingRound} · {formatDateShort(stats.upcomingDate)} · auto debit
+          Round {stats.upcomingRound} · {formatDateShort(stats.upcomingDate)}
         </Text>
       </View>
 
       <View style={styles.upcomingRight}>
         <Text style={styles.upcomingAmount}>₦{formatNaira(stats.upcomingAmount)}</Text>
-        <Pressable style={styles.payEarlyBtn}>
-          <Text style={styles.payEarlyText}>Pay early</Text>
+        <View style={styles.payEarlyBtn}>
+          <Text style={styles.payEarlyText}>Pay now</Text>
           <Feather name="arrow-right" size={11} color={colors.amber} />
-        </Pressable>
+        </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -286,30 +365,40 @@ function ProtectionRow({ stats }) {
   );
 }
 
-function CirclesSection({ circles }) {
+// ─── My Circles section ────────────────────────────────────────────────
+function CirclesSection({ circles, totalCircles, navigation }) {
+  const hasMore = totalCircles > circles.length;
+
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>My Circles</Text>
-        <Pressable>
-          <Text style={styles.sectionLink}>View transaction history</Text>
-        </Pressable>
+        {hasMore && (
+          <Pressable onPress={() => navigation.navigate('Circles')}>
+            <Text style={styles.sectionLink}>
+              View all ({totalCircles})
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       {circles.map((circle) => (
-        <CircleCard key={circle.id} circle={circle} />
+        <CircleCard
+          key={circle.id}
+          circle={circle}
+          onPress={() => navigation.navigate('CircleDetail', { circleId: circle.id })}
+        />
       ))}
     </View>
   );
 }
 
-function CircleCard({ circle }) {
+function CircleCard({ circle, onPress }) {
   const progressPct = Math.min(
     (circle.progressCurrent / Math.max(circle.progressTotal, 1)) * 100,
     100
   );
 
-  // Derive status badge from the circle's status + the current user's role/slot
   let statusColor = colors.ink3;
   let statusLabel = `Round ${circle.current_round || 1} of ${circle.member_limit}`;
   let StatusIcon = <Feather name="clock" size={10} color={statusColor} />;
@@ -331,10 +420,24 @@ function CircleCard({ circle }) {
   const isCompleted = circle.status === 'completed';
 
   return (
-    <Pressable style={styles.circleCard}>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.circleCard,
+        circle.isDue && styles.circleCardDue,
+        pressed && { opacity: 0.85 },
+      ]}
+    >
       <View style={styles.circleTopRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.circleName}>{circle.name}</Text>
+          <View style={styles.circleNameRow}>
+            <Text style={styles.circleName}>{circle.name}</Text>
+            {circle.isDue && (
+              <View style={styles.dueBadge}>
+                <Text style={styles.dueBadgeText}>DUE</Text>
+              </View>
+            )}
+          </View>
           <View style={styles.circleMetaRow}>
             <Text style={styles.circleRound}>
               Round {circle.current_round || 1} of {circle.member_limit}
@@ -415,12 +518,13 @@ function RoleBadge({ role }) {
   );
 }
 
-function ActivitySection({ activity }) {
+// ─── Activity section ─────────────────────────────────────────────────
+function ActivitySection({ activity, navigation }) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Recent Activity</Text>
-        <Pressable>
+        <Pressable onPress={() => navigation.navigate('Activity')}>
           <Text style={styles.sectionLink}>View all</Text>
         </Pressable>
       </View>
@@ -477,12 +581,22 @@ function ActivityRow({ item, isLast }) {
   );
 }
 
+// ─── Styles ───────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  centerFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scrollContent: { paddingHorizontal: 20, paddingBottom: 40, paddingTop: 10 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+
+  // New: brand logo at the start of the header
+  headerLogo: { width: 32, height: 32 },
+
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg },
   avatarText: { fontFamily: fonts.heading, fontSize: 13, color: colors.ink },
   headerDate: { fontFamily: fonts.bodyRegular, fontSize: 11, color: '#c3c3c3', marginBottom: 2 },
@@ -491,52 +605,12 @@ const styles = StyleSheet.create({
   bellBadge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: colors.bg },
   bellBadgeText: { fontFamily: fonts.bodyBold, fontSize: 9, color: '#fff' },
 
-  /* Empty state */
-  emptyWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-    paddingBottom: 80,
-  },
-  emptyIcon: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: colors.greenSub,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-  },
-  emptyTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 22,
-    color: colors.ink,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  emptyBody: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-    color: colors.ink2,
-    textAlign: 'center',
-    lineHeight: 19,
-    marginBottom: 24,
-  },
-  emptyCTA: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: colors.green,
-  },
-  emptyCTAText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 15,
-    color: colors.ink,
-  },
+  emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 },
+  emptyIcon: { width: 100, height: 100, borderRadius: 50, backgroundColor: colors.greenSub, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
+  emptyTitle: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink, textAlign: 'center', marginBottom: 8 },
+  emptyBody: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2, textAlign: 'center', lineHeight: 19, marginBottom: 24 },
+  emptyCTA: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.green },
+  emptyCTAText: { fontFamily: fonts.bodySemiBold, fontSize: 15, color: colors.ink },
 
   heroCard: { borderRadius: 20, padding: 18, marginBottom: 12, overflow: 'hidden' },
   heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
@@ -581,8 +655,12 @@ const styles = StyleSheet.create({
   sectionLink: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.green, textDecorationLine: 'underline' },
 
   circleCard: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 0.5, borderColor: colors.border, padding: 14, marginBottom: 8 },
+  circleCardDue: { borderWidth: 1, borderColor: colors.red },
   circleTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
-  circleName: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink, marginBottom: 5 },
+  circleNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 5 },
+  circleName: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink },
+  dueBadge: { backgroundColor: colors.red, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  dueBadgeText: { fontFamily: fonts.bodyBold, fontSize: 9, color: '#fff', letterSpacing: 0.5 },
   circleMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   circleRound: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
   avatarStack: { flexDirection: 'row', alignItems: 'center', gap: 4 },

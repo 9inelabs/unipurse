@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
+  TextInput,
   ScrollView,
   StyleSheet,
   Pressable,
@@ -9,59 +10,288 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect } from '@react-navigation/native';
+
+import { supabase } from '../lib/supabase';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
-import {
-  ACTIVITY_SUMMARY,
-  MOCK_ACTIVITY_LIST,
-  formatNaira,
-} from '../data/activityMockData';
+import Skeleton from '../components/Skeleton';
+import { formatNaira } from '../data/dashboardMockData';
 
 const FILTERS = ['All', 'Contributions', 'Payouts', 'Refunds'];
 
-// Map filter label to the transaction types it includes
+// Map filter label → transaction types it includes
 const FILTER_TYPES = {
   Contributions: ['contribution'],
   Payouts: ['payout'],
   Refunds: ['refund'],
 };
 
-export default function Activity() {
-  const [activeFilter, setActiveFilter] = useState('All');
+/* ─── helpers ─── */
 
-  // Counts for each filter (computed from full list)
-  const counts = useMemo(() => {
-    return {
-      All: MOCK_ACTIVITY_LIST.length,
-      Contributions: MOCK_ACTIVITY_LIST.filter((t) => t.type === 'contribution').length,
-      Payouts: MOCK_ACTIVITY_LIST.filter((t) => t.type === 'payout').length,
-      Refunds: MOCK_ACTIVITY_LIST.filter((t) => t.type === 'refund').length,
-    };
+function firstOfMonthMs() {
+  const d = new Date();
+  d.setDate(1);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+// "14:32"
+function formatTime(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+// "Today" / "Yesterday" / "23 May" / "23 May 2024"
+function formatRelativeDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const now = new Date();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const startOfDate = new Date(d);
+  startOfDate.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((startOfToday - startOfDate) / dayMs);
+
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+
+  const sameYear = d.getFullYear() === now.getFullYear();
+  return d.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}
+
+export default function Activity() {
+  const [loading, setLoading] = useState(true);
+  const [transactions, setTransactions] = useState([]);
+  const [activeFilter, setActiveFilter] = useState('All');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef(null);
+
+  /* ─── Load real data ─── */
+  const load = useCallback(async () => {
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const userId = userData?.user?.id;
+      if (!userId) {
+        setTransactions([]);
+        return;
+      }
+
+      // 1. My membership rows (id is FK for contributions.member_id +
+      //    payouts.recipient_member_id)
+      const { data: myMemberships } = await supabase
+        .from('circle_members')
+        .select('id')
+        .eq('user_id', userId);
+      const myMembershipIds = (myMemberships || []).map((m) => m.id);
+      if (myMembershipIds.length === 0) {
+        setTransactions([]);
+        return;
+      }
+
+      // 2. Contributions (money out)
+      const { data: contribs } = await supabase
+        .from('contributions')
+        .select('id, circle_id, round_number, amount, paid_at')
+        .in('member_id', myMembershipIds)
+        .eq('status', 'paid')
+        .order('paid_at', { ascending: false });
+
+      // 3. Payouts (money in)
+      const { data: payouts } = await supabase
+        .from('payouts')
+        .select('id, circle_id, round_number, amount, paid_at')
+        .in('recipient_member_id', myMembershipIds)
+        .eq('status', 'paid')
+        .order('paid_at', { ascending: false });
+
+      // 4. Insurance refunds — table doesn't exist yet in the schema.
+      //    When it does, fetch them here and shape like below:
+      //      { id: 'r_<uuid>', type: 'refund', title: 'Insurance refund',
+      //        circle, meta, amount, paid_at, sign: 'positive', date }
+      const refunds = [];
+
+      // 5. Fetch circle names for the rows
+      const allCircleIds = [
+        ...new Set([
+          ...(contribs || []).map((c) => c.circle_id),
+          ...(payouts  || []).map((p) => p.circle_id),
+        ]),
+      ];
+      const nameMap = new Map();
+      if (allCircleIds.length > 0) {
+        const { data: circles } = await supabase
+          .from('circles')
+          .select('id, name')
+          .in('id', allCircleIds);
+        (circles || []).forEach((c) => nameMap.set(c.id, c.name));
+      }
+
+      // 6. Build unified list
+      const all = [
+        ...(contribs || []).map((c) => ({
+          id: 'c_' + c.id,
+          type: 'contribution',
+          title: 'Paid into',
+          circle: nameMap.get(c.circle_id) || 'Circle',
+          meta: `Round ${c.round_number} · ${formatTime(c.paid_at)}`,
+          amount: Number(c.amount || 0),
+          paid_at: c.paid_at,
+          date: formatRelativeDate(c.paid_at),
+          sign: 'negative',
+        })),
+        ...(payouts || []).map((p) => ({
+          id: 'p_' + p.id,
+          type: 'payout',
+          title: 'Received from',
+          circle: nameMap.get(p.circle_id) || 'Circle',
+          meta: `Round ${p.round_number} · ${formatTime(p.paid_at)}`,
+          amount: Number(p.amount || 0),
+          paid_at: p.paid_at,
+          date: formatRelativeDate(p.paid_at),
+          sign: 'positive',
+        })),
+        ...refunds,
+      ];
+
+      all.sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at));
+      setTransactions(all);
+    } catch (e) {
+      console.error('[Activity] load failed:', e);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // Filtered list based on active filter
-  const filteredList = useMemo(() => {
-    if (activeFilter === 'All') return MOCK_ACTIVITY_LIST;
-    const types = FILTER_TYPES[activeFilter];
-    return MOCK_ACTIVITY_LIST.filter((t) => types.includes(t.type));
-  }, [activeFilter]);
+  useFocusEffect(
+    useCallback(() => { setLoading(true); load(); }, [load])
+  );
+
+  // Auto-focus the search input when it opens
+  useEffect(() => {
+    if (searchOpen) {
+      const t = setTimeout(() => searchInputRef.current?.focus(), 80);
+      return () => clearTimeout(t);
+    }
+  }, [searchOpen]);
+
+  /* ─── Derived: filter counts ─── */
+  const counts = useMemo(() => ({
+    All:           transactions.length,
+    Contributions: transactions.filter((t) => t.type === 'contribution').length,
+    Payouts:       transactions.filter((t) => t.type === 'payout').length,
+    Refunds:       transactions.filter((t) => t.type === 'refund').length,
+  }), [transactions]);
+
+  /* ─── Derived: this-month summary ─── */
+  const summary = useMemo(() => {
+    const startMs = firstOfMonthMs();
+    const monthLabel = new Date().toLocaleDateString('en-US', { month: 'long' });
+
+    let total = 0;
+    let contribCount = 0;
+    let payoutCount = 0;
+    let refundCount = 0;
+
+    transactions.forEach((t) => {
+      if (!t.paid_at) return;
+      if (new Date(t.paid_at).getTime() < startMs) return;
+      total += t.amount;
+      if (t.type === 'contribution') contribCount++;
+      else if (t.type === 'payout')  payoutCount++;
+      else if (t.type === 'refund')  refundCount++;
+    });
+
+    return {
+      monthLabel,
+      contributions:  contribCount,
+      payouts:        payoutCount,
+      insuranceFund:  refundCount,
+      totalNet:       total,
+    };
+  }, [transactions]);
+
+  /* ─── Derived: filtered + searched list ─── */
+  const visibleList = useMemo(() => {
+    let list = transactions;
+
+    if (activeFilter !== 'All') {
+      const types = FILTER_TYPES[activeFilter];
+      list = list.filter((t) => types.includes(t.type));
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter((t) =>
+        (t.title  || '').toLowerCase().includes(q) ||
+        (t.circle || '').toLowerCase().includes(q) ||
+        (t.meta   || '').toLowerCase().includes(q) ||
+        String(t.amount).includes(q)
+      );
+    }
+
+    return list;
+  }, [transactions, activeFilter, searchQuery]);
+
+  if (loading) {
+    return <ActivitySkeleton />;
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
+      {/* Header — title or search input */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Activity</Text>
-        <Pressable style={styles.iconBtn}>
-          <Feather name="search" size={18} color={colors.ink} />
-        </Pressable>
+        {searchOpen ? (
+          <>
+            <TextInput
+              ref={searchInputRef}
+              style={styles.searchInput}
+              placeholder="Search transactions..."
+              placeholderTextColor={colors.ink3}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Pressable
+              style={styles.iconBtn}
+              onPress={() => { setSearchOpen(false); setSearchQuery(''); }}
+              hitSlop={8}
+            >
+              <Feather name="x" size={18} color={colors.ink} />
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text style={styles.headerTitle}>Activity</Text>
+            <Pressable
+              style={styles.iconBtn}
+              onPress={() => setSearchOpen(true)}
+              hitSlop={8}
+            >
+              <Feather name="search" size={18} color={colors.ink} />
+            </Pressable>
+          </>
+        )}
       </View>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Month summary card */}
-        <SummaryCard />
+        <SummaryCard summary={summary} />
 
         {/* Filter pills (horizontally scrollable so they don't squash) */}
         <ScrollView
@@ -98,21 +328,25 @@ export default function Activity() {
           })}
         </ScrollView>
 
-        {/* Transaction list (all in one white card with dividers) */}
+        {/* Transaction list */}
         <View style={styles.transactionCard}>
-          {filteredList.length === 0 ? (
+          {visibleList.length === 0 ? (
             <View style={styles.emptyState}>
               <Feather name="inbox" size={32} color={colors.ink3} />
               <Text style={styles.emptyText}>
-                No {activeFilter.toLowerCase()} yet
+                {searchQuery.trim()
+                  ? `No transactions match "${searchQuery.trim()}"`
+                  : activeFilter === 'All'
+                  ? 'No activity yet'
+                  : `No ${activeFilter.toLowerCase()} yet`}
               </Text>
             </View>
           ) : (
-            filteredList.map((tx, i) => (
+            visibleList.map((tx, i) => (
               <TransactionRow
                 key={tx.id}
                 tx={tx}
-                isLast={i === filteredList.length - 1}
+                isLast={i === visibleList.length - 1}
               />
             ))
           )}
@@ -122,9 +356,8 @@ export default function Activity() {
   );
 }
 
-// ─── Summary card ───────────────────────────────────────────────────────────
-function SummaryCard() {
-  const s = ACTIVITY_SUMMARY;
+/* ─── Summary card ─── */
+function SummaryCard({ summary }) {
   return (
     <LinearGradient
       colors={['#e5ffe1', '#ffffff']}
@@ -138,22 +371,28 @@ function SummaryCard() {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.summaryTitle}>
-            <Text style={{ fontFamily: fonts.bodySemiBold }}>{s.monthLabel} </Text>
+            <Text style={{ fontFamily: fonts.bodySemiBold }}>{summary.monthLabel} </Text>
             <Text style={styles.summaryTitleLight}>so far</Text>
           </Text>
           <Text style={styles.summarySub}>
-            {s.contributions} contributions · {s.payouts} payout · {s.insuranceFund} insurance fund
+            {summary.contributions} {summary.contributions === 1 ? 'contribution' : 'contributions'}
+            {' · '}
+            {summary.payouts} {summary.payouts === 1 ? 'payout' : 'payouts'}
+            {' · '}
+            {summary.insuranceFund} insurance fund
           </Text>
         </View>
       </View>
-      <Text style={styles.summaryAmount}>+ ₦{formatNaira(s.totalNet)}</Text>
+      <Text style={styles.summaryAmount}>
+        ₦{formatNaira(summary.totalNet)}
+      </Text>
     </LinearGradient>
   );
 }
 
-// ─── Transaction row ────────────────────────────────────────────────────────
+/* ─── Transaction row ─── */
 function TransactionRow({ tx, isLast }) {
-  // Pick icon + color treatment based on type
+  // Icon + color per type
   let iconName = 'arrow-down-left';
   let iconBg = colors.greenSub;
   let iconColor = colors.greenD;
@@ -166,82 +405,86 @@ function TransactionRow({ tx, isLast }) {
     iconName = 'shield';
     iconBg = colors.blueSub;
     iconColor = colors.blueD;
-  } else if (tx.type === 'protected') {
-    iconName = 'shield';
-    iconBg = colors.greenSub;
-    iconColor = colors.greenD;
   } else if (tx.type === 'payout') {
     iconName = 'trending-up';
     iconBg = colors.greenSub;
     iconColor = colors.greenD;
   }
 
-  // Build the title with bold prefix + regular circle name
-  const renderTitle = () => {
-    if (tx.type === 'protected') {
-      return <Text style={styles.txTitle}>{tx.title}</Text>;
-    }
-    return (
-      <Text style={styles.txTitle} numberOfLines={1}>
-        {tx.title}
-        {tx.circle && (
-          <Text style={styles.txTitleLight}>
-            {' · '}{tx.circle}
-          </Text>
-        )}
-      </Text>
-    );
-  };
-
   return (
-    <View
-      style={[
-        styles.txRow,
-        !isLast && styles.txRowBorder,
-      ]}
-    >
+    <View style={[styles.txRow, !isLast && styles.txRowBorder]}>
       <View style={[styles.txIconBox, { backgroundColor: iconBg }]}>
         <Feather name={iconName} size={18} color={iconColor} />
       </View>
 
       <View style={{ flex: 1 }}>
-        {renderTitle()}
+        <Text style={styles.txTitle} numberOfLines={1}>
+          {tx.title}
+          {tx.circle && (
+            <Text style={styles.txTitleLight}>{' · '}{tx.circle}</Text>
+          )}
+        </Text>
         <Text style={styles.txMeta}>{tx.meta}</Text>
       </View>
 
-      {/* Right side: amount + date OR protected status */}
       <View style={styles.txRight}>
-        {tx.type === 'protected' ? (
-          <>
-            <Text style={styles.txStatusLabel}>{tx.statusLabel}</Text>
-            <Text style={styles.txStatusNote}>{tx.statusNote}</Text>
-          </>
-        ) : (
-          <>
-            <Text
-              style={[
-                styles.txAmount,
-                {
-                  color:
-                    tx.sign === 'positive' ? colors.greenD : colors.ink,
-                },
-              ]}
-            >
-              {tx.sign === 'positive' ? '+ ' : '- '}₦{formatNaira(tx.amount)}
-            </Text>
-            <Text style={styles.txDate}>{tx.date}</Text>
-          </>
-        )}
+        <Text
+          style={[
+            styles.txAmount,
+            { color: tx.sign === 'positive' ? colors.greenD : colors.ink },
+          ]}
+        >
+          {tx.sign === 'positive' ? '+ ' : '- '}₦{formatNaira(tx.amount)}
+        </Text>
+        <Text style={styles.txDate}>{tx.date}</Text>
       </View>
     </View>
   );
 }
 
-// ─── Styles ─────────────────────────────────────────────────────────────────
+/* ─── Skeleton ─── */
+function ActivitySkeleton() {
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.header}>
+        <Skeleton width={80} height={20} borderRadius={4} />
+        <Skeleton width={36} height={36} borderRadius={8} />
+      </View>
+      <View style={styles.scrollContent}>
+        <Skeleton width="100%" height={76} borderRadius={18} style={{ marginBottom: 14 }} />
+        <View style={[styles.filterRow, { marginBottom: 12 }]}>
+          <Skeleton width={70} height={34} borderRadius={11} />
+          <Skeleton width={120} height={34} borderRadius={11} />
+          <Skeleton width={90} height={34} borderRadius={11} />
+          <Skeleton width={90} height={34} borderRadius={11} />
+        </View>
+        <View style={styles.transactionCard}>
+          {[0, 1, 2, 3].map((i) => (
+            <View
+              key={i}
+              style={[styles.txRow, i < 3 && styles.txRowBorder]}
+            >
+              <Skeleton width={44} height={44} borderRadius={12} />
+              <View style={{ flex: 1, gap: 6 }}>
+                <Skeleton width="60%" height={13} borderRadius={3} />
+                <Skeleton width="40%" height={10} borderRadius={3} />
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                <Skeleton width={80} height={13} borderRadius={3} />
+                <Skeleton width={40} height={9} borderRadius={3} />
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/* ─── Styles ─── (matching your existing design) */
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
 
-  // Header
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -249,12 +492,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 14,
+    gap: 10,
   },
   headerTitle: {
     fontFamily: fonts.heading,
     fontSize: 18,
     color: colors.ink,
     letterSpacing: -0.5,
+  },
+  searchInput: {
+    flex: 1,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+    borderWidth: 0.5,
+    borderColor: colors.border,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
+    color: colors.ink,
   },
   iconBtn: {
     width: 36,
@@ -406,17 +662,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: '#9ca3af',
   },
-  txStatusLabel: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 12,
-    color: '#3aa82a',
-    marginBottom: 2,
-  },
-  txStatusNote: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 10,
-    color: '#9b9b9b',
-  },
 
   // Empty state
   emptyState: {
@@ -428,5 +673,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyMedium,
     fontSize: 13,
     color: colors.ink3,
+    textAlign: 'center',
+    paddingHorizontal: 20,
   },
 });

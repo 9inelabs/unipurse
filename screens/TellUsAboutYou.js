@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Pressable,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -13,21 +14,58 @@ import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { supabase } from '../lib/supabase';
 
-// Convert "12/06/1994" (DD/MM/YYYY) → "1994-06-12" (ISO date for Postgres)
-function ddmmyyyyToIso(s) {
-  const [dd, mm, yyyy] = s.split('/');
-  return `${yyyy}-${mm}-${dd}`;
+// Convert ISO date "1994-06-12" → "12/06/1994" for display
+function isoToDdmmyyyy(iso) {
+  if (!iso) return '';
+  const [yyyy, mm, dd] = iso.split('-');
+  return `${dd}/${mm}/${yyyy}`;
 }
 
 export default function TellUsAboutYouScreen({ navigation }) {
-  // TODO: these will come from real BVN lookup later. Hardcoded for now.
-  const firstName = 'Franklyn';
-  const lastName = 'Raymond';
-  const dob = '12/06/1994'; // DD/MM/YYYY format for display
+  // Profile data loaded from Supabase (populated by BVN verification step)
+  const [profile, setProfile] = useState(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
 
   const [gender, setGender] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  // Load the profile on mount. The BVN step should have populated
+  // first_name, last_name, and date_of_birth before we get here.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const {
+          data: { user },
+          error: userErr,
+        } = await supabase.auth.getUser();
+        if (userErr || !user) throw new Error('Session expired');
+
+        const { data, error: fetchErr } = await supabase
+          .from('profiles')
+          .select('first_name, last_name, date_of_birth, gender')
+          .eq('id', user.id)
+          .single();
+
+        if (fetchErr) throw fetchErr;
+        if (cancelled) return;
+
+        setProfile(data);
+        // If gender was previously set, pre-select it
+        if (data?.gender) setGender(data.gender);
+      } catch (e) {
+        if (!cancelled) {
+          setError(e.message || 'Could not load your details');
+        }
+      } finally {
+        if (!cancelled) setLoadingProfile(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const isValid = gender !== null;
 
@@ -36,34 +74,48 @@ export default function TellUsAboutYouScreen({ navigation }) {
     setError(null);
     setIsLoading(true);
 
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    try {
+      const {
+        data: { user },
+        error: userErr,
+      } = await supabase.auth.getUser();
+      if (userErr || !user) throw new Error('Session expired. Please sign in again.');
 
-    if (userError || !user) {
+      // We only update gender here. first_name, last_name, date_of_birth
+      // were already written by the verify-bvn Edge Function and shouldn't
+      // be overwritten — they're verified server-side and trusted.
+      const { error: updateErr } = await supabase
+        .from('profiles')
+        .update({ gender })
+        .eq('id', user.id);
+
+      if (updateErr) throw updateErr;
+
+      navigation.navigate('AddProfilePhoto');
+    } catch (e) {
+      setError(e.message || 'Failed to save your details. Please try again.');
+    } finally {
       setIsLoading(false);
-      setError('Session expired. Please sign in again.');
-      return;
     }
-
-    // Save the (currently hardcoded) BVN-pulled data + the user-picked gender
-    const { error: updateError } = await supabase
-      .from('profiles')
-      .update({
-        first_name: firstName,
-        last_name: lastName,
-        date_of_birth: ddmmyyyyToIso(dob),
-        gender,
-      })
-      .eq('id', user.id);
-
-    setIsLoading(false);
-
-    if (updateError) {
-      setError(updateError.message || 'Failed to save your details. Please try again.');
-      return;
-    }
-
-    navigation.navigate('AddProfilePhoto');
   };
+
+  // Show loading spinner while we fetch profile data
+  if (loadingProfile) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <View style={styles.centerFill}>
+          <ActivityIndicator color={colors.green} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Defensive: if BVN data is missing (shouldn't happen in normal flow but
+  // could if a user manually navigated here), show a clear message
+  const firstName = profile?.first_name || '—';
+  const lastName = profile?.last_name || '—';
+  const dob = profile?.date_of_birth ? isoToDdmmyyyy(profile.date_of_birth) : '—';
+  const missingBvnData = !profile?.first_name || !profile?.last_name || !profile?.date_of_birth;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -90,7 +142,9 @@ export default function TellUsAboutYouScreen({ navigation }) {
 
         <Text style={styles.title}>Tell us about you</Text>
         <Text style={styles.subtitle}>
-          Some details are pulled from your BVN. Confirm they are correct.
+          {missingBvnData
+            ? 'We could not pull your details. Please go back and verify your BVN.'
+            : 'Some details are pulled from your BVN. Confirm they are correct.'}
         </Text>
 
         <View style={styles.nameRow}>
@@ -149,7 +203,7 @@ export default function TellUsAboutYouScreen({ navigation }) {
         <PrimaryButton
           label={isLoading ? 'Saving...' : 'Continue'}
           onPress={handleContinue}
-          disabled={!isValid || isLoading}
+          disabled={!isValid || isLoading || missingBvnData}
         />
       </View>
     </SafeAreaView>
@@ -169,6 +223,7 @@ function LabelWithLock({ text, locked = false }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  centerFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
   backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },

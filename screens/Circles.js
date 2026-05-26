@@ -1,299 +1,302 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
-  Image,
   ScrollView,
   StyleSheet,
   Pressable,
-  RefreshControl,
-  ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
+import { supabase } from '../lib/supabase';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
-import { supabase } from '../lib/supabase';
-import { formatNaira, formatNairaK } from '../data/circlesMockData';
-import CirclesSkeleton from '../components/skeletons/CirclesSkeleton';
+import Skeleton from '../components/Skeleton';
+import { formatNaira } from '../data/dashboardMockData';
 
-const FILTERS = ['All', 'Leading', 'Member'];
+/* ─── helpers ─── */
 
-// "weekly" -> "Weekly" etc. so the meta row reads naturally.
-function capitalizeCadence(c) {
-  if (c === 'weekly') return 'Weekly';
-  if (c === 'monthly') return 'Monthly';
-  if (c === 'daily') return 'Daily';
-  return c || '—';
+function firstOfMonthIso() {
+  const d = new Date();
+  d.setDate(1);
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
 }
 
-// Convert a raw DB circle row (with its embedded circle_members) into the
-// shape the CircleCard expects. Same field names as the original mock data,
-// so the card markup below didn't need to change.
-function mapDbCircleToCard(circle, userId) {
-  const members = circle.circle_members || [];
-  const memberCount = members.length;
-  const myMembership = members.find((m) => m.user_id === userId);
-
-  const isLeader = myMembership?.role === 'leader';
-  const yourSlot = myMembership?.slot_number ?? 1;
-
-  const memberLimit = circle.member_limit ?? memberCount;
-  const totalRounds = memberLimit;
-  // current_round = 0 while forming; show 1 in UI so the card doesn't say "Round 0".
-  const round = Math.max(1, circle.current_round || 0);
-
-  // Contributions aren't wired yet — every circle is in "forming" state,
-  // so 0 members have paid this round. When the contribute flow is built,
-  // this will be a count from the contributions table for the current round.
-  const membersPaid = 0;
-  const totalMembers = memberLimit;
-  const roundPoolTotal = (circle.contribution_amount || 0) * memberLimit;
-  const roundPoolCurrent = (circle.contribution_amount || 0) * membersPaid;
-  const progressPct = memberLimit > 0 ? membersPaid / memberLimit : 0;
-
-  return {
-    id: circle.id,
-    name: circle.name,
-    avatarUrl: circle.avatar_url,
-    memberCount,
-    frequency: capitalizeCadence(circle.frequency),
-    round,
-    totalRounds,
-    roundPoolCurrent,
-    roundPoolTotal,
-    membersPaid,
-    totalMembers,
-    yourSlot,
-    role: isLeader ? 'leading' : 'member',
-    isDue: false, // wired later when contributions exist
-    progressPct,
-    progressColor: progressPct >= 1 ? 'green' : 'amber',
-  };
+function daysBetween(targetIso) {
+  if (!targetIso) return null;
+  const target = new Date(targetIso);
+  const now = new Date();
+  target.setHours(0, 0, 0, 0);
+  now.setHours(0, 0, 0, 0);
+  return Math.round((target - now) / (1000 * 60 * 60 * 24));
 }
 
-export default function Circles({ navigation }) {
-  const [activeFilter, setActiveFilter] = useState('All');
-  const [circles, setCircles] = useState([]);
+function cadenceDays(cadence) {
+  switch (cadence) {
+    case 'daily':    return 1;
+    case 'weekly':   return 7;
+    case 'biweekly': return 14;
+    case 'monthly':  return 30;
+    default:         return 7;
+  }
+}
+
+function addDays(iso, days) {
+  const d = iso ? new Date(iso) : new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function getInitials(firstName, lastName) {
+  const a = (firstName?.[0] || '').toUpperCase();
+  const b = (lastName?.[0] || '').toUpperCase();
+  return (a + b) || '?';
+}
+
+const AVATAR_COLOURS = [
+  '#fcd9b6', '#bfe0ff', '#d9f6c9', '#fce0b6', '#e0c8f0', '#f8c8c8',
+];
+function avatarColourFor(userId) {
+  if (!userId) return AVATAR_COLOURS[0];
+  let s = 0;
+  for (let i = 0; i < userId.length; i++) s += userId.charCodeAt(i);
+  return AVATAR_COLOURS[s % AVATAR_COLOURS.length];
+}
+
+/* ─── screen ─── */
+
+export default function Circles() {
+  const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [circles, setCircles] = useState([]);
+  const [filter, setFilter] = useState('all'); // 'all' | 'leading' | 'member'
+  const [summary, setSummary] = useState({
+    thisMonthContributed: 0,
+    nextPayoutAmount: 0,
+    nextPayoutInDays: 0,
+    nextPayoutDate: null,
+  });
 
-  const loadCircles = useCallback(async (isRefresh = false) => {
-    if (!isRefresh) setLoading(true);
+  const load = useCallback(async () => {
     try {
       const { data: userData } = await supabase.auth.getUser();
       const userId = userData?.user?.id;
       if (!userId) {
-        setCircles([]);
+        setCircles([]); setLoading(false);
         return;
       }
 
-      // RLS guarantees we only see circles where the user is a member.
-      // The nested circle_members select gives us all co-members of each circle
-      // (also via RLS), which we use to compute memberCount and the user's role.
-      const { data, error } = await supabase
+      const { data: circleRows, error: cErr } = await supabase
         .from('circles')
-        .select(
-          `
-          id,
-          name,
-          contribution_amount,
-          frequency,
-          member_limit,
-          current_round,
-          status,
-          start_date,
-          next_contribution_date,
-          created_at,
-          avatar_url,
-          circle_members (user_id, role, slot_number)
-        `
-        )
-        .order('created_at', { ascending: false });
+        .select(`
+          id, name, contribution_amount, frequency, member_limit,
+          current_round, status, next_contribution_date,
+          updated_at, created_at,
+          circle_members ( id, user_id, role, slot_number )
+        `)
+        .order('updated_at', { ascending: false });
+      if (cErr) throw cErr;
 
-      if (error) throw error;
+      const list = circleRows || [];
 
-      const mapped = (data || []).map((c) => mapDbCircleToCard(c, userId));
+      const allUserIds = [...new Set(
+        list.flatMap((c) => (c.circle_members || []).map((m) => m.user_id))
+      )];
+      const profilesById = new Map();
+      if (allUserIds.length > 0) {
+        const { data: profileRows } = await supabase
+          .from('profiles')
+          .select('id, first_name, last_name')
+          .in('id', allUserIds);
+        (profileRows || []).forEach((p) => profilesById.set(p.id, p));
+      }
+
+      const myMembershipIds = [];
+      list.forEach((c) => {
+        (c.circle_members || []).forEach((m) => {
+          if (m.user_id === userId) myMembershipIds.push(m.id);
+        });
+      });
+
+      let thisMonthContributed = 0;
+      if (myMembershipIds.length > 0) {
+        const { data: myThisMonth } = await supabase
+          .from('contributions')
+          .select('amount, paid_at')
+          .in('member_id', myMembershipIds)
+          .eq('status', 'paid')
+          .gte('paid_at', firstOfMonthIso());
+        thisMonthContributed = (myThisMonth || []).reduce(
+          (s, r) => s + Number(r.amount || 0), 0
+        );
+      }
+
+      const currentRoundByCircle = new Map(
+        list.map((c) => [c.id, c.current_round || 1])
+      );
+      const paidByCircle = new Map();
+      const circleIds = list.map((c) => c.id);
+      if (circleIds.length > 0) {
+        const { data: contribs } = await supabase
+          .from('contributions')
+          .select('circle_id, round_number, status')
+          .in('circle_id', circleIds)
+          .eq('status', 'paid');
+        (contribs || []).forEach((row) => {
+          const cr = currentRoundByCircle.get(row.circle_id);
+          if (row.round_number === cr) {
+            paidByCircle.set(
+              row.circle_id,
+              (paidByCircle.get(row.circle_id) || 0) + 1
+            );
+          }
+        });
+      }
+
+      const payoutCandidates = list
+        .filter((c) => c.status === 'active')
+        .map((c) => {
+          const me = (c.circle_members || []).find((m) => m.user_id === userId);
+          if (!me?.slot_number) return null;
+          const cr = c.current_round || 1;
+          const roundsAway = me.slot_number - cr;
+          if (roundsAway < 0) return null;
+          const payoutDateIso = roundsAway === 0
+            ? c.next_contribution_date
+            : addDays(c.next_contribution_date, roundsAway * cadenceDays(c.frequency));
+          const dl = daysBetween(payoutDateIso);
+          return {
+            amount: Math.round(
+              Number(c.contribution_amount || 0) * (c.member_limit || 0) * 0.98
+            ),
+            date: payoutDateIso,
+            daysLeft: dl != null ? Math.max(0, dl) : 0,
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.daysLeft - b.daysLeft);
+      const nextP = payoutCandidates[0];
+
+      const mapped = list.map((c) => {
+        const members = c.circle_members || [];
+        const me = members.find((m) => m.user_id === userId);
+        const paidCount = paidByCircle.get(c.id) || 0;
+        const memberLimit = c.member_limit || members.length;
+        const contribution = Number(c.contribution_amount || 0);
+
+        const memberAvatars = members.slice(0, 3).map((m) => {
+          const p = profilesById.get(m.user_id);
+          return {
+            initials: getInitials(p?.first_name, p?.last_name),
+            color: avatarColourFor(m.user_id),
+          };
+        });
+
+        return {
+          id: c.id,
+          name: c.name,
+          status: c.status,
+          contribution_amount: contribution,
+          member_limit: memberLimit,
+          current_round: c.current_round || 1,
+          myRole: me?.role || 'member',
+          mySlot: me?.slot_number || null,
+          members: memberAvatars,
+          extraMembers: Math.max(0, members.length - 3),
+          paidCount,
+          roundPoolCurrent: contribution * paidCount,
+          roundPoolTotal: contribution * memberLimit,
+          progressPct: memberLimit > 0 ? (paidCount / memberLimit) * 100 : 0,
+        };
+      });
+
       setCircles(mapped);
+      setSummary({
+        thisMonthContributed,
+        nextPayoutAmount: nextP?.amount || 0,
+        nextPayoutInDays: nextP?.daysLeft || 0,
+        nextPayoutDate: nextP?.date || null,
+      });
     } catch (e) {
-      console.error('Failed to load circles:', e);
-      Alert.alert('Could not load circles', e.message || 'Please try again.');
+      console.error('[Circles] load failed:', e);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Re-load every time the screen comes into focus. This covers the user
-  // returning from the Create Circle wizard (so the new circle appears
-  // immediately) without us having to pass a callback prop.
-  useFocusEffect(
-    useCallback(() => {
-      loadCircles();
-    }, [loadCircles])
-  );
+  useFocusEffect(useCallback(() => { setLoading(true); load(); }, [load]));
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await loadCircles(true);
-    setRefreshing(false);
-  }, [loadCircles]);
+  // Counts for the filter pills — derived from the full list
+  const counts = useMemo(() => {
+    return {
+      all: circles.length,
+      leading: circles.filter((c) => c.myRole === 'leader').length,
+      member: circles.filter((c) => c.myRole !== 'leader').length,
+    };
+  }, [circles]);
 
-  // Filter counts always come from the full list, not the filtered subset
-  const counts = useMemo(
-    () => ({
-      All: circles.length,
-      Leading: circles.filter((c) => c.role === 'leading').length,
-      Member: circles.filter((c) => c.role === 'member').length,
-    }),
-    [circles]
-  );
+  // Visible circles after applying the filter
+  const visibleCircles = useMemo(() => {
+    if (filter === 'leading') return circles.filter((c) => c.myRole === 'leader');
+    if (filter === 'member')  return circles.filter((c) => c.myRole !== 'leader');
+    return circles;
+  }, [circles, filter]);
 
-  const filteredCircles = useMemo(() => {
-    if (activeFilter === 'All') return circles;
-    if (activeFilter === 'Leading') {
-      return circles.filter((c) => c.role === 'leading');
-    }
-    return circles.filter((c) => c.role === 'member');
-  }, [circles, activeFilter]);
-
-  // Summary card stats. Both zero until contributions/payouts are wired.
-  const summary = useMemo(
-    () => ({
-      thisMonthContributed: 0,
-      nextPayoutAmount: 0,
-      nextPayoutInDays: null,
-    }),
-    [circles]
-  );
-
-  const isEmpty = !loading && circles.length === 0;
+  if (loading && circles.length === 0) {
+    return <CirclesSkeleton />;
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>My Circles</Text>
-        <View style={styles.headerActions}>
-         <Pressable
-            style={styles.iconBtn}
-            onPress={() => navigation.navigate('JoinCircle')}
-          >
-            <Feather name="search" size={18} color={colors.ink} />
-          </Pressable>
-          <Pressable style={styles.iconBtn}>
-            <Feather name="bell" size={16} color={colors.ink} />
-            <View style={styles.bellBadge}>
-              <Text style={styles.bellBadgeText}>2</Text>
-            </View>
-          </Pressable>
-        </View>
-      </View>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Header onSearch={() => navigation.navigate('JoinCircle')} />
 
-      {loading ? (
-        <CirclesSkeleton />
-      ) : isEmpty ? (
-        <View style={styles.emptyWrap}>
-          <View style={styles.emptyIconWrap}>
-            <Feather name="users" size={28} color={colors.ink3} />
-          </View>
-          <Text style={styles.emptyTitle}>No circles yet</Text>
-          <Text style={styles.emptySubtitle}>
-            Start your first circle and invite friends or family to save together.
-          </Text>
+        <SummaryCard summary={summary} circleCount={circles.length} />
+
+        <View style={styles.actionsRow}>
           <Pressable
-            style={styles.emptyCta}
+            style={({ pressed }) => [styles.primaryAction, pressed && { opacity: 0.85 }]}
             onPress={() => navigation.navigate('CreateCircle')}
           >
-            <Feather name="plus" size={14} color={colors.ink} />
-            <Text style={styles.emptyCtaText}>Create your first circle</Text>
+            <Feather name="plus" size={16} color={colors.ink} />
+            <Text style={styles.primaryActionText}>Create Circle</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.secondaryAction, pressed && { opacity: 0.85 }]}
+            onPress={() => navigation.navigate('JoinCircle')}
+          >
+            <Feather name="log-in" size={16} color={colors.ink} />
+            <Text style={styles.secondaryActionText}>Join Circle</Text>
           </Pressable>
         </View>
-      ) : (
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.ink3}
-            />
-          }
-        >
-          {/* Mini summary card with gradient */}
-          <LinearGradient
-            colors={['#1a1a1a', '#2a2a2a', '#3a6243', '#74ff5e']}
-            locations={[0, 0.55, 0.85, 1.4]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.summaryCard}
-          >
-            <View>
-              <Text style={styles.summaryLabel}>THIS MONTH</Text>
-              <View style={styles.summaryAmountRow}>
-                <Text style={styles.summaryCurrency}>₦</Text>
-                <Text style={styles.summaryAmount}>
-                  {formatNaira(summary.thisMonthContributed)}
-                </Text>
-              </View>
-              <Text style={styles.summarySub}>contributed</Text>
-            </View>
 
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.summaryLabel}>NEXT PAYOUT</Text>
-              <View style={styles.summaryAmountRow}>
-                <Text style={[styles.summaryCurrency, { color: colors.green }]}>
-                  ₦
-                </Text>
-                <Text style={[styles.summaryAmount, { color: colors.green }]}>
-                  {formatNaira(summary.nextPayoutAmount)}
-                </Text>
-              </View>
-              <Text style={styles.summarySub}>
-                {summary.nextPayoutInDays != null
-                  ? `in ${summary.nextPayoutInDays} days`
-                  : 'no upcoming'}
-              </Text>
-            </View>
-          </LinearGradient>
+        <FilterTabs filter={filter} setFilter={setFilter} counts={counts} />
 
-          {/* Filter pills */}
-          <View style={styles.filterRow}>
-            {FILTERS.map((f) => {
-              const active = f === activeFilter;
-              return (
-                <Pressable
-                  key={f}
-                  onPress={() => setActiveFilter(f)}
-                  style={[styles.filterPill, active && styles.filterPillActive]}
-                >
-                  <Text
-                    style={[
-                      styles.filterPillText,
-                      active && styles.filterPillTextActive,
-                    ]}
-                  >
-                    {f}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.filterPillCount,
-                      active && styles.filterPillCountActive,
-                    ]}
-                  >
-                    {counts[f]}
-                  </Text>
-                </Pressable>
-              );
-            })}
+        {visibleCircles.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Feather name="users" size={28} color={colors.ink3} />
+            <Text style={styles.emptyStateTitle}>
+              {filter === 'leading'
+                ? "You're not leading any circles yet"
+                : filter === 'member'
+                ? "You're not a member in any circles yet"
+                : 'No circles yet'}
+            </Text>
+            <Text style={styles.emptyStateBody}>
+              {filter === 'all'
+                ? 'Create one or join via invite to get started.'
+                : 'Switch filters or create a new circle.'}
+            </Text>
           </View>
-
-          {/* Circle cards — tapping a card opens its detail screen */}
-          {filteredCircles.map((circle) => (
+        ) : (
+          visibleCircles.map((circle) => (
             <CircleCard
               key={circle.id}
               circle={circle}
@@ -301,426 +304,385 @@ export default function Circles({ navigation }) {
                 navigation.navigate('CircleDetail', { circleId: circle.id })
               }
             />
-          ))}
-
-          {/* Sub-empty state when the active filter has no matches */}
-          {filteredCircles.length === 0 && (
-            <View style={styles.subEmptyWrap}>
-              <Text style={styles.subEmptyText}>
-                {activeFilter === 'Leading'
-                  ? "You're not leading any circles."
-                  : "You're not a member of any circles."}
-              </Text>
-            </View>
-          )}
-
-          {/* Bottom spacer so FAB doesn't cover the last card */}
-          <View style={{ height: 80 }} />
-        </ScrollView>
-      )}
-
-      {/* Floating Create Circle button — only when not empty (empty has its own CTA) */}
-      {!isEmpty && !loading && (
-        <Pressable
-          style={styles.fab}
-          onPress={() => navigation.navigate('CreateCircle')}
-        >
-          <Feather name="users" size={14} color={colors.ink} />
-          <Text style={styles.fabText}>Create Circle</Text>
-        </Pressable>
-      )}
+          ))
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
-// ─── Single circle card ─────────────────────────────────────────────────────
+/* ─── pieces ─── */
+
+function FilterTabs({ filter, setFilter, counts }) {
+  const tabs = [
+    { key: 'all',     label: 'All',     count: counts.all },
+    { key: 'leading', label: 'Leading', count: counts.leading },
+    { key: 'member',  label: 'Member',  count: counts.member },
+  ];
+
+  return (
+    <View style={styles.filterRow}>
+      {tabs.map((t) => {
+        const active = filter === t.key;
+        return (
+          <Pressable
+            key={t.key}
+            onPress={() => setFilter(t.key)}
+            style={({ pressed }) => [
+              styles.filterPill,
+              active && styles.filterPillActive,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Text
+              style={[
+                styles.filterPillText,
+                active && styles.filterPillTextActive,
+              ]}
+            >
+              {t.label}
+            </Text>
+            <View
+              style={[
+                styles.filterPillCount,
+                active && styles.filterPillCountActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.filterPillCountText,
+                  active && styles.filterPillCountTextActive,
+                ]}
+              >
+                {t.count}
+              </Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function Header({ onSearch }) {
+  return (
+    <View style={styles.header}>
+      <Text style={styles.headerTitle}>Circles</Text>
+      <Pressable style={styles.searchBtn} onPress={onSearch} hitSlop={8}>
+        <Feather name="search" size={16} color={colors.ink} />
+      </Pressable>
+    </View>
+  );
+}
+
+function SummaryCard({ summary, circleCount }) {
+  return (
+    <LinearGradient
+      colors={['#1a1a1a', '#2a2a2a', '#3a6243']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.summaryCard}
+    >
+      <View style={styles.summaryTopRow}>
+        <Text style={styles.summaryLabel}>CONTRIBUTED THIS MONTH</Text>
+        <Text style={styles.summaryCircles}>
+          {circleCount} {circleCount === 1 ? 'circle' : 'circles'}
+        </Text>
+      </View>
+      <View style={styles.summaryAmountRow}>
+        <Text style={styles.summaryCurrency}>₦</Text>
+        <Text style={styles.summaryAmount}>
+          {formatNaira(summary.thisMonthContributed)}
+        </Text>
+      </View>
+      <View style={styles.summaryDivider} />
+      <View style={styles.summaryStats}>
+        <View style={styles.summaryStatCol}>
+          <Text style={styles.summaryStatLabel}>NEXT PAYOUT</Text>
+          <Text style={styles.summaryStatValue}>
+            {summary.nextPayoutAmount > 0
+              ? `₦${formatNaira(summary.nextPayoutAmount)}`
+              : '—'}
+          </Text>
+        </View>
+        <View style={[styles.summaryStatCol, { alignItems: 'flex-end' }]}>
+          <Text style={styles.summaryStatLabel}>WHEN</Text>
+          <Text style={styles.summaryStatValue}>
+            {summary.nextPayoutAmount > 0
+              ? `in ${summary.nextPayoutInDays}d`
+              : 'No upcoming'}
+          </Text>
+        </View>
+      </View>
+    </LinearGradient>
+  );
+}
+
 function CircleCard({ circle, onPress }) {
-  const progressColor =
-    circle.progressColor === 'green' ? colors.green : colors.amber;
+  let statusLabel = `Round ${circle.current_round} of ${circle.member_limit}`;
+  let statusColor = colors.ink3;
+  let StatusIcon = <Feather name="clock" size={10} color={statusColor} />;
+
+  if (circle.status === 'completed') {
+    statusColor = colors.blueD;
+    statusLabel = 'Circle ended';
+    StatusIcon = <Feather name="check" size={10} color={statusColor} />;
+  } else if (circle.status === 'forming') {
+    statusColor = colors.ink3;
+    statusLabel = 'Forming · invite members';
+    StatusIcon = <Feather name="users" size={10} color={statusColor} />;
+  } else if (circle.mySlot && circle.mySlot === circle.current_round) {
+    statusColor = colors.amberD;
+    statusLabel = 'Your turn';
+  }
 
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.circleCard,
-        circle.isDue && styles.circleCardDue,
-        pressed && { opacity: 0.85 },
-      ]}
+      style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
     >
-      {/* Top row: avatar + name + meta */}
       <View style={styles.cardTopRow}>
-        {circle.avatarUrl ? (
-          <Image
-            source={{ uri: circle.avatarUrl }}
-            style={styles.cardAvatarImage}
-          />
-        ) : (
-          <LinearGradient
-            colors={['#74ff5e', '#1fbf75', '#2a8a6a']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.cardAvatar}
-          >
-            <Feather name="users" size={20} color={colors.ink} />
-          </LinearGradient>
-        )}
-
         <View style={{ flex: 1 }}>
-          <View style={styles.cardNameRow}>
-            <Text style={styles.cardName}>{circle.name}</Text>
-            {circle.isDue && (
-              <View style={styles.dueBadge}>
-                <Text style={styles.dueBadgeText}>DUE</Text>
-              </View>
-            )}
-          </View>
+          <Text style={styles.cardName}>{circle.name}</Text>
           <View style={styles.cardMetaRow}>
-            <View style={styles.metaItem}>
-              <Feather name="user" size={9} color={colors.ink3} />
-              <Text style={styles.metaText}>{circle.memberCount}</Text>
-            </View>
-            <View style={styles.metaItem}>
-              <Feather name="refresh-cw" size={9} color={colors.ink3} />
-              <Text style={styles.metaText}>{circle.frequency}</Text>
-            </View>
-            <Text style={styles.metaText}>
-              Round {circle.round}/{circle.totalRounds}
+            <Text style={styles.cardRound}>
+              Round {circle.current_round} of {circle.member_limit}
             </Text>
+            <AvatarStack
+              members={circle.members}
+              extra={circle.extraMembers}
+            />
           </View>
         </View>
+        <RoleBadge role={circle.myRole} />
       </View>
 
-      {/* Stats grid */}
-      <View style={styles.statsBox}>
+      <View style={styles.statsRow}>
         <View style={styles.statsCol}>
           <Text style={styles.statsLabel}>ROUND POOL</Text>
           <Text style={styles.statsValue}>
-            {formatNairaK(circle.roundPoolCurrent)}
+            ₦{formatNaira(circle.roundPoolCurrent)}
             <Text style={styles.statsValueDim}>
-              {' '}
-              /{formatNairaK(circle.roundPoolTotal).replace('₦', '')}
+              {' '}/ ₦{formatNaira(circle.roundPoolTotal)}
             </Text>
           </Text>
-        </View>
-
-        <View style={[styles.statsCol, { alignItems: 'center' }]}>
-          <Text style={styles.statsLabel}>MEMBERS PAID</Text>
-          <Text style={styles.statsValue}>
-            <Text style={{ color: colors.red }}>{circle.membersPaid}</Text>
-            <Text style={styles.statsValueDim}> /{circle.totalMembers}</Text>
+          <Text style={styles.statsSub}>
+            {circle.paidCount} of {circle.member_limit} paid
           </Text>
         </View>
-
-        <View style={[styles.statsCol, { alignItems: 'flex-end' }]}>
+        <View style={styles.statsCol}>
           <Text style={styles.statsLabel}>YOUR SLOT</Text>
-          <Text style={styles.statsValue}>#{circle.yourSlot}</Text>
+          <Text style={styles.statsValue}>
+            {circle.mySlot ? `#${circle.mySlot}` : '—'}
+          </Text>
+          <Text style={styles.statsSub}>
+            {circle.mySlot
+              ? `${formatNaira(circle.contribution_amount * circle.member_limit)} payout`
+              : 'Not assigned'}
+          </Text>
         </View>
       </View>
 
-      {/* Progress bar */}
-      <View>
-        <Text style={styles.progressLabel}>Round {circle.round} collection</Text>
-        <View style={styles.progressBarBg}>
-          <View
-            style={[
-              styles.progressBarFill,
-              {
-                width: `${circle.progressPct * 100}%`,
-                backgroundColor: progressColor,
-              },
-            ]}
-          />
+      <View style={styles.progressBarBg}>
+        <View
+          style={[
+            styles.progressBarFill,
+            { width: `${Math.min(100, circle.progressPct)}%` },
+          ]}
+        />
+      </View>
+
+      <View style={styles.cardFooter}>
+        <View style={styles.cardStatusBox}>
+          {StatusIcon}
+          <Text style={[styles.cardStatusText, { color: statusColor }]}>
+            {statusLabel}
+          </Text>
         </View>
+        <Feather name="chevron-right" size={16} color={colors.ink3} />
       </View>
     </Pressable>
   );
 }
 
-// ─── Styles ─────────────────────────────────────────────────────────────────
+function AvatarStack({ members, extra }) {
+  if (!members || members.length === 0) return null;
+  return (
+    <View style={styles.avatarStack}>
+      {members.map((m, i) => (
+        <View
+          key={i}
+          style={[
+            styles.miniAvatar,
+            { backgroundColor: m.color, marginLeft: i === 0 ? 0 : -5 },
+          ]}
+        >
+          <Text style={styles.miniAvatarText}>{m.initials}</Text>
+        </View>
+      ))}
+      {extra > 0 && <Text style={styles.avatarStackPlus}>+{extra}</Text>}
+    </View>
+  );
+}
+
+function RoleBadge({ role }) {
+  const isLeading = role === 'leader';
+  return (
+    <View
+      style={[
+        styles.roleBadge,
+        isLeading ? styles.roleBadgeLeading : styles.roleBadgeMember,
+      ]}
+    >
+      <Text
+        style={[
+          styles.roleBadgeText,
+          isLeading ? { color: colors.amberD } : { color: colors.ink3 },
+        ]}
+      >
+        {isLeading ? 'LEADING' : 'MEMBER'}
+      </Text>
+    </View>
+  );
+}
+
+function CirclesSkeleton() {
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={[styles.scrollContent, { paddingTop: 10 }]}>
+        <View style={styles.header}>
+          <Skeleton width={100} height={20} borderRadius={4} />
+          <Skeleton width={36} height={36} borderRadius={8} />
+        </View>
+        <Skeleton width="100%" height={150} borderRadius={20} style={{ marginBottom: 16 }} />
+        <View style={[styles.actionsRow, { marginBottom: 16 }]}>
+          <Skeleton width="48%" height={46} borderRadius={14} />
+          <Skeleton width="48%" height={46} borderRadius={14} />
+        </View>
+        <Skeleton width="100%" height={36} borderRadius={12} style={{ marginBottom: 14 }} />
+        <Skeleton width="100%" height={160} borderRadius={18} style={{ marginBottom: 8 }} />
+        <Skeleton width="100%" height={160} borderRadius={18} style={{ marginBottom: 8 }} />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/* ─── styles ─── */
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 40, paddingTop: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+  headerTitle: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink, letterSpacing: -0.5 },
+  searchBtn: { width: 36, height: 36, borderRadius: 10, borderWidth: 0.5, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 
-  // Header
-  header: {
+  summaryCard: { borderRadius: 20, padding: 18, marginBottom: 14 },
+  summaryTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  summaryLabel: { fontFamily: fonts.bodyBold, fontSize: 11, color: 'rgba(255,255,255,0.62)', letterSpacing: 0.6 },
+  summaryCircles: { fontFamily: fonts.bodyMedium, fontSize: 11, color: 'rgba(255,255,255,0.62)' },
+  summaryAmountRow: { flexDirection: 'row', alignItems: 'flex-end' },
+  summaryCurrency: { fontFamily: fonts.heading, fontSize: 16, color: 'rgba(255,255,255,0.6)', marginBottom: 4, marginRight: 2 },
+  summaryAmount: { fontFamily: fonts.heading, fontSize: 32, color: '#fff', letterSpacing: -1.2, lineHeight: 36 },
+  summaryDivider: { height: 0.5, backgroundColor: 'rgba(255,255,255,0.18)', marginVertical: 16 },
+  summaryStats: { flexDirection: 'row', justifyContent: 'space-between' },
+  summaryStatCol: { flex: 1 },
+  summaryStatLabel: { fontFamily: fonts.bodyBold, fontSize: 10, color: 'rgba(255,255,255,0.62)', letterSpacing: 0.5, marginBottom: 4 },
+  summaryStatValue: { fontFamily: fonts.heading, fontSize: 16, color: colors.green },
+
+  actionsRow: { flexDirection: 'row', gap: 10, marginBottom: 18 },
+  primaryAction: { flex: 1, height: 48, borderRadius: 14, backgroundColor: colors.green, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  primaryActionText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  secondaryAction: { flex: 1, height: 48, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  secondaryActionText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+
+  /* ─── Filter pills ─── */
+  filterRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 10,
+    backgroundColor: '#f3f3f3',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 14,
+    gap: 4,
   },
-  headerTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 18,
-    color: colors.ink,
-    letterSpacing: -0.5,
-  },
-  headerActions: { flexDirection: 'row', gap: 12 },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bellBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.red,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    borderWidth: 2,
-    borderColor: colors.bg,
-  },
-  bellBadgeText: { fontFamily: fonts.bodyBold, fontSize: 9, color: '#fff' },
-
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 20 },
-
-  // Loader
-  loaderWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-
-  // Empty state (no circles at all)
-  emptyWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-    paddingBottom: 60,
-  },
-  emptyIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 18,
-  },
-  emptyTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 20,
-    color: colors.ink,
-    letterSpacing: -0.5,
-    marginBottom: 6,
-  },
-  emptySubtitle: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-    color: colors.ink3,
-    textAlign: 'center',
-    marginBottom: 22,
-    lineHeight: 19,
-  },
-  emptyCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 42,
-    backgroundColor: colors.green,
-  },
-  emptyCtaText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 13,
-    color: colors.ink,
-  },
-
-  // Sub-empty (filter has no matches)
-  subEmptyWrap: { paddingVertical: 32, alignItems: 'center' },
-  subEmptyText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-    color: colors.ink3,
-    textAlign: 'center',
-  },
-
-  // Summary card
-  summaryCard: {
-    borderRadius: 16,
-    padding: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  summaryLabel: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 10,
-    color: colors.ink3,
-    letterSpacing: 0.5,
-    marginBottom: 6,
-  },
-  summaryAmountRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    marginBottom: 4,
-  },
-  summaryCurrency: {
-    fontFamily: fonts.heading,
-    fontSize: 13,
-    color: '#fff',
-    marginBottom: 2,
-    marginRight: 1,
-  },
-  summaryAmount: {
-    fontFamily: fonts.heading,
-    fontSize: 22,
-    color: '#fff',
-    letterSpacing: -1,
-    lineHeight: 24,
-  },
-  summarySub: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink3 },
-
-  // Filter row
-  filterRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
   filterPill: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 11,
-    borderWidth: 0.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 9,
+    backgroundColor: 'transparent',
   },
   filterPillActive: {
-    backgroundColor: colors.green,
-    borderColor: colors.green,
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
   },
   filterPillText: {
     fontFamily: fonts.bodyMedium,
-    fontSize: 12,
-    color: '#747474',
-  },
-  filterPillTextActive: { color: colors.ink },
-  filterPillCount: {
-    fontFamily: fonts.bodyRegular,
-    fontSize: 10,
+    fontSize: 13,
     color: colors.ink3,
   },
-  filterPillCountActive: { color: '#5a7d50' },
-
-  // Circle card
-  circleCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 0.5,
-    borderColor: colors.border,
-    padding: 10,
-    marginBottom: 8,
+  filterPillTextActive: {
+    fontFamily: fonts.bodyBold,
+    color: colors.ink,
   },
-  circleCardDue: { borderWidth: 0.5, borderColor: colors.red },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 10,
-  },
-  cardAvatar: {
-    width: 45,
-    height: 45,
-    borderRadius: 12,
+  filterPillCount: {
+    minWidth: 20,
+    height: 18,
+    paddingHorizontal: 6,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#e3e3e3',
   },
-  cardAvatarImage: {
-    width: 45,
-    height: 45,
-    borderRadius: 12,
+  filterPillCountActive: {
+    backgroundColor: colors.ink,
   },
-  cardNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-  },
-  cardName: { fontFamily: fonts.heading, fontSize: 15, color: colors.ink },
-  dueBadge: {
-    backgroundColor: colors.red,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  dueBadgeText: {
+  filterPillCountText: {
     fontFamily: fonts.bodyBold,
-    fontSize: 8,
+    fontSize: 10,
+    color: colors.ink2,
+  },
+  filterPillCountTextActive: {
     color: '#fff',
-    letterSpacing: 0.5,
-  },
-  cardMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  metaText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    color: colors.ink3,
   },
 
-  // Stats box
-  statsBox: {
-    backgroundColor: '#f2f2f2',
-    borderRadius: 12,
-    padding: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
+  card: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 0.5, borderColor: colors.border, padding: 14, marginBottom: 8 },
+  cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 },
+  cardName: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink, marginBottom: 5 },
+  cardMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardRound: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
+
+  statsRow: { flexDirection: 'row', gap: 14, marginBottom: 12 },
   statsCol: { flex: 1 },
-  statsLabel: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 10,
-    color: colors.ink3,
-    marginBottom: 2,
-  },
-  statsValue: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
-  statsValueDim: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 10,
-    color: colors.ink3,
-  },
+  statsLabel: { fontFamily: fonts.bodyBold, fontSize: 9, color: colors.ink3, letterSpacing: 0.5, marginBottom: 4 },
+  statsValue: { fontFamily: fonts.monoBold, fontSize: 13, color: colors.ink },
+  statsValueDim: { fontFamily: fonts.monoMedium, fontSize: 12, color: colors.ink3 },
+  statsSub: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink3, marginTop: 3 },
 
-  // Progress
-  progressLabel: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 10,
-    color: colors.ink3,
-    marginBottom: 5,
-  },
-  progressBarBg: {
-    height: 6,
-    backgroundColor: '#d9d9d9',
-    borderRadius: 32,
-    overflow: 'hidden',
-  },
-  progressBarFill: { height: '100%', borderRadius: 32 },
+  progressBarBg: { height: 3, backgroundColor: '#e9e9e9', borderRadius: 2, overflow: 'hidden', marginBottom: 10 },
+  progressBarFill: { height: '100%', backgroundColor: colors.amber, borderRadius: 2 },
 
-  // FAB
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 42,
-    backgroundColor: colors.green,
-    shadowColor: colors.green,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  fabText: { fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.ink },
+  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardStatusBox: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cardStatusText: { fontFamily: fonts.bodySemiBold, fontSize: 11 },
+
+  avatarStack: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  miniAvatar: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.surface },
+  miniAvatarText: { fontFamily: fonts.bodyBold, fontSize: 9, color: colors.ink },
+  avatarStackPlus: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3, marginLeft: 2 },
+
+  roleBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4, borderWidth: 0.5 },
+  roleBadgeLeading: { backgroundColor: '#fffae8', borderColor: '#ffd480' },
+  roleBadgeMember: { backgroundColor: '#ededed', borderColor: '#bfbfbf' },
+  roleBadgeText: { fontFamily: fonts.bodyMedium, fontSize: 9, letterSpacing: 0.4 },
+
+  emptyState: { padding: 32, alignItems: 'center', backgroundColor: colors.surface, borderRadius: 18, borderWidth: 0.5, borderColor: colors.border, borderStyle: 'dashed' },
+  emptyStateTitle: { marginTop: 10, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink, textAlign: 'center' },
+  emptyStateBody: { marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3, textAlign: 'center' },
 });
