@@ -28,28 +28,24 @@ function getInitials(name) {
     .join('');
 }
 
-// Mask phone like "+234 ••• 4821"
 function maskPhone(phone) {
   if (!phone) return '';
   const digits = String(phone).replace(/\D/g, '');
   if (digits.length < 4) return phone;
   const last4 = digits.slice(-4);
-  // Try common country code lengths (1–4 digits)
   if (digits.startsWith('234') && digits.length >= 11) return `+234 ••• ${last4}`;
   if (digits.startsWith('1') && digits.length === 11) return `+1 ••• ${last4}`;
-  // Generic fallback: take first 1–3 digits as country code
   const cc = digits.length > 10 ? digits.slice(0, digits.length - 10) : digits.slice(0, 1);
   return `+${cc} ••• ${last4}`;
 }
 
-// Stable color picker by user_id hash
 const AVATAR_PALETTE = [
-  { bg: '#74ff5e', text: '#1a7a4f' }, // green
-  { bg: '#bfe0ff', text: '#1568cc' }, // blue
-  { bg: '#fbcfe8', text: '#be185d' }, // pink
-  { bg: '#ddd6fe', text: '#5b21b6' }, // purple
-  { bg: '#fed7aa', text: '#b45309' }, // orange
-  { bg: '#a7f3d0', text: '#047857' }, // teal
+  { bg: '#74ff5e', text: '#1a7a4f' },
+  { bg: '#bfe0ff', text: '#1568cc' },
+  { bg: '#fbcfe8', text: '#be185d' },
+  { bg: '#ddd6fe', text: '#5b21b6' },
+  { bg: '#fed7aa', text: '#b45309' },
+  { bg: '#a7f3d0', text: '#047857' },
 ];
 function colorForUser(userId) {
   if (!userId) return AVATAR_PALETTE[0];
@@ -63,8 +59,7 @@ function colorForUser(userId) {
 function formatShortDate(iso) {
   if (!iso) return '';
   return new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
+    day: 'numeric', month: 'short',
   });
 }
 
@@ -93,19 +88,22 @@ export default function CircleMembersList({ navigation, route }) {
 
       const { data: memberRows, error: memberErr } = await supabase
         .from('circle_members')
-        .select('id, user_id, role, slot_number, joined_at')
+        .select('id, user_id, role, slot_number, joined_at, status')
         .eq('circle_id', circleId)
         .order('slot_number', { ascending: true, nullsFirst: false })
         .order('joined_at', { ascending: true });
       if (memberErr) throw memberErr;
 
-      const userIds = (memberRows || []).map((m) => m.user_id);
+      // Filter out soft-removed members
+      const activeMembers = (memberRows || []).filter(
+        (m) => m.status !== 'removed'
+      );
+
+      const userIds = activeMembers.map((m) => m.user_id);
       let profilesById = new Map();
       if (userIds.length > 0) {
         const { data: profileRows, error: profileErr } = await supabase
-          .from('profiles')
-          .select('*')
-          .in('id', userIds);
+          .from('profiles').select('*').in('id', userIds);
         if (profileErr) throw profileErr;
         (profileRows || []).forEach((p) => profilesById.set(p.id, p));
       }
@@ -127,7 +125,7 @@ export default function CircleMembersList({ navigation, route }) {
         : null;
       const isPastDue = dueDate && today > dueDate;
 
-      const merged = (memberRows || []).map((m) => {
+      const merged = activeMembers.map((m) => {
         const profile = profilesById.get(m.user_id) || null;
         const contrib = contribByMemberId.get(m.id);
         let paymentStatus = 'due';
@@ -146,22 +144,15 @@ export default function CircleMembersList({ navigation, route }) {
     }
   }, [circleId]);
 
-  useFocusEffect(
-    useCallback(() => {
-      setLoading(true);
-      loadData();
-    }, [loadData])
-  );
+  useFocusEffect(useCallback(() => {
+    setLoading(true);
+    loadData();
+  }, [loadData]));
 
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header
-          title="Members"
-          subtitle=""
-          onBack={() => navigation.goBack()}
-          onSearch={() => {}}
-        />
+        <Header title="Members" subtitle="" onBack={() => navigation.goBack()} onSearch={() => {}} />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading members…</Text>
         </View>
@@ -172,12 +163,7 @@ export default function CircleMembersList({ navigation, route }) {
   if (!circle) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header
-          title="Members"
-          subtitle=""
-          onBack={() => navigation.goBack()}
-          onSearch={() => {}}
-        />
+        <Header title="Members" subtitle="" onBack={() => navigation.goBack()} onSearch={() => {}} />
         <View style={styles.loadingWrap}>
           <Text style={styles.errorText}>Circle not found.</Text>
         </View>
@@ -190,19 +176,36 @@ export default function CircleMembersList({ navigation, route }) {
     circle.status !== 'forming' &&
     circle.status !== 'completed';
   const canManage = !cycleInProgress;
+  const canRemoveMembers = circle.status === 'forming' || circle.status === 'completed';
 
-  const handleSearch = () =>
-    Alert.alert('Search', 'Member search coming soon.');
+  // Check if viewer is leader
+  const viewerMember = members.find((m) => m.user_id === viewerId);
+  const isLeader = viewerMember?.role === 'leader';
+
+  const openSlots = (circle.member_limit || 0) - members.length;
+
+  const handleSearch = () => Alert.alert('Search', 'Member search coming soon.');
   const handleAdd = () => {
     if (!canManage) return;
-    Alert.alert('Add member', 'Inviting new members coming soon.');
+    navigation.navigate('AddMember', { circleId });
   };
   const handleManage = () => {
     if (!canManage) return;
     Alert.alert('Manage members', 'Removing or reordering members coming soon.');
   };
   const handleMemberPress = (member) => {
-    // Future: navigate to a member profile screen
+    navigation.navigate('MemberDetail', {
+      userId: member.user_id,
+      memberId: member.id,
+      circleId,
+    });
+  };
+  const handleDeleteMember = (member) => {
+    navigation.navigate('RemoveMember', {
+      memberId: member.id,
+      userId: member.user_id,
+      circleId,
+    });
   };
 
   return (
@@ -214,10 +217,7 @@ export default function CircleMembersList({ navigation, route }) {
         onSearch={handleSearch}
       />
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {cycleInProgress && (
           <View style={styles.banner}>
             <View style={styles.bannerIcon}>
@@ -228,21 +228,14 @@ export default function CircleMembersList({ navigation, route }) {
                 Cycle in progress · Round {circle.current_round} of {circle.member_limit}
               </Text>
               <Text style={styles.bannerSubtitle}>
-                Members can't be added or removed mid-cycle.{'\n'}
-                Pending changes will apply when the cycle ends
-                {circle.next_contribution_date
-                  ? ` on ${formatShortDate(circle.next_contribution_date)}`
-                  : ''}
-                .
+                Members can't be added or removed mid-cycle.
               </Text>
             </View>
           </View>
         )}
 
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionLabel}>
-            {members.length} ACTIVE
-          </Text>
+          <Text style={styles.sectionLabel}>{members.length} ACTIVE</Text>
           <View style={styles.actionGroup}>
             <Pressable
               onPress={handleAdd}
@@ -253,17 +246,8 @@ export default function CircleMembersList({ navigation, route }) {
                 pressed && canManage && { opacity: 0.7 },
               ]}
             >
-              <Feather
-                name="plus"
-                size={13}
-                color={canManage ? colors.ink : colors.ink3}
-              />
-              <Text
-                style={[
-                  styles.actionBtnText,
-                  !canManage && styles.actionBtnTextDisabled,
-                ]}
-              >
+              <Feather name="plus" size={13} color={canManage ? colors.ink : colors.ink3} />
+              <Text style={[styles.actionBtnText, !canManage && styles.actionBtnTextDisabled]}>
                 Add
               </Text>
             </Pressable>
@@ -276,48 +260,58 @@ export default function CircleMembersList({ navigation, route }) {
                 pressed && canManage && { opacity: 0.7 },
               ]}
             >
-              <Feather
-                name="trash-2"
-                size={12}
-                color={canManage ? colors.ink : colors.ink3}
-              />
-              <Text
-                style={[
-                  styles.actionBtnText,
-                  !canManage && styles.actionBtnTextDisabled,
-                ]}
-              >
+              <Feather name="trash-2" size={12} color={canManage ? colors.ink : colors.ink3} />
+              <Text style={[styles.actionBtnText, !canManage && styles.actionBtnTextDisabled]}>
                 Manage
               </Text>
             </Pressable>
           </View>
         </View>
 
-        <View style={styles.list}>
-          {members.map((m, idx) => (
-            <MemberRow
-              key={m.id}
-              member={m}
-              isViewer={m.user_id === viewerId}
-              isLast={idx === members.length - 1}
-              cycleInProgress={cycleInProgress}
-              onPress={() => handleMemberPress(m)}
-            />
-          ))}
+        <View style={styles.cardList}>
+          {members.map((m) => {
+            const isSelf = m.user_id === viewerId;
+            const showDelete = isLeader && canRemoveMembers && !isSelf;
+            return (
+              <MemberCard
+                key={m.id}
+                member={m}
+                isViewer={isSelf}
+                cycleInProgress={cycleInProgress}
+                showDelete={showDelete}
+                onPress={() => handleMemberPress(m)}
+                onDelete={() => handleDeleteMember(m)}
+              />
+            );
+          })}
         </View>
 
-        <Text style={[styles.sectionLabel, { marginTop: 24 }]}>PENDING CHANGES</Text>
-        <View style={styles.pendingCard}>
-          <View style={styles.pendingIcon}>
-            <Feather name="info" size={14} color={colors.ink2} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.pendingTitle}>No pending changes</Text>
-            <Text style={styles.pendingSubtitle}>
-              Any additions or removals will appear here
+        {openSlots > 0 && (
+          <View style={styles.emptySlots}>
+            <Feather name="user-plus" size={16} color={colors.ink2} />
+            <Text style={styles.emptySlotsText}>
+              {openSlots} slot{openSlots === 1 ? '' : 's'} open · Waiting for members to join
             </Text>
           </View>
-        </View>
+        )}
+
+        {cycleInProgress && (
+          <View style={styles.legend}>
+            <Text style={styles.legendTitle}>STATUS LEGEND</Text>
+            <View style={styles.legendRow}>
+              <PaymentPill status="paid" />
+              <Text style={styles.legendText}>Contribution received</Text>
+            </View>
+            <View style={styles.legendRow}>
+              <PaymentPill status="due" />
+              <Text style={styles.legendText}>Awaiting contribution</Text>
+            </View>
+            <View style={styles.legendRow}>
+              <PaymentPill status="late" />
+              <Text style={styles.legendText}>Past the due date</Text>
+            </View>
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -344,31 +338,40 @@ function Header({ title, subtitle, onBack, onSearch }) {
   );
 }
 
-function MemberRow({ member, isViewer, isLast, cycleInProgress, onPress }) {
+function MemberCard({ member, isViewer, cycleInProgress, showDelete, onPress, onDelete }) {
   const fullName =
     `${member.profile?.first_name || ''} ${member.profile?.last_name || ''}`.trim() ||
     'Member';
   const photoUrl = member.profile?.profile_photo_url;
   const phone = member.profile?.phone_number;
-  const trustScore = member.profile?.trust_score;
+  const trust = member.profile?.trust_score;
   const isLeader = member.role === 'leader';
 
   const palette = colorForUser(member.user_id);
 
   const metaParts = [];
   if (phone) metaParts.push(maskPhone(phone));
-  if (typeof trustScore === 'number') metaParts.push(`Trust ${trustScore}`);
-  const metaLine = metaParts.length ? metaParts.join(' · ') : `Slot #${member.slot_number || '—'}`;
+  if (typeof trust === 'number') metaParts.push(`Trust ${trust}`);
+  const metaLine = metaParts.length
+    ? metaParts.join(' · ')
+    : `Slot #${member.slot_number || '—'}`;
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [
-        styles.memberRow,
-        !isLast && styles.memberRowBorder,
-        pressed && { backgroundColor: 'rgba(0,0,0,0.02)' },
+        styles.memberCard,
+        pressed && { opacity: 0.92, transform: [{ scale: 0.998 }] },
       ]}
     >
+      <View style={styles.slotBadge}>
+        <Text style={styles.slotBadgeText}>
+          {member.slot_number != null
+            ? String(member.slot_number).padStart(2, '0')
+            : '—'}
+        </Text>
+      </View>
+
       {photoUrl ? (
         <Image source={{ uri: photoUrl }} style={styles.avatarImg} />
       ) : (
@@ -394,11 +397,28 @@ function MemberRow({ member, isViewer, isLast, cycleInProgress, onPress }) {
       </View>
 
       {cycleInProgress && <PaymentPill status={member.paymentStatus} />}
+
+      {showDelete && (
+        <Pressable
+          onPress={(e) => {
+            e.stopPropagation && e.stopPropagation();
+            onDelete();
+          }}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.deleteBtn,
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <Feather name="trash-2" size={14} color="#dc2626" />
+        </Pressable>
+      )}
+
       <Feather
         name="chevron-right"
-        size={18}
+        size={16}
         color={colors.ink3}
-        style={{ marginLeft: 4 }}
+        style={{ marginLeft: 2 }}
       />
     </Pressable>
   );
@@ -407,32 +427,14 @@ function MemberRow({ member, isViewer, isLast, cycleInProgress, onPress }) {
 function PaymentPill({ status }) {
   const config =
     {
-      paid: {
-        bg: 'rgba(116,255,94,0.22)',
-        text: '#1a7a4f',
-        label: 'Paid',
-      },
-      late: {
-        bg: 'rgba(252,165,165,0.40)',
-        text: '#dc2626',
-        label: 'Late',
-      },
-      due: {
-        bg: 'rgba(253,224,71,0.40)',
-        text: '#a16207',
-        label: 'Due',
-      },
-    }[status] || {
-      bg: '#f0f0f0',
-      text: '#666',
-      label: 'Due',
-    };
+      paid: { bg: 'rgba(116,255,94,0.22)', text: '#1a7a4f', label: 'Paid' },
+      late: { bg: 'rgba(252,165,165,0.40)', text: '#dc2626', label: 'Late' },
+      due: { bg: 'rgba(253,224,71,0.40)', text: '#a16207', label: 'Due' },
+    }[status] || { bg: '#f0f0f0', text: '#666', label: 'Due' };
 
   return (
     <View style={[styles.pill, { backgroundColor: config.bg }]}>
-      <Text style={[styles.pillText, { color: config.text }]}>
-        {config.label}
-      </Text>
+      <Text style={[styles.pillText, { color: config.text }]}>{config.label}</Text>
     </View>
   );
 }
@@ -442,24 +444,12 @@ function PaymentPill({ status }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  loadingText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-    color: colors.ink2,
-  },
-  errorText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 14,
-    color: colors.ink2,
-  },
+  loadingText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
+  errorText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink2 },
 
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 14,
-    gap: 12,
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 20, paddingTop: 8, paddingBottom: 14, gap: 12,
   },
   headerBackBtn: {
     width: 36, height: 36, borderRadius: 12,
@@ -468,12 +458,9 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitleWrap: { flex: 1 },
-  headerTitle: {
-    fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink,
-  },
+  headerTitle: { fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
   headerSubtitle: {
-    marginTop: 1,
-    fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
+    marginTop: 1, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
   },
   headerIconBtn: {
     width: 36, height: 36, borderRadius: 12,
@@ -495,19 +482,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(252, 211, 77, 0.55)',
     alignItems: 'center', justifyContent: 'center',
   },
-  bannerTitle: {
-    fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink,
-  },
+  bannerTitle: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
   bannerSubtitle: {
     marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: 12,
     color: colors.ink2, lineHeight: 16,
   },
 
   sectionRow: {
-    marginTop: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    marginTop: 18, flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between',
   },
   sectionLabel: {
     fontFamily: fonts.bodyBold, fontSize: 11,
@@ -522,30 +505,33 @@ const styles = StyleSheet.create({
     borderWidth: 0.5, borderColor: colors.borderS,
   },
   actionBtnDisabled: { opacity: 0.5 },
-  actionBtnText: {
-    fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink,
-  },
+  actionBtnText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
   actionBtnTextDisabled: { color: colors.ink3 },
 
-  list: {
-    marginTop: 10, borderRadius: 16,
-    backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS, overflow: 'hidden',
-  },
-  memberRow: {
-    paddingHorizontal: 12, paddingVertical: 12,
+  cardList: { marginTop: 10, gap: 10 },
+
+  memberCard: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingHorizontal: 12, paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 0.5, borderColor: colors.borderS,
   },
-  memberRowBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.borderS },
+  slotBadge: {
+    width: 28, height: 28, borderRadius: 8,
+    backgroundColor: 'rgba(0,0,0,0.05)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  slotBadgeText: {
+    fontFamily: fonts.monoBold, fontSize: 11, color: colors.ink2,
+  },
 
   avatar: {
     width: 40, height: 40, borderRadius: 20,
     alignItems: 'center', justifyContent: 'center',
   },
   avatarImg: { width: 40, height: 40, borderRadius: 20 },
-  avatarText: {
-    fontFamily: fonts.bodyBold, fontSize: 13,
-  },
+  avatarText: { fontFamily: fonts.bodyBold, fontSize: 13 },
 
   nameRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap',
@@ -563,37 +549,44 @@ const styles = StyleSheet.create({
     borderRadius: 6, backgroundColor: '#fef3c7',
   },
   leaderBadgeText: {
-    fontFamily: fonts.bodyBold, fontSize: 10,
-    color: '#b45309',
+    fontFamily: fonts.bodyBold, fontSize: 10, color: '#b45309',
   },
   metaText: {
     marginTop: 3, fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.ink2,
   },
 
   pill: {
-    paddingHorizontal: 10, paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12,
   },
-  pillText: {
-    fontFamily: fonts.bodyBold, fontSize: 11,
-  },
+  pillText: { fontFamily: fonts.bodyBold, fontSize: 11 },
 
-  pendingCard: {
-    marginTop: 10, padding: 14, borderRadius: 14,
-    backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-  },
-  pendingIcon: {
-    width: 30, height: 30, borderRadius: 10,
-    backgroundColor: 'rgba(0,0,0,0.05)',
+  deleteBtn: {
+    width: 32, height: 32, borderRadius: 10,
+    backgroundColor: 'rgba(220, 38, 38, 0.10)',
+    borderWidth: 0.5, borderColor: 'rgba(220, 38, 38, 0.25)',
     alignItems: 'center', justifyContent: 'center',
   },
-  pendingTitle: {
-    fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink,
+
+  emptySlots: {
+    marginTop: 10, padding: 14, borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 0.5, borderColor: colors.borderS, borderStyle: 'dashed',
+    flexDirection: 'row', alignItems: 'center', gap: 10,
   },
-  pendingSubtitle: {
-    marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 11.5,
-    color: colors.ink2,
+  emptySlotsText: {
+    flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
   },
+
+  legend: {
+    marginTop: 22, padding: 14, borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 0.5, borderColor: colors.borderS,
+    gap: 10,
+  },
+  legendTitle: {
+    fontFamily: fonts.bodyBold, fontSize: 10,
+    color: colors.ink3, letterSpacing: 0.5,
+  },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  legendText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2 },
 });

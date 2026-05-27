@@ -35,12 +35,7 @@ function formatNaira(amount) {
 
 function getInitials(name) {
   if (!name) return '?';
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0].toUpperCase())
-    .join('');
+  return name.split(' ').filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('');
 }
 
 function roundLabel(circle) {
@@ -114,7 +109,7 @@ export default function CircleDetail({ navigation, route }) {
   const [contributions, setContributions] = useState([]);
   const [viewerId, setViewerId] = useState(null);
 
-  // Modal state — one modal, swappable variant
+  // Modal state — one modal, swappable variant: 'none' | 'contribute' | 'disburse' | 'restart'
   const [modal, setModal] = useState({ kind: 'none', loading: false });
 
   const loadData = useCallback(async () => {
@@ -132,13 +127,16 @@ export default function CircleDetail({ navigation, route }) {
 
       const { data: memberRows, error: memberErr } = await supabase
         .from('circle_members')
-        .select('id, user_id, role, slot_number, joined_at')
+        .select('id, user_id, role, slot_number, joined_at, status')
         .eq('circle_id', circleId)
         .order('slot_number', { ascending: true, nullsFirst: false })
         .order('joined_at', { ascending: true });
       if (memberErr) throw memberErr;
 
-      const userIds = (memberRows || []).map((m) => m.user_id);
+      // Filter out soft-removed members for current-state computations
+      const activeMembers = (memberRows || []).filter((m) => m.status !== 'removed');
+
+      const userIds = activeMembers.map((m) => m.user_id);
       let profilesById = new Map();
       if (userIds.length > 0) {
         const { data: profileRows, error: profileErr } = await supabase
@@ -149,7 +147,7 @@ export default function CircleDetail({ navigation, route }) {
         (profileRows || []).forEach((p) => profilesById.set(p.id, p));
       }
 
-      const mergedMembers = (memberRows || []).map((m) => ({
+      const mergedMembers = activeMembers.map((m) => ({
         ...m,
         profile: profilesById.get(m.user_id) || null,
       }));
@@ -205,9 +203,7 @@ export default function CircleDetail({ navigation, route }) {
   const viewer = members.find((m) => m.user_id === viewerId) || null;
   const isLeader = viewer?.role === 'leader';
 
-  const paidUserIds = new Set(
-    contributions.map((c) => c.user_id).filter(Boolean)
-  );
+  const paidUserIds = new Set(contributions.map((c) => c.user_id).filter(Boolean));
   const paidCount = paidUserIds.size;
   const viewerHasPaid = paidUserIds.has(viewerId);
 
@@ -260,14 +256,13 @@ export default function CircleDetail({ navigation, route }) {
   const handleSettings = () =>
     navigation.navigate('EditCircleSettings', { circleId });
   const handleViewSchedule = () =>
-  navigation.navigate('PayoutSchedule', { circleId });
+    navigation.navigate('PayoutSchedule', { circleId });
   const handleSendReminder = () =>
     Alert.alert(
       'Send Reminder',
       'Reminder messaging coming soon. We\u2019ll notify members who haven\u2019t paid yet.'
     );
 
-  // Open the contribute confirmation modal
   const openContributeModal = () => {
     if (status === 'FORMING') {
       Alert.alert(
@@ -279,7 +274,6 @@ export default function CircleDetail({ navigation, route }) {
     setModal({ kind: 'contribute', loading: false });
   };
 
-  // Confirm action from inside the modal
   const confirmContribute = async () => {
     setModal((m) => ({ ...m, loading: true }));
     try {
@@ -298,7 +292,6 @@ export default function CircleDetail({ navigation, route }) {
     }
   };
 
-  // Open the disburse confirmation modal
   const openDisburseModal = () => {
     setModal({ kind: 'disburse', loading: false });
   };
@@ -319,6 +312,50 @@ export default function CircleDetail({ navigation, route }) {
     } catch (e) {
       setModal({ kind: 'none', loading: false });
       Alert.alert('Could not disburse', e.message || 'Please try again.');
+    }
+  };
+
+  const openRestartModal = () => setModal({ kind: 'restart', loading: false });
+
+  const confirmRestart = async () => {
+    setModal((m) => ({ ...m, loading: true }));
+    try {
+      // Wipe old payouts and contributions for this circle
+      const { error: payoutErr } = await supabase
+        .from('payouts').delete().eq('circle_id', circleId);
+      if (payoutErr) throw payoutErr;
+
+      const { error: contribErr } = await supabase
+        .from('contributions').delete().eq('circle_id', circleId);
+      if (contribErr) throw contribErr;
+
+      // Decide target status based on whether the active roster fills the original limit.
+      // If under-filled, go back to 'forming' so the leader can add more members
+      // before contributions reopen. member_limit itself is left untouched
+      // because it has DB check constraints that may forbid lowering it.
+      const enoughMembers = members.length >= (circle.member_limit || 1);
+      const targetStatus = enoughMembers ? 'active' : 'forming';
+
+      const { error: circleErr } = await supabase
+        .from('circles')
+        .update({
+          status: targetStatus,
+          current_round: 1,
+        })
+        .eq('id', circleId);
+      if (circleErr) throw circleErr;
+
+      setModal({ kind: 'none', loading: false });
+      await loadData();
+      Alert.alert(
+        'Circle restarted',
+        targetStatus === 'active'
+          ? `A new cycle has begun with ${members.length} member${members.length === 1 ? '' : 's'}.`
+          : `The circle is now in forming stage. Invite ${(circle.member_limit || 0) - members.length} more member${((circle.member_limit || 0) - members.length) === 1 ? '' : 's'} to start the cycle.`
+      );
+    } catch (e) {
+      setModal({ kind: 'none', loading: false });
+      Alert.alert('Could not restart', e.message || 'Please try again.');
     }
   };
 
@@ -354,7 +391,15 @@ export default function CircleDetail({ navigation, route }) {
             heroTextMuted={heroTextMuted}
           />
 
-          {recipient && status !== 'FORMING' && (
+          {/* Restart card: shown when cycle is completed AND viewer is leader */}
+          {status === 'COMPLETED' && isLeader && (
+            <LeaderRestartCard
+              memberCount={members.length}
+              onPress={openRestartModal}
+            />
+          )}
+
+          {recipient && status !== 'FORMING' && status !== 'COMPLETED' && (
             <>
               <Text style={styles.sectionTitle}>This round's recipient</Text>
 
@@ -408,6 +453,8 @@ export default function CircleDetail({ navigation, route }) {
               <Text style={styles.emptyMembersText}>
                 {status === 'FORMING'
                   ? 'Contributions will appear here once the cycle starts.'
+                  : status === 'COMPLETED'
+                  ? 'This cycle is complete.'
                   : 'No contributions yet for this round.'}
               </Text>
             </View>
@@ -499,6 +546,30 @@ export default function CircleDetail({ navigation, route }) {
         confirmTone="danger"
         loading={modal.loading}
         onConfirm={confirmDisburse}
+      />
+
+      {/* Restart confirmation */}
+      <PremiumConfirmModal
+        visible={modal.kind === 'restart'}
+        onDismiss={() => setModal({ kind: 'none', loading: false })}
+        iconName="rotate-cw"
+        iconBg="rgba(116, 255, 94, 0.18)"
+        iconColor="#1a7a4f"
+        title="Restart this circle"
+        subtitle={
+          members.length >= (circle.member_limit || 1)
+            ? 'A new cycle will start immediately. All previous contributions and payouts will be cleared.'
+            : `Roster is under-filled. The circle will return to forming until you reach ${circle.member_limit} members. Previous contributions and payouts will be cleared.`
+        }
+        rows={[
+          { label: 'Active members', value: `${members.length} of ${circle.member_limit}` },
+          { label: 'Next status', value: members.length >= (circle.member_limit || 1) ? 'Active · Round 1' : 'Forming' },
+          { label: 'Previous data', value: 'Will be cleared', emphasis: true },
+        ]}
+        confirmLabel="Restart cycle"
+        confirmTone="danger"
+        loading={modal.loading}
+        onConfirm={confirmRestart}
       />
     </View>
   );
@@ -605,6 +676,31 @@ function HeroCard({
         />
       </View>
     </LinearGradient>
+  );
+}
+
+function LeaderRestartCard({ memberCount, onPress }) {
+  return (
+    <View style={styles.restartCard}>
+      <View style={styles.restartCardIcon}>
+        <Feather name="rotate-cw" size={18} color="#1a7a4f" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.restartCardTitle}>Cycle complete</Text>
+        <Text style={styles.restartCardSubtitle}>
+          Start a fresh cycle with {memberCount} active member{memberCount === 1 ? '' : 's'}
+        </Text>
+      </View>
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.restartCardBtn,
+          pressed && { opacity: 0.85 },
+        ]}
+      >
+        <Text style={styles.restartCardBtnText}>Restart</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -756,12 +852,8 @@ const styles = StyleSheet.create({
   errorText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink2 },
 
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 12,
-    gap: 10,
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, gap: 10,
   },
   headerBackBtn: {
     width: 36, height: 36, borderRadius: 12,
@@ -822,6 +914,28 @@ const styles = StyleSheet.create({
     flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13,
     color: colors.ink, lineHeight: 18,
   },
+
+  restartCard: {
+    marginTop: 14, padding: 12, borderRadius: 14,
+    backgroundColor: 'rgba(116, 255, 94, 0.12)',
+    borderWidth: 0.5, borderColor: 'rgba(26, 122, 79, 0.30)',
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+  },
+  restartCardIcon: {
+    width: 36, height: 36, borderRadius: 10,
+    backgroundColor: 'rgba(116, 255, 94, 0.30)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  restartCardTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  restartCardSubtitle: {
+    marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
+  },
+  restartCardBtn: {
+    paddingHorizontal: 14, paddingVertical: 10,
+    borderRadius: 12, backgroundColor: '#1a7a4f',
+    minWidth: 80, alignItems: 'center',
+  },
+  restartCardBtnText: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#fff' },
 
   leaderCard: {
     marginTop: 12, padding: 12, borderRadius: 14,

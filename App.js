@@ -117,6 +117,9 @@ import CircleMembersList from './screens/CircleMembersList';
 import CircleAnalytics from './screens/CircleAnalytics';
 import EditCircleSettings from './screens/EditCircleSettings';
 import PayoutSchedule from './screens/PayoutSchedule';
+import MemberDetail from './screens/MemberDetail';
+import AddMember from './screens/AddMember';
+import RemoveMember from './screens/RemoveMember';
 
 const Stack = createNativeStackNavigator();
 
@@ -182,6 +185,13 @@ export default function App() {
           <Stack.Screen name="CircleAnalytics" component={CircleAnalytics} />
           <Stack.Screen name="EditCircleSettings" component={EditCircleSettings} />
           <Stack.Screen name="PayoutSchedule" component={PayoutSchedule} />
+          <Stack.Screen name="MemberDetail" component={MemberDetail} />
+          <Stack.Screen name="AddMember" component={AddMember} />
+          <Stack.Screen
+            name="RemoveMember"
+            component={RemoveMember}
+            options={{ presentation: 'modal' }}
+          />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>
