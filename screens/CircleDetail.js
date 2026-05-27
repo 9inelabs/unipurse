@@ -251,10 +251,16 @@ export default function CircleDetail({ navigation, route }) {
   /* ─────────── Action handlers ─────────── */
 
   const handleBack = () => navigation.goBack();
+  const handleViewMembers = () =>
+    navigation.navigate('CircleMembersList', { circleId });
+  const handleViewAnalytics = () =>
+    navigation.navigate('CircleAnalytics', { circleId });
+  const handleViewChat = () =>
+    navigation.navigate('CircleChats', { circleId, circleName: circle.name });
   const handleSettings = () =>
-    Alert.alert('Settings', 'Circle settings coming soon.');
+    navigation.navigate('EditCircleSettings', { circleId });
   const handleViewSchedule = () =>
-    Alert.alert('Payout schedule', 'Schedule view coming soon.');
+  navigation.navigate('PayoutSchedule', { circleId });
   const handleSendReminder = () =>
     Alert.alert(
       'Send Reminder',
@@ -323,6 +329,9 @@ export default function CircleDetail({ navigation, route }) {
           title={`Circle · ${circle.name}`}
           isLeader={isLeader}
           onBack={handleBack}
+          onMembers={handleViewMembers}
+          onAnalytics={handleViewAnalytics}
+          onChat={handleViewChat}
           onSettings={handleSettings}
         />
 
@@ -499,7 +508,7 @@ export default function CircleDetail({ navigation, route }) {
 /* Sub-components                                                          */
 /* ====================================================================== */
 
-function Header({ title, isLeader, onBack, onSettings }) {
+function Header({ title, isLeader, onBack, onMembers, onAnalytics, onChat, onSettings }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
@@ -509,13 +518,13 @@ function Header({ title, isLeader, onBack, onSettings }) {
         {title}
       </Text>
       <View style={styles.headerActions}>
-        <Pressable hitSlop={6} style={styles.headerIconBtn}>
+        <Pressable hitSlop={6} style={styles.headerIconBtn} onPress={onMembers}>
           <Feather name="users" size={18} color="#1a7a4f" />
         </Pressable>
-        <Pressable hitSlop={6} style={styles.headerIconBtn}>
+        <Pressable hitSlop={6} style={styles.headerIconBtn} onPress={onAnalytics}>
           <Feather name="activity" size={18} color={colors.ink2} />
         </Pressable>
-        <Pressable hitSlop={6} style={styles.headerIconBtn}>
+        <Pressable hitSlop={6} style={styles.headerIconBtn} onPress={onChat}>
           <Feather name="message-circle" size={18} color={colors.ink2} />
         </Pressable>
         {isLeader && (

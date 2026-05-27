@@ -15,14 +15,16 @@
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://mmtupilkkitierixgejk.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_ugovHidQCBCVGF3_LXG-UA_e4YbAylh"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_ugovHidQCBCVGF3_LXG-UA_e4YbAylh",
+        "EXPO_PUBLIC_PAYSTACK_SECRET_KEY": "sk_test_688eebd146e600c064c4535b8057c8806873cb6f"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://mmtupilkkitierixgejk.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_ugovHidQCBCVGF3_LXG-UA_e4YbAylh"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_ugovHidQCBCVGF3_LXG-UA_e4YbAylh",
+        "EXPO_PUBLIC_PAYSTACK_SECRET_KEY": "sk_test_688eebd146e600c064c4535b8057c8806873cb6f"
       }
     }
   },

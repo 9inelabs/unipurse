@@ -13,7 +13,7 @@ import {
 } from '@expo-google-fonts/jetbrains-mono';
 import {
   useFonts,
-  SpaceGrotesk_500Medium,   // ← NEW
+  SpaceGrotesk_500Medium,
   SpaceGrotesk_700Bold,
 } from '@expo-google-fonts/space-grotesk';
 import {
@@ -25,7 +25,6 @@ import {
   Inter_900Black,
 } from '@expo-google-fonts/inter';
 
-// Add to your imports at the top
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
 import { Feather } from '@expo/vector-icons';
 
@@ -34,10 +33,8 @@ import Circles from './screens/Circles.js';
 import Activity from './screens/Activity.js';
 import Profile from './screens/Profile.js';
 
-// Create the tab navigator (put this near where you create Stack)
 const Tab = createMaterialTopTabNavigator();
 
-// Add this new component above your App function
 function MainTabs() {
   const insets = useSafeAreaInsets();
   return (
@@ -50,7 +47,7 @@ function MainTabs() {
         tabBarShowLabel: true,
         tabBarActiveTintColor: '#74ff5e',
         tabBarInactiveTintColor: '#6c6c6c',
-        tabBarPressColor: 'transparent', // kills the ripple effect on Android
+        tabBarPressColor: 'transparent',
         tabBarStyle: {
           backgroundColor: '#fafafa',
           borderTopColor: '#d9d9d9',
@@ -76,34 +73,27 @@ function MainTabs() {
       <Tab.Screen
         name="Home"
         component={Dashboard}
-        options={{
-          tabBarIcon: ({ color }) => <Feather name="home" size={20} color={color} />,
-        }}
+        options={{ tabBarIcon: ({ color }) => <Feather name="home" size={20} color={color} /> }}
       />
       <Tab.Screen
         name="Circles"
         component={Circles}
-        options={{
-          tabBarIcon: ({ color }) => <Feather name="users" size={20} color={color} />,
-        }}
+        options={{ tabBarIcon: ({ color }) => <Feather name="users" size={20} color={color} /> }}
       />
       <Tab.Screen
         name="Activity"
         component={Activity}
-        options={{
-          tabBarIcon: ({ color }) => <Feather name="activity" size={20} color={color} />,
-        }}
+        options={{ tabBarIcon: ({ color }) => <Feather name="activity" size={20} color={color} /> }}
       />
       <Tab.Screen
         name="Profile"
         component={Profile}
-        options={{
-          tabBarIcon: ({ color }) => <Feather name="user" size={20} color={color} />,
-        }}
+        options={{ tabBarIcon: ({ color }) => <Feather name="user" size={20} color={color} /> }}
       />
     </Tab.Navigator>
   );
 }
+
 import OnboardingScreen from './screens/OnboardingScreen';
 import LoginScreen from './screens/LoginScreen';
 import PhoneNumberScreen from './screens/PhoneNumberScreen';
@@ -122,35 +112,36 @@ import JoinCircle from './screens/JoinCircle';
 import CircleInvitePreview from './screens/CircleInvitePreview';
 import CircleJoined from './screens/CircleJoined';
 import CircleDetail from './screens/CircleDetail';
+import CircleChats from './screens/CircleChats';
+import CircleMembersList from './screens/CircleMembersList';
+import CircleAnalytics from './screens/CircleAnalytics';
+import EditCircleSettings from './screens/EditCircleSettings';
+import PayoutSchedule from './screens/PayoutSchedule';
 
 const Stack = createNativeStackNavigator();
 
 export default function App() {
-  // Load fonts before the app renders
   const [fontsLoaded] = useFonts({
-  SpaceGrotesk_500Medium,   // ← NEW
-  SpaceGrotesk_700Bold,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  Inter_800ExtraBold,
-  Inter_900Black,
-  JetBrainsMono_400Regular, // ← NEW
-  JetBrainsMono_500Medium,  // ← NEW
-  JetBrainsMono_700Bold,    // ← NEW
-});
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_700Bold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+    Inter_900Black,
+    JetBrainsMono_400Regular,
+    JetBrainsMono_500Medium,
+    JetBrainsMono_700Bold,
+  });
   const [initialRoute, setInitialRoute] = useState(null);
 
-   // Check if user has a saved Supabase session on app launch
-  // Check if user has a saved Supabase session on app launch
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setInitialRoute(session ? 'PinLogin' : 'Onboarding');
     });
   }, []);
 
-  // While fonts are still loading, show a blank screen
   if (!fontsLoaded || !initialRoute) {
     return <View style={{ flex: 1, backgroundColor: '#fafafa' }} />;
   }
@@ -181,11 +172,16 @@ export default function App() {
           <Stack.Screen name="JoinCircle" component={JoinCircle} />
           <Stack.Screen name="CircleInvitePreview" component={CircleInvitePreview} />
           <Stack.Screen
-  name="CircleJoined"
-  component={CircleJoined}
-  options={{ gestureEnabled: false }}
-/>
+            name="CircleJoined"
+            component={CircleJoined}
+            options={{ gestureEnabled: false }}
+          />
           <Stack.Screen name="CircleDetail" component={CircleDetail} />
+          <Stack.Screen name="CircleChats" component={CircleChats} />
+          <Stack.Screen name="CircleMembersList" component={CircleMembersList} />
+          <Stack.Screen name="CircleAnalytics" component={CircleAnalytics} />
+          <Stack.Screen name="EditCircleSettings" component={EditCircleSettings} />
+          <Stack.Screen name="PayoutSchedule" component={PayoutSchedule} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>
