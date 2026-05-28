@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator,
+  View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -29,6 +29,8 @@ function visualFor(type) {
       return { icon: 'users', bg: 'rgba(51,157,255,0.14)', color: '#1568cc' };
     case 'chat':
       return { icon: 'message-circle', bg: 'rgba(51,157,255,0.14)', color: '#1568cc' };
+    case 'mention':
+      return { icon: 'at-sign', bg: 'rgba(51,157,255,0.14)', color: '#1568cc' };
     case 'trust_score':
       return { icon: 'star', bg: 'rgba(245,158,11,0.18)', color: '#b45309' };
     case 'reminder':
@@ -70,6 +72,7 @@ const FILTERS = [
 export default function NotificationsScreen({ navigation }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState('all');
 
   const load = useCallback(async () => {
@@ -91,7 +94,13 @@ export default function NotificationsScreen({ navigation }) {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { setLoading(true); load(); }, [load]));
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const counts = useMemo(() => {
     const c = { all: 0, payments: 0, circles: 0, system: 0 };
@@ -182,19 +191,25 @@ export default function NotificationsScreen({ navigation }) {
         </ScrollView>
       </View>
 
-      <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
-        {loading && (
+      <ScrollView
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.green} colors={[colors.green]} />
+        }
+      >
+        {loading && rows.length === 0 && (
           <View style={styles.centerPad}><ActivityIndicator color={colors.green} /></View>
         )}
 
-        {!loading && filtered.length === 0 && (
+        {!(loading && rows.length === 0) && filtered.length === 0 && (
           <View style={styles.emptyWrap}>
             <Feather name="bell" size={28} color={colors.ink3} />
             <Text style={styles.emptyText}>You're all caught up.</Text>
           </View>
         )}
 
-        {!loading && sections.map(section => (
+        {sections.map(section => (
           <View key={section.label}>
             <Text style={styles.groupLabel}>{section.label}</Text>
             {section.items.map(n => (

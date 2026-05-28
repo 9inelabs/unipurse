@@ -74,49 +74,40 @@ export default function CircleChats({ navigation }) {
         .map(m => m.circle_id);
       if (circleIds.length === 0) { setRows([]); setLoading(false); return; }
 
-      const { data: circleRows } = await supabase
-        .from('circles')
-        .select('id, name, avatar_url, archived_at')
-        .in('id', circleIds)
-        .is('archived_at', null);
-      const circlesById = new Map((circleRows || []).map(c => [c.id, c]));
-      // only non-archived circles from here on
-      const activeCircleIds = (circleRows || []).map(c => c.id);
+      // These four all depend only on circleIds, not each other — run together.
+      const [circleRowsRes, allMembersRes, msgRowsRes, readRowsRes] = await Promise.all([
+        supabase.from('circles').select('id, name, avatar_url, archived_at')
+          .in('id', circleIds).is('archived_at', null),
+        supabase.from('circle_members').select('circle_id, status').in('circle_id', circleIds),
+        supabase.from('circle_messages')
+          .select('id, circle_id, user_id, body, image_url, kind, created_at')
+          .in('circle_id', circleIds).order('created_at', { ascending: false }).limit(600),
+        supabase.from('circle_chat_reads').select('circle_id, last_read_at')
+          .eq('user_id', uid).in('circle_id', circleIds),
+      ]);
 
-      // member counts per circle (a detail line)
-      const { data: allMembers } = await supabase
-        .from('circle_members')
-        .select('circle_id, status')
-        .in('circle_id', circleIds);
+      const circleRows = circleRowsRes?.data || [];
+      const circlesById = new Map(circleRows.map(c => [c.id, c]));
+      const activeCircleIds = circleRows.map(c => c.id);
+
       const memberCountByCircle = new Map();
-      (allMembers || []).forEach((m) => {
+      (allMembersRes?.data || []).forEach((m) => {
         if (m.status === 'removed') return;
         memberCountByCircle.set(m.circle_id, (memberCountByCircle.get(m.circle_id) || 0) + 1);
       });
 
-      const { data: msgRows } = await supabase
-        .from('circle_messages')
-        .select('id, circle_id, user_id, body, image_url, kind, created_at')
-        .in('circle_id', circleIds)
-        .order('created_at', { ascending: false })
-        .limit(600);
-
+      const msgRows = msgRowsRes?.data || [];
       const lastByCircle = new Map();
-      (msgRows || []).forEach((m) => {
+      msgRows.forEach((m) => {
         if (!lastByCircle.has(m.circle_id)) lastByCircle.set(m.circle_id, m);
       });
 
-      const { data: readRows } = await supabase
-        .from('circle_chat_reads')
-        .select('circle_id, last_read_at')
-        .eq('user_id', uid)
-        .in('circle_id', circleIds);
       const lastReadByCircle = new Map(
-        (readRows || []).map(r => [r.circle_id, r.last_read_at])
+        (readRowsRes?.data || []).map(r => [r.circle_id, r.last_read_at])
       );
 
       const unreadByCircle = new Map();
-      (msgRows || []).forEach((m) => {
+      msgRows.forEach((m) => {
         if (m.user_id === uid) return;
         const lastRead = lastReadByCircle.get(m.circle_id);
         if (!lastRead || new Date(m.created_at) > new Date(lastRead)) {
@@ -189,7 +180,7 @@ export default function CircleChats({ navigation }) {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { setLoading(true); loadData(); }, [loadData]));
+  useFocusEffect(useCallback(() => { loadData(); }, [loadData]));
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

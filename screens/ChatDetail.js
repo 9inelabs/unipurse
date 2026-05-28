@@ -89,6 +89,11 @@ export default function ChatDetail({ navigation, route }) {
   const [typingUsers, setTypingUsers] = useState({}); // userId -> name
   const [viewerImage, setViewerImage] = useState(null); // full-screen image url
 
+  // @mention state
+  const [mentionQuery, setMentionQuery] = useState(null); // null = picker closed; '' or text = open
+  // committed mentions: full name -> userId (resolved as the user picks)
+  const [pendingMentions, setPendingMentions] = useState({}); // name -> userId ('*' for everyone)
+
   // typing infrastructure
   const typingChannelRef = useRef(null);
   const lastTypingSentRef = useRef(0);
@@ -165,7 +170,7 @@ export default function ChatDetail({ navigation, route }) {
 
       const { data: msgRows } = await supabase
         .from('circle_messages')
-        .select('id, circle_id, user_id, body, image_url, kind, created_at')
+        .select('id, circle_id, user_id, body, image_url, mentions, kind, created_at')
         .eq('circle_id', circleId)
         .order('created_at', { ascending: true });
       setMessages(msgRows || []);
@@ -231,6 +236,67 @@ export default function ChatDetail({ navigation, route }) {
     return `${p?.first_name || ''} ${p?.last_name || ''}`.trim() || 'Member';
   };
 
+  // ── @mention infrastructure ──
+  // All members (excluding me) as { userId, name } for the picker.
+  const mentionableMembers = Object.entries(profileByUser)
+    .filter(([id]) => id !== viewerId)
+    .map(([id, p]) => ({
+      userId: id,
+      name: `${p?.first_name || ''} ${p?.last_name || ''}`.trim() || 'Member',
+    }));
+
+  // All member names (including me) — used to highlight @tokens in any bubble.
+  const allMemberNames = Object.values(profileByUser)
+    .map(p => `${p?.first_name || ''} ${p?.last_name || ''}`.trim())
+    .filter(Boolean);
+
+  // Filtered list shown in the picker based on what's typed after '@'.
+  const mentionMatches = (() => {
+    if (mentionQuery === null) return [];
+    const q = mentionQuery.toLowerCase();
+    const people = mentionableMembers.filter(m => m.name.toLowerCase().includes(q));
+    // surface @everyone option when relevant
+    const everyone = ('everyone'.includes(q) || 'all'.includes(q) || q === '')
+      ? [{ userId: '*', name: 'everyone' }]
+      : [];
+    return [...everyone, ...people];
+  })();
+
+  // Detect an in-progress "@token" right before the cursor (we treat end of
+  // string as the cursor since RN multiline cursor tracking is finicky).
+  const detectMention = (text) => {
+    const m = text.match(/(?:^|\s)@([^\s@]*)$/);
+    if (m) setMentionQuery(m[1]);
+    else setMentionQuery(null);
+  };
+
+  // Replace the trailing "@token" with the chosen "@Full Name " and remember it.
+  const chooseMention = (person) => {
+    setDraft(prev => {
+      const replaced = prev.replace(/(^|\s)@([^\s@]*)$/, (full, lead) => `${lead}@${person.name} `);
+      return replaced;
+    });
+    setPendingMentions(prev => ({ ...prev, [person.name]: person.userId }));
+    setMentionQuery(null);
+  };
+
+  // From a final message body, resolve which user-ids are mentioned.
+  const resolveMentions = (text) => {
+    const ids = new Set();
+    let everyone = false;
+    Object.entries(pendingMentions).forEach(([name, id]) => {
+      // only count it if the token still survives in the text
+      if (text.includes(`@${name}`)) {
+        if (id === '*') everyone = true;
+        else ids.add(id);
+      }
+    });
+    if (everyone) {
+      mentionableMembers.forEach(m => ids.add(m.userId));
+    }
+    return [...ids];
+  };
+
   // Scroll helper — called whenever content that should pin to the bottom changes.
   const scrollToEnd = (animated = true) =>
     requestAnimationFrame(() =>
@@ -259,6 +325,7 @@ export default function ChatDetail({ navigation, route }) {
 
   const onChangeDraft = (t) => {
     setDraft(t);
+    detectMention(t);
     const now = Date.now();
     if (now - lastTypingSentRef.current > 1500) {
       lastTypingSentRef.current = now;
@@ -277,12 +344,18 @@ export default function ChatDetail({ navigation, route }) {
     const text = draft.trim();
     if (!text || sending || !viewerId) return;
     setSending(true);
+    const mentions = resolveMentions(text);
     setDraft('');
+    setMentionQuery(null);
+    setPendingMentions({});
     stopTyping();
     try {
       const { data, error } = await supabase
         .from('circle_messages')
-        .insert({ circle_id: circleId, user_id: viewerId, body: text, kind: 'user' })
+        .insert({
+          circle_id: circleId, user_id: viewerId, body: text, kind: 'user',
+          mentions: mentions.length ? mentions : null,
+        })
         .select()
         .single();
       if (error) throw error;
@@ -487,6 +560,7 @@ export default function ChatDetail({ navigation, route }) {
                 imageUrl={m.image_url}
                 time={formatTime(m.created_at)}
                 onPressImage={setViewerImage}
+                mentionNames={allMemberNames}
               />
             ) : (
               <TheirBubble
@@ -499,6 +573,7 @@ export default function ChatDetail({ navigation, route }) {
                 photo={profileByUser[m.user_id]?.profile_photo_url}
                 isLeader={m.user_id === leaderUserId}
                 onPressImage={setViewerImage}
+                mentionNames={allMemberNames}
               />
             );
           })}
@@ -517,6 +592,47 @@ export default function ChatDetail({ navigation, route }) {
           <View style={styles.uploadBanner}>
             <ActivityIndicator size="small" color="#1a7a4f" />
             <Text style={styles.uploadBannerText}>Sending photo…</Text>
+          </View>
+        )}
+
+        {/* @mention picker */}
+        {mentionQuery !== null && mentionMatches.length > 0 && (
+          <View style={styles.mentionPanel}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 220 }}>
+              {mentionMatches.map((person) => {
+                const isEveryone = person.userId === '*';
+                const photo = !isEveryone ? profileByUser[person.userId]?.profile_photo_url : null;
+                const palette = colorForUser(person.userId);
+                return (
+                  <Pressable
+                    key={person.userId}
+                    onPress={() => chooseMention(person)}
+                    style={({ pressed }) => [styles.mentionRow, pressed && { backgroundColor: 'rgba(0,0,0,0.03)' }]}
+                  >
+                    {isEveryone ? (
+                      <View style={[styles.mentionAvatar, { backgroundColor: 'rgba(116,255,94,0.18)' }]}>
+                        <Feather name="users" size={16} color="#1a7a4f" />
+                      </View>
+                    ) : photo ? (
+                      <Image source={{ uri: photo }} style={styles.mentionAvatarImg} />
+                    ) : (
+                      <View style={[styles.mentionAvatar, { backgroundColor: palette.bg }]}>
+                        <Text style={[styles.mentionInitials, { color: palette.fg || palette.text }]}>
+                          {getInitials(person.name)}
+                        </Text>
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.mentionName}>
+                        {isEveryone ? 'Everyone' : person.name}
+                      </Text>
+                      {isEveryone && <Text style={styles.mentionSub}>Notify all members</Text>}
+                    </View>
+                    <Text style={styles.mentionAt}>@</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </View>
         )}
 
@@ -658,7 +774,40 @@ function SystemPill({ body, overdue }) {
   );
 }
 
-function MineBubble({ body, imageUrl, time, onPressImage }) {
+// Renders message body, highlighting any "@Full Name" (or "@everyone") that
+// matches a known member name. Longest names first to avoid partial matches.
+function MessageText({ body, mentionNames, baseStyle, mineStyle }) {
+  if (!body) return null;
+  const names = [...(mentionNames || []), 'everyone'].sort((a, b) => b.length - a.length);
+  if (names.length === 0) return <Text style={baseStyle}>{body}</Text>;
+
+  const escaped = names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const re = new RegExp(`@(${escaped.join('|')})`, 'g');
+
+  const parts = [];
+  let last = 0;
+  let match;
+  while ((match = re.exec(body)) !== null) {
+    if (match.index > last) parts.push({ t: body.slice(last, match.index), m: false });
+    parts.push({ t: match[0], m: true });
+    last = match.index + match[0].length;
+  }
+  if (last < body.length) parts.push({ t: body.slice(last), m: false });
+
+  return (
+    <Text style={baseStyle}>
+      {parts.map((p, i) =>
+        p.m ? (
+          <Text key={i} style={[styles.mentionToken, mineStyle && styles.mentionTokenMine]}>{p.t}</Text>
+        ) : (
+          <Text key={i}>{p.t}</Text>
+        )
+      )}
+    </Text>
+  );
+}
+
+function MineBubble({ body, imageUrl, time, onPressImage, mentionNames }) {
   const hasText = !!(body && body.trim());
   return (
     <View style={styles.mineWrap}>
@@ -669,7 +818,7 @@ function MineBubble({ body, imageUrl, time, onPressImage }) {
       ) : null}
       {hasText ? (
         <View style={[styles.mineBubble, imageUrl && { marginTop: 4 }]}>
-          <Text style={styles.mineText}>{body}</Text>
+          <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.mineText} mineStyle />
         </View>
       ) : null}
       <Text style={styles.timeRight}>{time}</Text>
@@ -677,7 +826,7 @@ function MineBubble({ body, imageUrl, time, onPressImage }) {
   );
 }
 
-function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPressImage }) {
+function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPressImage, mentionNames }) {
   const palette = colorForUser(userId);
   const hasText = !!(body && body.trim());
   return (
@@ -705,7 +854,7 @@ function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPr
         ) : null}
         {hasText ? (
           <View style={[styles.theirBubble, imageUrl && { marginTop: 4 }]}>
-            <Text style={styles.theirText}>{body}</Text>
+            <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.theirText} />
           </View>
         ) : null}
         <Text style={styles.timeLeft}>{time}</Text>
@@ -830,6 +979,27 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginBottom: 2,
   },
   sendBtnDisabled: { backgroundColor: 'rgba(116,255,94,0.4)' },
+
+  /* @mention picker */
+  mentionPanel: {
+    backgroundColor: colors.bg,
+    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+  },
+  mentionRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 16, paddingVertical: 10,
+    borderBottomWidth: 0.5, borderBottomColor: colors.borderS,
+  },
+  mentionAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  mentionAvatarImg: { width: 36, height: 36, borderRadius: 18 },
+  mentionInitials: { fontFamily: fonts.bodyBold, fontSize: 13 },
+  mentionName: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  mentionSub: { marginTop: 1, fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
+  mentionAt: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink3 },
+
+  /* @mention token inside a bubble */
+  mentionToken: { fontFamily: fonts.bodyBold, color: '#1568cc' },
+  mentionTokenMine: { color: '#0d5a37' },
 
   /* emoji panel */
   emojiPanel: {

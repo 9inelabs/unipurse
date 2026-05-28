@@ -116,37 +116,45 @@ export default function CircleDetail({ navigation, route }) {
   const loadData = useCallback(async () => {
     if (!circleId) return;
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      setViewerId(userData?.user?.id || null);
+      // Auth, circle, and members are independent — fetch concurrently.
+      const [userRes, circleRes, memberRes] = await Promise.all([
+        supabase.auth.getUser(),
+        supabase.from('circles').select('*').eq('id', circleId).single(),
+        supabase.from('circle_members')
+          .select('id, user_id, role, slot_number, joined_at, status')
+          .eq('circle_id', circleId)
+          .order('slot_number', { ascending: true, nullsFirst: false })
+          .order('joined_at', { ascending: true }),
+      ]);
 
-      const { data: circleRow, error: circleErr } = await supabase
-        .from('circles')
-        .select('*')
-        .eq('id', circleId)
-        .single();
-      if (circleErr) throw circleErr;
+      setViewerId(userRes?.data?.user?.id || null);
 
-      const { data: memberRows, error: memberErr } = await supabase
-        .from('circle_members')
-        .select('id, user_id, role, slot_number, joined_at, status')
-        .eq('circle_id', circleId)
-        .order('slot_number', { ascending: true, nullsFirst: false })
-        .order('joined_at', { ascending: true });
-      if (memberErr) throw memberErr;
+      if (circleRes.error) throw circleRes.error;
+      if (memberRes.error) throw memberRes.error;
+      const circleRow = circleRes.data;
+      const memberRows = memberRes.data;
 
       // Filter out soft-removed members for current-state computations
       const activeMembers = (memberRows || []).filter((m) => m.status !== 'removed');
-
       const userIds = activeMembers.map((m) => m.user_id);
-      let profilesById = new Map();
-      if (userIds.length > 0) {
-        const { data: profileRows, error: profileErr } = await supabase
-          .from('profiles')
-          .select('id, first_name, last_name, profile_photo_url')
-          .in('id', userIds);
-        if (profileErr) throw profileErr;
-        (profileRows || []).forEach((p) => profilesById.set(p.id, p));
-      }
+      const currentRound = circleRow.current_round || 1;
+
+      // Profiles (needs member ids) and contributions (needs current round) are
+      // independent of each other — fetch concurrently.
+      const [profileRes, contribRes] = await Promise.all([
+        userIds.length > 0
+          ? supabase.from('profiles')
+              .select('id, first_name, last_name, profile_photo_url').in('id', userIds)
+          : Promise.resolve({ data: [] }),
+        supabase.from('contributions')
+          .select('member_id, amount, paid_at, status, round_number')
+          .eq('circle_id', circleId).eq('round_number', currentRound).eq('status', 'paid'),
+      ]);
+      if (profileRes.error) throw profileRes.error;
+      if (contribRes.error) throw contribRes.error;
+
+      const profilesById = new Map();
+      (profileRes.data || []).forEach((p) => profilesById.set(p.id, p));
 
       const mergedMembers = activeMembers.map((m) => ({
         ...m,
@@ -156,16 +164,7 @@ export default function CircleDetail({ navigation, route }) {
       const memberIdToUserId = new Map();
       mergedMembers.forEach((m) => memberIdToUserId.set(m.id, m.user_id));
 
-      const currentRound = circleRow.current_round || 1;
-      const { data: contribRows, error: contribErr } = await supabase
-        .from('contributions')
-        .select('member_id, amount, paid_at, status, round_number')
-        .eq('circle_id', circleId)
-        .eq('round_number', currentRound)
-        .eq('status', 'paid');
-      if (contribErr) throw contribErr;
-
-      const enriched = (contribRows || []).map((c) => ({
+      const enriched = (contribRes.data || []).map((c) => ({
         ...c,
         user_id: memberIdToUserId.get(c.member_id) || null,
       }));
@@ -183,12 +182,11 @@ export default function CircleDetail({ navigation, route }) {
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
       loadData();
     }, [loadData])
   );
 
-  if (loading) {
+  if (loading && !circle) {
     return <CircleDetailSkeleton />;
   }
   if (!circle) {

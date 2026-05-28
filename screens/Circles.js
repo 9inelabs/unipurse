@@ -109,14 +109,6 @@ export default function Circles() {
       const allUserIds = [...new Set(
         list.flatMap((c) => (c.circle_members || []).map((m) => m.user_id))
       )];
-      const profilesById = new Map();
-      if (allUserIds.length > 0) {
-        const { data: profileRows } = await supabase
-          .from('profiles')
-          .select('id, first_name, last_name')
-          .in('id', allUserIds);
-        (profileRows || []).forEach((p) => profilesById.set(p.id, p));
-      }
 
       const myMembershipIds = [];
       list.forEach((c) => {
@@ -125,40 +117,40 @@ export default function Circles() {
         });
       });
 
-      let thisMonthContributed = 0;
-      if (myMembershipIds.length > 0) {
-        const { data: myThisMonth } = await supabase
-          .from('contributions')
-          .select('amount, paid_at')
-          .in('member_id', myMembershipIds)
-          .eq('status', 'paid')
-          .gte('paid_at', firstOfMonthIso());
-        thisMonthContributed = (myThisMonth || []).reduce(
-          (s, r) => s + Number(r.amount || 0), 0
-        );
-      }
+      const circleIds = list.map((c) => c.id);
+
+      // Independent reads run concurrently (profiles + my-month + per-circle paid).
+      const [profilesRes, myThisMonthRes, contribsRes] = await Promise.all([
+        allUserIds.length > 0
+          ? supabase.from('profiles').select('id, first_name, last_name').in('id', allUserIds)
+          : Promise.resolve({ data: [] }),
+        myMembershipIds.length > 0
+          ? supabase.from('contributions').select('amount, paid_at')
+              .in('member_id', myMembershipIds).eq('status', 'paid').gte('paid_at', firstOfMonthIso())
+          : Promise.resolve({ data: [] }),
+        circleIds.length > 0
+          ? supabase.from('contributions').select('circle_id, round_number, status')
+              .in('circle_id', circleIds).eq('status', 'paid')
+          : Promise.resolve({ data: [] }),
+      ]);
+
+      const profilesById = new Map();
+      (profilesRes?.data || []).forEach((p) => profilesById.set(p.id, p));
+
+      const thisMonthContributed = (myThisMonthRes?.data || []).reduce(
+        (s, r) => s + Number(r.amount || 0), 0
+      );
 
       const currentRoundByCircle = new Map(
         list.map((c) => [c.id, c.current_round || 1])
       );
       const paidByCircle = new Map();
-      const circleIds = list.map((c) => c.id);
-      if (circleIds.length > 0) {
-        const { data: contribs } = await supabase
-          .from('contributions')
-          .select('circle_id, round_number, status')
-          .in('circle_id', circleIds)
-          .eq('status', 'paid');
-        (contribs || []).forEach((row) => {
-          const cr = currentRoundByCircle.get(row.circle_id);
-          if (row.round_number === cr) {
-            paidByCircle.set(
-              row.circle_id,
-              (paidByCircle.get(row.circle_id) || 0) + 1
-            );
-          }
-        });
-      }
+      (contribsRes?.data || []).forEach((row) => {
+        const cr = currentRoundByCircle.get(row.circle_id);
+        if (row.round_number === cr) {
+          paidByCircle.set(row.circle_id, (paidByCircle.get(row.circle_id) || 0) + 1);
+        }
+      });
 
       const payoutCandidates = list
         .filter((c) => c.status === 'active')
@@ -231,7 +223,7 @@ export default function Circles() {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { setLoading(true); load(); }, [load]));
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
