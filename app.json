@@ -13,7 +13,11 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "UniPurse uses your camera to let you take and share photos in circle chats.",
+        "NSPhotoLibraryUsageDescription": "UniPurse needs photo access so you can share images in circle chats."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -21,19 +25,36 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.unipurse.app"
+      "package": "com.unipurse.app",
+      "permissions": [
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-font",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "UniPurse needs photo access so you can share images in circle chats.",
+          "cameraPermission": "UniPurse uses your camera to let you take and share photos in circle chats."
+        }
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "56d08a40-f530-4ffa-8ace-842b1d482e2b"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/56d08a40-f530-4ffa-8ace-842b1d482e2b"
     }
   }
 }

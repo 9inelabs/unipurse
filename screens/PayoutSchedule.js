@@ -88,12 +88,15 @@ export default function PayoutSchedule({ navigation, route }) {
 
       const { data: memberRows, error: memberErr } = await supabase
         .from('circle_members')
-        .select('id, user_id, role, slot_number, joined_at')
+        .select('id, user_id, role, slot_number, joined_at, status')
         .eq('circle_id', circleId)
         .order('slot_number', { ascending: true });
       if (memberErr) throw memberErr;
 
-      const userIds = (memberRows || []).map((m) => m.user_id);
+      // Filter out soft-removed members
+      const activeMembers = (memberRows || []).filter((m) => m.status !== 'removed');
+
+      const userIds = activeMembers.map((m) => m.user_id);
       let profilesById = new Map();
       if (userIds.length > 0) {
         const { data: profileRows, error: profileErr } = await supabase
@@ -101,7 +104,7 @@ export default function PayoutSchedule({ navigation, route }) {
         if (profileErr) throw profileErr;
         (profileRows || []).forEach((p) => profilesById.set(p.id, p));
       }
-      const merged = (memberRows || []).map((m) => ({
+      const merged = activeMembers.map((m) => ({
         ...m, profile: profilesById.get(m.user_id) || null,
       }));
 
@@ -127,13 +130,18 @@ export default function PayoutSchedule({ navigation, route }) {
     loadData();
   }, [loadData]));
 
-  const handleFilter = () =>
-    Alert.alert('Filter', 'Filtering and sorting options coming soon.');
+  const handleEditOrder = () => {
+    navigation.navigate('AssignPayoutOrder', { circleId });
+  };
+
+  // Determine if viewer is leader (after data loads)
+  const viewerMember = members.find((m) => m.user_id === viewerId);
+  const isLeader = viewerMember?.role === 'leader';
 
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} onFilter={handleFilter} />
+        <Header onBack={() => navigation.goBack()} onEditOrder={null} />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading schedule…</Text>
         </View>
@@ -144,7 +152,7 @@ export default function PayoutSchedule({ navigation, route }) {
   if (!circle) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} onFilter={handleFilter} />
+        <Header onBack={() => navigation.goBack()} onEditOrder={null} />
         <View style={styles.loadingWrap}>
           <Text style={styles.errorText}>Circle not found.</Text>
         </View>
@@ -202,7 +210,10 @@ export default function PayoutSchedule({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <Header onBack={() => navigation.goBack()} onFilter={handleFilter} />
+      <Header
+        onBack={() => navigation.goBack()}
+        onEditOrder={isLeader ? handleEditOrder : null}
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {rounds.map((r) => (
@@ -234,16 +245,20 @@ export default function PayoutSchedule({ navigation, route }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function Header({ onBack, onFilter }) {
+function Header({ onBack, onEditOrder }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
         <Feather name="chevron-left" size={20} color={colors.ink} />
       </Pressable>
       <Text style={styles.headerTitle}>Payout schedule</Text>
-      <Pressable onPress={onFilter} hitSlop={8} style={styles.headerIconBtn}>
-        <Feather name="sliders" size={18} color={colors.ink} />
-      </Pressable>
+      {onEditOrder ? (
+        <Pressable onPress={onEditOrder} hitSlop={8}>
+          <Text style={styles.editOrderLink}>Edit order</Text>
+        </Pressable>
+      ) : (
+        <View style={{ width: 36 }} />
+      )}
     </View>
   );
 }
@@ -344,12 +359,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
-  headerIconBtn: {
-    width: 36, height: 36, borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  editOrderLink: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#1a7a4f' },
 
   scrollContent: { paddingHorizontal: 20, paddingBottom: 24, gap: 10 },
 

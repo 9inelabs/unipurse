@@ -190,13 +190,6 @@ export default function ContributionAmountScreen({ navigation }) {
           </TouchableOpacity>
         </View>
 
-        {/* Contribution Day */}
-        <DayPicker
-          label="Contribution Day"
-          selected={draft.contributionDay}
-          onSelect={(d) => update({ contributionDay: d })}
-        />
-
         {/* Payout Day */}
         <DayPicker
           label="Payout Day"

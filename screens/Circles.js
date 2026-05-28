@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Pressable,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -72,6 +73,7 @@ function avatarColourFor(userId) {
 export default function Circles() {
   const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [circles, setCircles] = useState([]);
   const [filter, setFilter] = useState('all'); // 'all' | 'leading' | 'member'
   const [summary, setSummary] = useState({
@@ -98,6 +100,7 @@ export default function Circles() {
           updated_at, created_at,
           circle_members ( id, user_id, role, slot_number )
         `)
+        .is('archived_at', null)
         .order('updated_at', { ascending: false });
       if (cErr) throw cErr;
 
@@ -230,6 +233,12 @@ export default function Circles() {
 
   useFocusEffect(useCallback(() => { setLoading(true); load(); }, [load]));
 
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+
   // Counts for the filter pills — derived from the full list
   const counts = useMemo(() => {
     return {
@@ -255,9 +264,11 @@ export default function Circles() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.green} colors={[colors.green]} />
+        }
       >
-        <Header onSearch={() => navigation.navigate('JoinCircle')} />
-
+        <Header onSearch={() => navigation.navigate('CircleSearch')} />
         <SummaryCard summary={summary} circleCount={circles.length} />
 
         <View style={styles.actionsRow}>

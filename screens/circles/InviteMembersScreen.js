@@ -15,6 +15,7 @@ import WizardHeader from '../../components/WizardHeader';
 import PrimaryButton from '../../components/PrimaryButton';
 import { useNewCircle } from './NewCircleContext';
 import { supabase } from '../../lib/supabase';
+import { deriveCircleSchedule } from '../../lib/circleDates';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 
@@ -92,32 +93,21 @@ export default function InviteMembersScreen({ navigation }) {
     setInviteCode(codeForThisAttempt);
 
     try {
-      // DIAGNOSTIC — compare client view of user vs server view
-      const { data: sessionData } = await supabase.auth.getSession();
-      const expiresIn = sessionData?.session?.expires_at
-        ? sessionData.session.expires_at - Math.floor(Date.now() / 1000)
-        : null;
-      console.log('[CREATE DIAG] session expires_in (sec):', expiresIn);
-      console.log('[CREATE DIAG] session.user.id:', sessionData?.session?.user?.id);
-
       const userResult = await supabase.auth.getUser();
-      console.log('[CREATE DIAG] getUser.id:', userResult?.data?.user?.id);
-
-      try {
-        const { data: serverUid } = await supabase.rpc('whoami');
-        console.log('[CREATE DIAG] server auth.uid():', serverUid);
-      } catch (whoamiErr) {
-        console.log('[CREATE DIAG] whoami unavailable:', whoamiErr?.message);
-      }
       if (userResult.error || !userResult.data?.user) {
         throw new Error('Please sign in again to create a circle.');
       }
       const authUser = userResult.data.user;
 
+      // Compute the real schedule from the chosen payout day + reminder offset.
+      //   next_contribution_date → first payout weekday on/after start
+      //   payout_day             → day name (e.g. "Sunday")
+      //   reminder_days          → days before payout the amber card appears
+      const startDateStr = toDateString(draft.startDate);
+      const schedule = deriveCircleSchedule(draft);
+
       // Insert the circle. The `on_circle_created` DB trigger automatically
       // adds the creator to circle_members as leader — do NOT insert manually.
-      const startDateStr = toDateString(draft.startDate);
-      console.log('[CREATE DIAG] draft.cadence value being sent:', JSON.stringify(draft.cadence));
       const { data: newCircle, error: circleErr } = await supabase
         .from('circles')
         .insert({
@@ -125,11 +115,11 @@ export default function InviteMembersScreen({ navigation }) {
           contribution_amount: draft.contributionAmount,
           frequency: draft.cadence,
           start_date: startDateStr,
-          next_contribution_date: startDateStr,
           member_limit: draft.maxMembers,
           invite_code: codeForThisAttempt,
           created_by: authUser.id,
           avatar_url: draft.avatarUrl || null,
+          ...schedule, // next_contribution_date, payout_day, reminder_days
         })
         .select()
         .single();

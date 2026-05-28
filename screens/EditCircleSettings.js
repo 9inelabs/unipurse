@@ -9,6 +9,7 @@ import {
   Switch,
   Alert,
   Modal,
+  ActivityIndicator,
 } from 'react-native';
 import {
   SafeAreaView,
@@ -36,8 +37,24 @@ function formatNaira(amount) {
 function getDayName(date) {
   if (!date) return null;
   const d = new Date(date);
-  // JS getDay: 0=Sun ... 6=Sat — convert so Monday is first in our array
   return DAYS_OF_WEEK[(d.getDay() + 6) % 7];
+}
+
+function nextDateForWeekday(dayName) {
+  const idx = DAYS_OF_WEEK.indexOf(dayName);
+  if (idx < 0) return null;
+  const jsTarget = (idx + 1) % 7;
+
+  const now = new Date();
+  now.setHours(12, 0, 0, 0);
+  const todayJs = now.getDay();
+
+  let delta = (jsTarget - todayJs + 7) % 7;
+  if (delta === 0) delta = 7;
+
+  const result = new Date(now);
+  result.setDate(now.getDate() + delta);
+  return result.toISOString();
 }
 
 /* ───────────────────────────── screen ───────────────────────────── */
@@ -59,6 +76,12 @@ export default function EditCircleSettings({ navigation, route }) {
   });
 
   const [dayPickerOpen, setDayPickerOpen] = useState(false);
+
+  // Delete state
+  const [deletable, setDeletable] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!circleId) return;
@@ -87,6 +110,9 @@ export default function EditCircleSettings({ navigation, route }) {
         payoutDay: initPayoutDay,
         autoDebit: initAutoDebit,
       });
+
+      // ── Evaluate delete eligibility (mirrors the delete_circle RPC) ──
+      await evaluateDeletable(data);
     } catch (e) {
       console.error('[EditCircleSettings] load failed:', e);
       Alert.alert('Could not load settings', e.message || 'Please try again.');
@@ -95,6 +121,59 @@ export default function EditCircleSettings({ navigation, route }) {
     }
   }, [circleId]);
 
+  const evaluateDeletable = async (data) => {
+    try {
+      if (data.status !== 'completed') {
+        setDeletable(false);
+        setDeleteReason('You can delete this circle once its cycle has ended.');
+        return;
+      }
+      const round = data.current_round || 1;
+
+      // any outstanding (missed / overdue / defaulted / pending) contribution?
+      const { data: badRows } = await supabase
+        .from('contributions')
+        .select('id')
+        .eq('circle_id', circleId)
+        .in('status', ['missed', 'overdue', 'defaulted', 'pending'])
+        .limit(1);
+      if ((badRows || []).length > 0) {
+        setDeletable(false);
+        setDeleteReason('This circle still has outstanding payments.');
+        return;
+      }
+
+      // did everyone pay the final round?
+      const { data: memberRows } = await supabase
+        .from('circle_members')
+        .select('id, status')
+        .eq('circle_id', circleId);
+      const activeMembers = (memberRows || []).filter(m => m.status !== 'removed');
+
+      const { data: paidRows } = await supabase
+        .from('contributions')
+        .select('member_id')
+        .eq('circle_id', circleId)
+        .eq('round_number', round)
+        .eq('status', 'paid');
+      const paidSet = new Set((paidRows || []).map(r => r.member_id));
+
+      const allPaid = activeMembers.every(m => paidSet.has(m.id));
+      if (!allPaid) {
+        setDeletable(false);
+        setDeleteReason('Not all members have paid the final round.');
+        return;
+      }
+
+      setDeletable(true);
+      setDeleteReason('');
+    } catch (e) {
+      console.error('[EditCircleSettings] delete check failed:', e);
+      setDeletable(false);
+      setDeleteReason('Could not verify circle status.');
+    }
+  };
+
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
@@ -102,9 +181,10 @@ export default function EditCircleSettings({ navigation, route }) {
     }, [loadData])
   );
 
+  const payoutDayChanged = payoutDay !== initial.payoutDay;
   const isDirty =
     name.trim() !== initial.name ||
-    payoutDay !== initial.payoutDay ||
+    payoutDayChanged ||
     autoDebit !== initial.autoDebit;
   const canSave = isDirty && name.trim().length > 0 && !saving;
 
@@ -112,19 +192,43 @@ export default function EditCircleSettings({ navigation, route }) {
     if (!canSave) return;
     setSaving(true);
     try {
+      const payload = {
+        name: name.trim(),
+        payout_day: payoutDay,
+        auto_debit_enabled: autoDebit,
+      };
+
+      if (payoutDayChanged) {
+        const nextIso = nextDateForWeekday(payoutDay);
+        if (nextIso) payload.next_contribution_date = nextIso;
+      }
+
       const { error } = await supabase
         .from('circles')
-        .update({
-          name: name.trim(),
-          payout_day: payoutDay,
-          auto_debit_enabled: autoDebit,
-        })
+        .update(payload)
         .eq('id', circleId);
       if (error) throw error;
       navigation.goBack();
     } catch (e) {
       setSaving(false);
       Alert.alert('Could not save', e.message || 'Please try again.');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase.rpc('delete_circle', { p_circle_id: circleId });
+      if (error) throw error;
+      setConfirmOpen(false);
+      setDeleting(false);
+      // Drop the stack and return to the main tabs; the circles list reloads
+      // on focus and the deleted circle is gone everywhere.
+      navigation.reset({ index: 0, routes: [{ name: 'Dashboard' }] });
+    } catch (e) {
+      setDeleting(false);
+      Alert.alert('Could not delete', e.message || 'Please try again.');
     }
   };
 
@@ -224,6 +328,11 @@ export default function EditCircleSettings({ navigation, route }) {
               <Text style={styles.selectButtonText}>{payoutDay}</Text>
               <Feather name="chevron-right" size={18} color={colors.ink2} />
             </Pressable>
+            {payoutDayChanged && (
+              <Text style={styles.payoutHint}>
+                Next payout will move to the next {payoutDay}.
+              </Text>
+            )}
           </View>
 
           {/* Auto-debit Toggle */}
@@ -299,6 +408,33 @@ export default function EditCircleSettings({ navigation, route }) {
               </View>
             </>
           )}
+
+          {/* ── Danger zone ── */}
+          <Text style={[styles.sectionLabel, { marginTop: 24, color: '#dc2626' }]}>DANGER ZONE</Text>
+          <View style={styles.dangerCard}>
+            <View style={styles.dangerTextWrap}>
+              <Text style={styles.dangerTitle}>Delete this circle</Text>
+              <Text style={styles.dangerSub}>
+                {deletable
+                  ? 'Permanently removes it from everyone’s lists. History is kept for records.'
+                  : deleteReason}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => deletable && setConfirmOpen(true)}
+              disabled={!deletable}
+              style={({ pressed }) => [
+                styles.deleteBtn,
+                !deletable && styles.deleteBtnDisabled,
+                pressed && deletable && { opacity: 0.85 },
+              ]}
+            >
+              <Feather name="trash-2" size={15} color={deletable ? '#dc2626' : colors.ink3} />
+              <Text style={[styles.deleteBtnText, !deletable && { color: colors.ink3 }]}>
+                Delete circle
+              </Text>
+            </Pressable>
+          </View>
         </ScrollView>
       </SafeAreaView>
 
@@ -338,6 +474,14 @@ export default function EditCircleSettings({ navigation, route }) {
         }}
         onDismiss={() => setDayPickerOpen(false)}
       />
+
+      <DeleteConfirmModal
+        visible={confirmOpen}
+        circleName={circle.name}
+        deleting={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => !deleting && setConfirmOpen(false)}
+      />
     </View>
   );
 }
@@ -353,6 +497,41 @@ function Header({ onBack }) {
       <Text style={styles.headerTitle}>Edit circle</Text>
       <View style={{ width: 36 }} />
     </View>
+  );
+}
+
+function DeleteConfirmModal({ visible, circleName, deleting, onConfirm, onCancel }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
+      <View style={styles.confirmBackdrop}>
+        <View style={[styles.confirmCard, { marginBottom: insets.bottom }]}>
+          <View style={styles.confirmIcon}>
+            <Feather name="trash-2" size={24} color="#dc2626" />
+          </View>
+          <Text style={styles.confirmTitle}>Delete this circle?</Text>
+          <Text style={styles.confirmBody}>
+            <Text style={styles.confirmBodyStrong}>{circleName}</Text> will be removed from every
+            member’s lists, chats, and dashboard. This can’t be undone (records are kept internally).
+          </Text>
+
+          <Pressable
+            onPress={onConfirm}
+            disabled={deleting}
+            style={({ pressed }) => [styles.confirmDelete, pressed && { opacity: 0.9 }]}
+          >
+            {deleting ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <Text style={styles.confirmDeleteText}>Delete circle</Text>
+            )}
+          </Pressable>
+          <Pressable onPress={onCancel} disabled={deleting} style={styles.confirmCancel}>
+            <Text style={styles.confirmCancelText}>Keep circle</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -445,6 +624,9 @@ const styles = StyleSheet.create({
   helpLink: {
     fontFamily: fonts.bodyMedium, fontSize: 12, color: '#339dff',
   },
+  payoutHint: {
+    marginTop: 6, fontFamily: fonts.bodyMedium, fontSize: 11.5, color: '#1a7a4f',
+  },
 
   textInput: {
     height: 50, paddingHorizontal: 14,
@@ -512,6 +694,27 @@ const styles = StyleSheet.create({
   },
   infoBannerStrong: { fontFamily: fonts.bodyBold },
 
+  /* danger zone */
+  dangerCard: {
+    padding: 16, borderRadius: 14,
+    backgroundColor: 'rgba(220,38,38,0.04)',
+    borderWidth: 0.5, borderColor: 'rgba(220,38,38,0.25)',
+  },
+  dangerTextWrap: { marginBottom: 14 },
+  dangerTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  dangerSub: { marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, lineHeight: 17 },
+  deleteBtn: {
+    height: 46, borderRadius: 12,
+    backgroundColor: 'rgba(220,38,38,0.08)',
+    borderWidth: 0.5, borderColor: 'rgba(220,38,38,0.35)',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+  },
+  deleteBtnDisabled: {
+    backgroundColor: 'rgba(0,0,0,0.04)',
+    borderColor: colors.borderS,
+  },
+  deleteBtnText: { fontFamily: fonts.bodyBold, fontSize: 14, color: '#dc2626' },
+
   ctaBar: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
     paddingHorizontal: 20, paddingTop: 12,
@@ -528,6 +731,34 @@ const styles = StyleSheet.create({
   },
   ctaButtonText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
   ctaButtonTextDisabled: { color: colors.ink3 },
+
+  /* delete confirm modal */
+  confirmBackdrop: {
+    flex: 1, backgroundColor: 'rgba(10,12,11,0.55)',
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28,
+  },
+  confirmCard: {
+    width: '100%', maxWidth: 360, borderRadius: 22, padding: 22,
+    backgroundColor: colors.surface, alignItems: 'center',
+  },
+  confirmIcon: {
+    width: 56, height: 56, borderRadius: 28, marginBottom: 14,
+    backgroundColor: 'rgba(220,38,38,0.10)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  confirmTitle: { fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink, marginBottom: 8 },
+  confirmBody: {
+    fontFamily: fonts.bodyMedium, fontSize: 13.5, color: colors.ink2,
+    textAlign: 'center', lineHeight: 20, marginBottom: 20,
+  },
+  confirmBodyStrong: { fontFamily: fonts.bodyBold, color: colors.ink },
+  confirmDelete: {
+    width: '100%', height: 50, borderRadius: 14,
+    backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center',
+  },
+  confirmDeleteText: { fontFamily: fonts.bodyBold, fontSize: 15, color: '#fff' },
+  confirmCancel: { width: '100%', height: 48, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  confirmCancelText: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink2 },
 
   /* day picker modal */
   modalBackdrop: {

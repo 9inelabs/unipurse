@@ -1,0 +1,885 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  View, Text, StyleSheet, Pressable, Image, ScrollView,
+  TextInput, Platform, Alert, Keyboard, Modal, ActivityIndicator, Animated,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+import * as ImagePicker from 'expo-image-picker';
+import { decode } from 'base64-arraybuffer';
+
+import { supabase } from '../lib/supabase';
+import { colors } from '../theme/colors';
+import { fonts } from '../theme/fonts';
+
+/* ───────────────────────────── helpers ───────────────────────────── */
+
+function getInitials(name) {
+  if (!name) return '?';
+  return name.split(' ').filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('');
+}
+
+const AVATAR_PALETTE = [
+  { bg: '#fcd34d', text: '#854d0e' },
+  { bg: '#0d9488', text: '#fff' },
+  { bg: '#22c55e', text: '#fff' },
+  { bg: '#bfe0ff', text: '#1568cc' },
+  { bg: '#fbcfe8', text: '#be185d' },
+  { bg: '#fb7185', text: '#fff' },
+];
+function colorForUser(userId) {
+  if (!userId) return AVATAR_PALETTE[0];
+  let hash = 0;
+  for (let i = 0; i < userId.length; i++) hash = (hash * 31 + userId.charCodeAt(i)) >>> 0;
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+}
+
+function dayKey(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function formatDayLabel(iso) {
+  const d = new Date(iso); d.setHours(0, 0, 0, 0);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((today - d) / 86400000);
+  if (diff === 0) return 'TODAY';
+  if (diff === 1) return 'YESTERDAY';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }).toUpperCase();
+}
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleTimeString('en-GB', {
+    hour: 'numeric', minute: '2-digit', hour12: true,
+  }).toUpperCase();
+}
+
+const EMOJIS = [
+  '😀','😁','😂','🤣','😊','😍','😘','😎','🤩','🥳',
+  '🙂','😉','😇','🤗','🤔','😴','😢','😭','😤','😡',
+  '👍','👎','👏','🙌','🙏','💪','🤝','👌','✌️','🤙',
+  '❤️','🧡','💛','💚','💙','💜','🔥','✨','🎉','💯',
+  '💰','💸','🏦','📈','✅','❌','⏰','📅','📌','💡',
+  '🤑','😅','😬','🥹','😋','🤞','👀','🫶','🙇','🎯',
+];
+
+/* ───────────────────────────── screen ───────────────────────────── */
+
+export default function ChatDetail({ navigation, route }) {
+  const { circleId, circleName, avatarUrl } = route.params || {};
+  const insets = useSafeAreaInsets();
+  const scrollRef = useRef(null);
+
+  const [viewerId, setViewerId] = useState(null);
+  const [circle, setCircle] = useState(null);
+  const [memberCount, setMemberCount] = useState(0);
+  const [leaderUserId, setLeaderUserId] = useState(null);
+  const [profileByUser, setProfileByUser] = useState({});
+  const [messages, setMessages] = useState([]);
+  const [priorReadAt, setPriorReadAt] = useState(null);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [kbHeight, setKbHeight] = useState(0);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [attachSheet, setAttachSheet] = useState(false);
+  const [typingUsers, setTypingUsers] = useState({}); // userId -> name
+  const [viewerImage, setViewerImage] = useState(null); // full-screen image url
+
+  // typing infrastructure
+  const typingChannelRef = useRef(null);
+  const lastTypingSentRef = useRef(0);
+  const stopTypingTimerRef = useRef(null);
+  const typingClearTimers = useRef({});
+
+  // ── keyboard height tracking (Android edge-to-edge safe) ──
+  useEffect(() => {
+    const scrollSoon = () =>
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+
+    const applyHeight = (e, doScroll) => {
+      const h = e?.endCoordinates?.height || 0;
+      if (h > 0) {
+        setKbHeight(h);
+        if (doScroll) scrollSoon();
+      }
+    };
+
+    const showEvt   = Platform.OS === 'ios' ? 'keyboardWillShow'        : 'keyboardDidShow';
+    const hideEvt   = Platform.OS === 'ios' ? 'keyboardWillHide'        : 'keyboardDidHide';
+    const changeEvt = Platform.OS === 'ios' ? 'keyboardWillChangeFrame' : 'keyboardDidChangeFrame';
+
+    const subs = [
+      Keyboard.addListener(showEvt,   (e) => applyHeight(e, true)),
+      Keyboard.addListener(changeEvt, (e) => applyHeight(e, false)),
+      Keyboard.addListener(hideEvt,   () => setKbHeight(0)),
+    ];
+    return () => subs.forEach(s => s.remove());
+  }, []);
+
+  const loadData = useCallback(async () => {
+    if (!circleId) return;
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const uid = userData?.user?.id || null;
+      setViewerId(uid);
+
+      const { data: circleRow } = await supabase
+        .from('circles').select('*').eq('id', circleId).single();
+      setCircle(circleRow);
+      setLeaderUserId(circleRow?.created_by || null);
+
+      const { data: memberRows } = await supabase
+        .from('circle_members')
+        .select('user_id, role, status')
+        .eq('circle_id', circleId);
+      const active = (memberRows || []).filter(m => m.status !== 'removed');
+      setMemberCount(active.length);
+
+      const userIds = active.map(m => m.user_id).filter(Boolean);
+      const map = {};
+      if (userIds.length > 0) {
+        const { data: profileRows } = await supabase
+          .from('profiles')
+          .select('id, first_name, last_name, profile_photo_url')
+          .in('id', userIds);
+        (profileRows || []).forEach(p => { map[p.id] = p; });
+      }
+      setProfileByUser(map);
+
+      if (uid) {
+        const { data: readRows } = await supabase
+          .from('circle_chat_reads')
+          .select('last_read_at')
+          .eq('circle_id', circleId)
+          .eq('user_id', uid)
+          .limit(1);
+        setPriorReadAt(readRows?.[0]?.last_read_at || null);
+        await supabase.from('circle_chat_reads').upsert({
+          user_id: uid, circle_id: circleId, last_read_at: new Date().toISOString(),
+        });
+      }
+
+      const { data: msgRows } = await supabase
+        .from('circle_messages')
+        .select('id, circle_id, user_id, body, image_url, kind, created_at')
+        .eq('circle_id', circleId)
+        .order('created_at', { ascending: true });
+      setMessages(msgRows || []);
+    } catch (e) {
+      console.error('[ChatDetail] load failed:', e);
+    } finally {
+      setLoading(false);
+    }
+  }, [circleId]);
+
+  useFocusEffect(useCallback(() => { loadData(); }, [loadData]));
+
+  // ── Realtime: new messages ──
+  useEffect(() => {
+    if (!circleId) return;
+    const channel = supabase
+      .channel(`circle_messages:${circleId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'circle_messages', filter: `circle_id=eq.${circleId}` },
+        ({ new: row }) => {
+          setMessages(prev => (prev.some(m => m.id === row.id) ? prev : [...prev, row]));
+        }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [circleId]);
+
+  // ── Realtime: typing presence (broadcast) ──
+  useEffect(() => {
+    if (!circleId) return;
+    const ch = supabase.channel(`chat_typing:${circleId}`, {
+      config: { broadcast: { self: false } },
+    });
+    ch.on('broadcast', { event: 'typing' }, ({ payload }) => {
+      if (!payload || payload.userId === viewerId) return;
+      setTypingUsers(prev => {
+        const next = { ...prev };
+        if (payload.typing) next[payload.userId] = payload.name || 'Someone';
+        else delete next[payload.userId];
+        return next;
+      });
+      if (payload.typing) {
+        clearTimeout(typingClearTimers.current[payload.userId]);
+        typingClearTimers.current[payload.userId] = setTimeout(() => {
+          setTypingUsers(prev => {
+            const n = { ...prev }; delete n[payload.userId]; return n;
+          });
+        }, 5000);
+      }
+    });
+    ch.subscribe();
+    typingChannelRef.current = ch;
+    return () => {
+      supabase.removeChannel(ch);
+      typingChannelRef.current = null;
+      Object.values(typingClearTimers.current).forEach(clearTimeout);
+    };
+  }, [circleId, viewerId]);
+
+  const nameFor = (userId) => {
+    const p = profileByUser[userId];
+    return `${p?.first_name || ''} ${p?.last_name || ''}`.trim() || 'Member';
+  };
+
+  // Scroll helper — called whenever content that should pin to the bottom changes.
+  const scrollToEnd = (animated = true) =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated }))
+    );
+
+  // Auto-scroll when the message count changes (new inbound or outbound message).
+  useEffect(() => {
+    if (messages.length > 0) scrollToEnd(true);
+  }, [messages.length]);
+
+  // Auto-scroll when someone starts/stops typing so the indicator stays visible.
+  useEffect(() => {
+    if (Object.keys(typingUsers).length > 0) scrollToEnd(true);
+  }, [typingUsers]);
+
+  const sendTyping = (typing) => {
+    const ch = typingChannelRef.current;
+    if (!ch || !viewerId) return;
+    ch.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { userId: viewerId, name: nameFor(viewerId), typing },
+    });
+  };
+
+  const onChangeDraft = (t) => {
+    setDraft(t);
+    const now = Date.now();
+    if (now - lastTypingSentRef.current > 1500) {
+      lastTypingSentRef.current = now;
+      sendTyping(true);
+    }
+    clearTimeout(stopTypingTimerRef.current);
+    stopTypingTimerRef.current = setTimeout(() => sendTyping(false), 2500);
+  };
+
+  const stopTyping = () => {
+    clearTimeout(stopTypingTimerRef.current);
+    sendTyping(false);
+  };
+
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || sending || !viewerId) return;
+    setSending(true);
+    setDraft('');
+    stopTyping();
+    try {
+      const { data, error } = await supabase
+        .from('circle_messages')
+        .insert({ circle_id: circleId, user_id: viewerId, body: text, kind: 'user' })
+        .select()
+        .single();
+      if (error) throw error;
+      setMessages(prev => (prev.some(m => m.id === data.id) ? prev : [...prev, data]));
+    } catch (e) {
+      setDraft(text);
+      Alert.alert('Could not send', e.message || 'Please try again.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // ── Image attachments ──
+  const onAttach = () => {
+    Keyboard.dismiss();
+    setEmojiOpen(false);
+    setAttachSheet(true);
+  };
+
+  const takePhoto = async () => {
+    setAttachSheet(false);
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Camera access needed', 'Enable camera access to take a photo.');
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.7,
+        base64: true,
+      });
+      const asset = res.assets?.[0];
+      if (!res.canceled && asset) uploadAndSend(asset);
+    } catch (e) {
+      Alert.alert('Camera error', e.message || 'Could not open camera.');
+    }
+  };
+
+  const pickFromLibrary = async () => {
+    setAttachSheet(false);
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Photo access needed', 'Enable photo library access to attach an image.');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.7,
+        base64: true,
+      });
+      const asset = res.assets?.[0];
+      if (!res.canceled && asset) uploadAndSend(asset);
+    } catch (e) {
+      Alert.alert('Picker error', e.message || 'Could not open library.');
+    }
+  };
+
+  const uploadAndSend = async (asset) => {
+    if (!viewerId) return;
+    setUploadingImage(true);
+    try {
+      // Prefer the base64 the picker already gave us (avoids FileSystem entirely).
+      let base64 = asset.base64;
+      if (!base64) throw new Error('Could not read the selected image.');
+
+      const arrayBuffer = decode(base64);
+      const uri = asset.uri || '';
+      const ext = (uri.split('.').pop() || 'jpg').split('?')[0].toLowerCase();
+      const isPng = ext === 'png';
+      const contentType = isPng ? 'image/png' : 'image/jpeg';
+      const safeExt = isPng ? 'png' : 'jpg';
+      const fileName = `${circleId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
+
+      const { error: upErr } = await supabase.storage
+        .from('chat-attachments')
+        .upload(fileName, arrayBuffer, { contentType, upsert: false });
+      if (upErr) throw upErr;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('chat-attachments')
+        .getPublicUrl(fileName);
+
+      const caption = draft.trim();
+      const { data, error } = await supabase
+        .from('circle_messages')
+        .insert({
+          circle_id: circleId,
+          user_id: viewerId,
+          body: caption,
+          image_url: publicUrl,
+          kind: 'user',
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      setDraft('');
+      setMessages(prev => (prev.some(m => m.id === data.id) ? prev : [...prev, data]));
+    } catch (e) {
+      Alert.alert('Could not send image', e.message || 'Please try again.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const insertEmoji = (emoji) => {
+    setDraft(prev => prev + emoji);
+  };
+
+  const toggleEmoji = () => {
+    if (!emojiOpen) Keyboard.dismiss();
+    setEmojiOpen(o => !o);
+  };
+
+  // ── Build render list ──
+  const items = [];
+  let lastDay = null;
+  let newInserted = false;
+  messages.forEach((m) => {
+    const dk = dayKey(m.created_at);
+    if (dk !== lastDay) {
+      items.push({ type: 'date', id: `date-${dk}`, label: formatDayLabel(m.created_at) });
+      lastDay = dk;
+    }
+    if (
+      !newInserted && priorReadAt && m.kind === 'user' &&
+      m.user_id !== viewerId && new Date(m.created_at) > new Date(priorReadAt)
+    ) {
+      items.push({ type: 'new', id: 'new-divider' });
+      newInserted = true;
+    }
+    items.push({ type: 'message', id: m.id, msg: m });
+  });
+
+  // typing display
+  const typingNames = Object.values(typingUsers);
+  let typingText = '';
+  if (typingNames.length === 1) typingText = `${typingNames[0].split(' ')[0]} is typing…`;
+  else if (typingNames.length === 2) typingText = `${typingNames[0].split(' ')[0]} and ${typingNames[1].split(' ')[0]} are typing…`;
+  else if (typingNames.length > 2) typingText = 'Several people are typing…';
+
+  const lift = kbHeight > 0 ? kbHeight + insets.bottom : 0;
+  const composerPadBottom = (emojiOpen || kbHeight > 0) ? 8 : Math.max(insets.bottom, 10);
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <View style={[styles.content, { marginBottom: lift }]}>
+        {/* Header */}
+        <View style={styles.header}>
+          <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.iconBtn}>
+            <Feather name="chevron-left" size={20} color={colors.ink} />
+          </Pressable>
+          <Avatar uri={avatarUrl} size={40} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerName} numberOfLines={1}>{circleName || circle?.name || 'Circle'}</Text>
+            <Text style={styles.headerSub}>
+              {typingText ? typingText : `${memberCount} member${memberCount === 1 ? '' : 's'}`}
+            </Text>
+          </View>
+        </View>
+
+        <ScrollView
+          ref={scrollRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
+        >
+          {!loading && items.length === 0 && (
+            <View style={styles.emptyWrap}>
+              <Feather name="message-circle" size={28} color={colors.ink3} />
+              <Text style={styles.emptyText}>No messages yet. Say hello 👋</Text>
+            </View>
+          )}
+
+          {items.map((it) => {
+            if (it.type === 'date') {
+              return (
+                <View key={it.id} style={styles.dateRow}>
+                  <Text style={styles.dateText}>{it.label}</Text>
+                </View>
+              );
+            }
+            if (it.type === 'new') {
+              return (
+                <View key={it.id} style={styles.newRow}>
+                  <Text style={styles.newText}>NEW MESSAGES</Text>
+                </View>
+              );
+            }
+            const m = it.msg;
+            if (m.kind === 'system') {
+              return <SystemPill key={m.id} body={m.body} overdue={/overdue/i.test(m.body || '')} />;
+            }
+            const mine = m.user_id === viewerId;
+            return mine ? (
+              <MineBubble
+                key={m.id}
+                body={m.body}
+                imageUrl={m.image_url}
+                time={formatTime(m.created_at)}
+                onPressImage={setViewerImage}
+              />
+            ) : (
+              <TheirBubble
+                key={m.id}
+                body={m.body}
+                imageUrl={m.image_url}
+                time={formatTime(m.created_at)}
+                name={nameFor(m.user_id)}
+                userId={m.user_id}
+                photo={profileByUser[m.user_id]?.profile_photo_url}
+                isLeader={m.user_id === leaderUserId}
+                onPressImage={setViewerImage}
+              />
+            );
+          })}
+
+          {typingText ? (
+            <View style={styles.typingRow}>
+              <View style={styles.typingBubble}>
+                <Text style={styles.typingText}>{typingText}</Text>
+              </View>
+            </View>
+          ) : null}
+        </ScrollView>
+
+        {/* Uploading banner */}
+        {uploadingImage && (
+          <View style={styles.uploadBanner}>
+            <ActivityIndicator size="small" color="#1a7a4f" />
+            <Text style={styles.uploadBannerText}>Sending photo…</Text>
+          </View>
+        )}
+
+        {/* Composer */}
+        <View style={[styles.composer, { paddingBottom: composerPadBottom }]}>
+          <Pressable onPress={onAttach} style={styles.composerCircleBtn} hitSlop={6}>
+            <Feather name="plus" size={18} color={colors.ink2} />
+          </Pressable>
+          <TextInput
+            style={styles.input}
+            value={draft}
+            onChangeText={onChangeDraft}
+            onFocus={() => setEmojiOpen(false)}
+            placeholder="Type a message"
+            placeholderTextColor={colors.ink3}
+            multiline
+          />
+          <Pressable
+            onPress={toggleEmoji}
+            style={styles.composerCircleBtn}
+            hitSlop={6}
+          >
+            <Feather name={emojiOpen ? 'x' : 'smile'} size={18} color={emojiOpen ? colors.ink : colors.ink2} />
+          </Pressable>
+          <Pressable
+            onPress={send}
+            disabled={!draft.trim() || sending}
+            style={({ pressed }) => [
+              styles.sendBtn,
+              (!draft.trim() || sending) && styles.sendBtnDisabled,
+              pressed && draft.trim() && { opacity: 0.85 },
+            ]}
+          >
+            <Feather name="send" size={16} color={colors.ink} />
+          </Pressable>
+        </View>
+
+        {/* Emoji panel */}
+        {emojiOpen && (
+          <View style={[styles.emojiPanel, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+            <ScrollView contentContainerStyle={styles.emojiGrid} keyboardShouldPersistTaps="handled">
+              {EMOJIS.map((e, i) => (
+                <Pressable key={i} onPress={() => insertEmoji(e)} style={styles.emojiCell}>
+                  <Text style={styles.emojiText}>{e}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+      </View>
+
+      {/* Attach photo bottom sheet */}
+      <Modal
+        visible={attachSheet}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAttachSheet(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setAttachSheet(false)}>
+          <Pressable style={[styles.sheetCard, { paddingBottom: Math.max(insets.bottom, 16) }]} onPress={() => {}}>
+            <View style={styles.sheetGrabber} />
+            <Text style={styles.sheetTitle}>Add a photo</Text>
+
+            <Pressable
+              onPress={takePhoto}
+              style={({ pressed }) => [styles.sheetRow, pressed && styles.sheetRowPressed]}
+            >
+              <View style={styles.sheetIcon}>
+                <Feather name="camera" size={18} color="#1a7a4f" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sheetRowTitle}>Take photo</Text>
+                <Text style={styles.sheetRowSub}>Use your camera</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={colors.ink3} />
+            </Pressable>
+
+            <Pressable
+              onPress={pickFromLibrary}
+              style={({ pressed }) => [styles.sheetRow, pressed && styles.sheetRowPressed]}
+            >
+              <View style={styles.sheetIcon}>
+                <Feather name="image" size={18} color="#1a7a4f" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sheetRowTitle}>Choose from library</Text>
+                <Text style={styles.sheetRowSub}>Pick an existing photo</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={colors.ink3} />
+            </Pressable>
+
+            <Pressable onPress={() => setAttachSheet(false)} style={styles.sheetCancel}>
+              <Text style={styles.sheetCancelText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Full-screen image viewer */}
+      <Modal visible={!!viewerImage} transparent animationType="fade" onRequestClose={() => setViewerImage(null)}>
+        <Pressable style={styles.viewerBackdrop} onPress={() => setViewerImage(null)}>
+          <Pressable style={styles.viewerClose} onPress={() => setViewerImage(null)} hitSlop={10}>
+            <Feather name="x" size={22} color="#fff" />
+          </Pressable>
+          {viewerImage && (
+            <Image source={{ uri: viewerImage }} style={styles.viewerImage} resizeMode="contain" />
+          )}
+        </Pressable>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+/* ───────────────────────────── sub-components ───────────────────────────── */
+
+function Avatar({ uri, size }) {
+  if (uri) {
+    return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: 12 }} />;
+  }
+  return (
+    <LinearGradient
+      colors={['#34d3c0', '#3b82c4']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ width: size, height: size, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Feather name="users" size={size * 0.5} color="#fff" />
+    </LinearGradient>
+  );
+}
+
+function SystemPill({ body, overdue }) {
+  return (
+    <View style={styles.systemRow}>
+      <View style={[styles.systemPill, overdue && styles.systemPillOverdue]}>
+        <Text style={[styles.systemText, overdue && styles.systemTextOverdue]}>{body}</Text>
+      </View>
+    </View>
+  );
+}
+
+function MineBubble({ body, imageUrl, time, onPressImage }) {
+  const hasText = !!(body && body.trim());
+  return (
+    <View style={styles.mineWrap}>
+      {imageUrl ? (
+        <Pressable onPress={() => onPressImage(imageUrl)} style={styles.imageWrapMine}>
+          <Image source={{ uri: imageUrl }} style={styles.msgImage} />
+        </Pressable>
+      ) : null}
+      {hasText ? (
+        <View style={[styles.mineBubble, imageUrl && { marginTop: 4 }]}>
+          <Text style={styles.mineText}>{body}</Text>
+        </View>
+      ) : null}
+      <Text style={styles.timeRight}>{time}</Text>
+    </View>
+  );
+}
+
+function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPressImage }) {
+  const palette = colorForUser(userId);
+  const hasText = !!(body && body.trim());
+  return (
+    <View style={styles.theirRow}>
+      {photo ? (
+        <Image source={{ uri: photo }} style={styles.msgAvatarImg} />
+      ) : (
+        <View style={[styles.msgAvatar, { backgroundColor: palette.bg }]}>
+          <Text style={[styles.msgAvatarText, { color: palette.text }]}>{getInitials(name)}</Text>
+        </View>
+      )}
+      <View style={styles.theirCol}>
+        <View style={styles.nameRow}>
+          <Text style={[styles.senderName, isLeader && { color: '#b45309' }]}>{name}</Text>
+          {isLeader && (
+            <View style={styles.leaderBadge}>
+              <Text style={styles.leaderBadgeText}>LEADER</Text>
+            </View>
+          )}
+        </View>
+        {imageUrl ? (
+          <Pressable onPress={() => onPressImage(imageUrl)} style={styles.imageWrapTheir}>
+            <Image source={{ uri: imageUrl }} style={styles.msgImage} />
+          </Pressable>
+        ) : null}
+        {hasText ? (
+          <View style={[styles.theirBubble, imageUrl && { marginTop: 4 }]}>
+            <Text style={styles.theirText}>{body}</Text>
+          </View>
+        ) : null}
+        <Text style={styles.timeLeft}>{time}</Text>
+      </View>
+    </View>
+  );
+}
+
+/* ───────────────────────────── styles ───────────────────────────── */
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.bg },
+  content: { flex: 1 },
+
+  header: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12,
+    borderBottomWidth: 0.5, borderBottomColor: colors.borderS,
+  },
+  iconBtn: {
+    width: 36, height: 36, borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 0.5, borderColor: colors.borderS,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  headerName: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  headerSub: { marginTop: 1, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2 },
+
+  scrollContent: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16, gap: 4 },
+
+  emptyWrap: { alignItems: 'center', justifyContent: 'center', paddingTop: 80, gap: 10 },
+  emptyText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
+
+  dateRow: { alignItems: 'center', marginVertical: 10 },
+  dateText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink3, letterSpacing: 0.5 },
+
+  newRow: { alignItems: 'center', marginVertical: 8 },
+  newText: { fontFamily: fonts.bodyBold, fontSize: 11, color: '#1a7a4f', letterSpacing: 0.5 },
+
+  systemRow: { alignItems: 'center', marginVertical: 6 },
+  systemPill: {
+    paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 0.5, borderColor: colors.borderS,
+    maxWidth: '85%',
+  },
+  systemPillOverdue: {
+    backgroundColor: 'rgba(220,38,38,0.08)',
+    borderColor: 'rgba(220,38,38,0.30)',
+  },
+  systemText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, textAlign: 'center' },
+  systemTextOverdue: { color: '#dc2626' },
+
+  /* mine (right) */
+  mineWrap: { alignItems: 'flex-end', marginTop: 8, marginBottom: 2 },
+  mineBubble: {
+    maxWidth: '78%',
+    backgroundColor: '#74ff5e',
+    borderRadius: 16, borderBottomRightRadius: 4,
+    paddingHorizontal: 14, paddingVertical: 10,
+  },
+  mineText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, lineHeight: 19 },
+  timeRight: { marginTop: 3, marginRight: 4, fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink3 },
+
+  /* theirs (left) */
+  theirRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 8, marginBottom: 2 },
+  msgAvatar: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 18 },
+  msgAvatarImg: { width: 30, height: 30, borderRadius: 15, marginTop: 18 },
+  msgAvatarText: { fontFamily: fonts.bodyBold, fontSize: 10 },
+  theirCol: { flex: 1, alignItems: 'flex-start' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  senderName: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
+  leaderBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, backgroundColor: '#fef3c7' },
+  leaderBadgeText: { fontFamily: fonts.bodyBold, fontSize: 8, color: '#b45309', letterSpacing: 0.5 },
+  theirBubble: {
+    maxWidth: '90%',
+    backgroundColor: colors.surface,
+    borderRadius: 16, borderTopLeftRadius: 4,
+    borderWidth: 0.5, borderColor: colors.borderS,
+    paddingHorizontal: 14, paddingVertical: 10,
+  },
+  theirText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, lineHeight: 19 },
+  timeLeft: { marginTop: 3, marginLeft: 4, fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink3 },
+
+  /* image messages */
+  imageWrapMine: { borderRadius: 16, borderBottomRightRadius: 4, overflow: 'hidden' },
+  imageWrapTheir: { borderRadius: 16, borderTopLeftRadius: 4, overflow: 'hidden' },
+  msgImage: { width: 210, height: 210, backgroundColor: colors.surface },
+
+  /* upload banner */
+  uploadBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingHorizontal: 16, paddingVertical: 8,
+    backgroundColor: 'rgba(116,255,94,0.10)',
+    borderTopWidth: 0.5, borderTopColor: 'rgba(116,255,94,0.25)',
+  },
+  uploadBannerText: { fontFamily: fonts.bodySemiBold, fontSize: 12, color: '#1a7a4f' },
+
+  /* composer */
+  composer: {
+    flexDirection: 'row', alignItems: 'flex-end', gap: 8,
+    paddingHorizontal: 14, paddingTop: 10,
+    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+    backgroundColor: colors.bg,
+  },
+  composerCircleBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    borderWidth: 1, borderColor: colors.borderS,
+    alignItems: 'center', justifyContent: 'center',
+    marginBottom: 2,
+  },
+  input: {
+    flex: 1, maxHeight: 110, minHeight: 38,
+    borderRadius: 19, paddingHorizontal: 16, paddingTop: 9, paddingBottom: 9,
+    backgroundColor: colors.surface,
+    borderWidth: 0.5, borderColor: colors.borderS,
+    fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink,
+  },
+  sendBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: '#74ff5e',
+    alignItems: 'center', justifyContent: 'center', marginBottom: 2,
+  },
+  sendBtnDisabled: { backgroundColor: 'rgba(116,255,94,0.4)' },
+
+  /* emoji panel */
+  emojiPanel: {
+    height: 250,
+    backgroundColor: colors.bg,
+    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+  },
+  emojiGrid: {
+    flexDirection: 'row', flexWrap: 'wrap',
+    paddingHorizontal: 12, paddingTop: 12,
+  },
+  emojiCell: { width: '12.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
+  emojiText: { fontSize: 26 },
+
+  /* inline typing indicator */
+  typingRow: { alignItems: 'flex-start', marginTop: 6, marginBottom: 2 },
+  typingBubble: {
+    backgroundColor: colors.surface,
+    borderRadius: 16, borderTopLeftRadius: 4,
+    borderWidth: 0.5, borderColor: colors.borderS,
+    paddingHorizontal: 14, paddingVertical: 9,
+  },
+  typingText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, fontStyle: 'italic' },
+
+  /* attach bottom sheet */
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(10,12,11,0.5)', justifyContent: 'flex-end' },
+  sheetCard: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    paddingTop: 10, paddingHorizontal: 16,
+  },
+  sheetGrabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 14 },
+  sheetTitle: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, marginBottom: 12, marginLeft: 4 },
+  sheetRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingVertical: 12, paddingHorizontal: 8, borderRadius: 14,
+  },
+  sheetRowPressed: { backgroundColor: 'rgba(0,0,0,0.04)' },
+  sheetIcon: {
+    width: 40, height: 40, borderRadius: 12,
+    backgroundColor: 'rgba(116,255,94,0.16)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  sheetRowTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  sheetRowSub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2 },
+  sheetCancel: { marginTop: 6, height: 50, borderRadius: 14, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: colors.borderS },
+  sheetCancelText: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink2 },
+
+  /* full-screen image viewer */
+  viewerBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
+  viewerImage: { width: '92%', height: '80%' },
+  viewerClose: { position: 'absolute', top: 50, right: 24, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+});

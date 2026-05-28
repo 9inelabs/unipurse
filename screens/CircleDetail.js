@@ -22,6 +22,7 @@ import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import CircleDetailSkeleton from '../components/skeletons/CircleDetailSkeleton';
 import PremiumConfirmModal from '../components/PremiumConfirmModal';
+import ChatPreview from '../components/ChatPreview';
 
 const INSURANCE_RATE = 0.10;
 const SERVICE_FEE_RATE = 0.02;
@@ -252,16 +253,17 @@ export default function CircleDetail({ navigation, route }) {
   const handleViewAnalytics = () =>
     navigation.navigate('CircleAnalytics', { circleId });
   const handleViewChat = () =>
-    navigation.navigate('CircleChats', { circleId, circleName: circle.name });
+    navigation.navigate('ChatDetail', {
+      circleId,
+      circleName: circle.name,
+      avatarUrl: circle.avatar_url,
+    });
   const handleSettings = () =>
     navigation.navigate('EditCircleSettings', { circleId });
   const handleViewSchedule = () =>
     navigation.navigate('PayoutSchedule', { circleId });
   const handleSendReminder = () =>
-    Alert.alert(
-      'Send Reminder',
-      'Reminder messaging coming soon. We\u2019ll notify members who haven\u2019t paid yet.'
-    );
+    navigation.navigate('SendReminder', { circleId });
 
   const openContributeModal = () => {
     if (status === 'FORMING') {
@@ -439,6 +441,13 @@ export default function CircleDetail({ navigation, route }) {
             insurance={insurance}
             netPayout={netPayout}
             slotNumber={recipientSlot}
+          />
+
+          {/* Circle chat preview — latest message, taps through to full chat */}
+          <ChatPreview
+            circleId={circleId}
+            circleName={circle.name}
+            avatarUrl={circle.avatar_url}
           />
 
           <View style={styles.membersHeader}>

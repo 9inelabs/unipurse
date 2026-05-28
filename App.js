@@ -120,6 +120,19 @@ import PayoutSchedule from './screens/PayoutSchedule';
 import MemberDetail from './screens/MemberDetail';
 import AddMember from './screens/AddMember';
 import RemoveMember from './screens/RemoveMember';
+import AssignPayoutOrder from './screens/AssignPayoutOrder';
+import ChatDetail from './screens/ChatDetail';
+import CircleSearch from './screens/CircleSearch';
+import CircleUnavailable from './screens/CircleUnavailable';
+import NotificationsScreen from './screens/NotificationsScreen';
+import PayoutReceipt from './screens/PayoutReceipt';
+import ContributionReceipt from './screens/ContributionReceipt';
+import RecoveryNotice from './screens/RecoveryNotice';
+import DefaultAlert from './screens/DefaultAlert';
+import InsuranceRestored from './screens/InsuranceRestored';
+import SendReminder from './screens/SendReminder';
+import OurPromise from './screens/OurPromise';
+import TwoLayerProtection from './screens/TwoLayerProtection';
 
 const Stack = createNativeStackNavigator();
 
@@ -171,9 +184,15 @@ export default function App() {
           <Stack.Screen name="AccountCreated" component={AccountCreated} />
           <Stack.Screen name="ConfirmPIN" component={ConfirmPIN} />
           <Stack.Screen name="Dashboard" component={MainTabs} />
+          <Stack.Screen name="ChatDetail" component={ChatDetail} />
           <Stack.Screen name="CreateCircle" component={CreateCircleStack} />
           <Stack.Screen name="JoinCircle" component={JoinCircle} />
           <Stack.Screen name="CircleInvitePreview" component={CircleInvitePreview} />
+          <Stack.Screen name="CircleSearch" component={CircleSearch} />
+          <Stack.Screen name="CircleUnavailable" component={CircleUnavailable} />
+          <Stack.Screen name="SendReminder" component={SendReminder} />
+          <Stack.Screen name="OurPromise" component={OurPromise} />
+          <Stack.Screen name="TwoLayerProtection" component={TwoLayerProtection} />
           <Stack.Screen
             name="CircleJoined"
             component={CircleJoined}
@@ -187,11 +206,18 @@ export default function App() {
           <Stack.Screen name="PayoutSchedule" component={PayoutSchedule} />
           <Stack.Screen name="MemberDetail" component={MemberDetail} />
           <Stack.Screen name="AddMember" component={AddMember} />
+          <Stack.Screen name="Notifications" component={NotificationsScreen} />
+          <Stack.Screen name="PayoutReceipt" component={PayoutReceipt} />
+          <Stack.Screen name="ContributionReceipt" component={ContributionReceipt} />
+          <Stack.Screen name="RecoveryNotice" component={RecoveryNotice} />
+          <Stack.Screen name="DefaultAlert" component={DefaultAlert} />
+          <Stack.Screen name="InsuranceRestored" component={InsuranceRestored} />
           <Stack.Screen
             name="RemoveMember"
             component={RemoveMember}
             options={{ presentation: 'modal' }}
           />
+          <Stack.Screen name="AssignPayoutOrder" component={AssignPayoutOrder} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

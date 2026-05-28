@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Pressable,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -64,7 +65,12 @@ export default function Dashboard() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Header profile={profile} stats={stats} />
+        <Header
+          profile={profile}
+          stats={stats}
+          navigation={navigation}
+          onChat={() => navigation.navigate('CircleChats')}
+        />
         <HeroCard stats={stats} />
         {stats.upcomingAmount > 0 && (
           <UpcomingAlert stats={stats} navigation={navigation} />
@@ -167,7 +173,10 @@ function EmptyDashboard({ profile }) {
               {profile && <Text style={styles.headerGreeting}>Hey, {firstName}</Text>}
             </View>
           </View>
-          <Pressable style={styles.bellBtn}>
+          <Pressable
+            style={styles.bellBtn}
+            onPress={() => navigation.navigate('Notifications')}
+          >
             <Feather name="bell" size={16} color={colors.ink} />
           </Pressable>
         </View>
@@ -194,7 +203,7 @@ function EmptyDashboard({ profile }) {
 }
 
 // ─── Header ───────────────────────────────────────────────────────────
-function Header({ profile, stats }) {
+function Header({ profile, stats, onChat, navigation }) {
   const initials = profile ? getInitials(profile.first_name, profile.last_name) : '';
   const firstName = profile?.first_name || '';
 
@@ -224,24 +233,56 @@ function Header({ profile, stats }) {
         </View>
       </View>
 
-      <Pressable style={styles.bellBtn}>
-        <Feather name="bell" size={16} color={colors.ink} />
-        {stats.notificationCount > 0 && (
-          <View style={styles.bellBadge}>
-            <Text style={styles.bellBadgeText}>{stats.notificationCount}</Text>
-          </View>
-        )}
-      </Pressable>
+      <View style={styles.headerActions}>
+        <Pressable style={styles.bellBtn} onPress={onChat}>
+          <Feather name="message-circle" size={16} color={colors.ink} />
+          {stats.chatUnreadCount > 0 && (
+            <View style={styles.bellBadge}>
+              <Text style={styles.bellBadgeText}>{stats.chatUnreadCount}</Text>
+            </View>
+          )}
+        </Pressable>
+        <Pressable
+          style={styles.bellBtn}
+          onPress={() => navigation.navigate('Notifications')}
+        >
+          <Feather name="bell" size={16} color={colors.ink} />
+          {stats.notificationCount > 0 && (
+            <View style={styles.bellBadge}>
+              <Text style={styles.bellBadgeText}>{stats.notificationCount}</Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
     </View>
   );
+}
+
+// ─── Live status dot ──────────────────────────────────────────────────
+// Slowly pulses between full and ~10% opacity to read as a "live" status.
+function LiveDot() {
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, { toValue: 0.10, duration: 900, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1,    duration: 900, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+
+  return <Animated.View style={[styles.heroMonthDot, { opacity }]} />;
 }
 
 // ─── Hero ─────────────────────────────────────────────────────────────
 function HeroCard({ stats }) {
   return (
     <LinearGradient
-      colors={['#1a1a1a', '#2a2a2a', '#3a6243', '#74ff5e']}
-      locations={[0, 0.55, 0.85, 1.4]}
+      colors={['#1a1a1a', '#20281f', '#2b4631', '#3c6e48', '#52ab5e', '#74ff5e']}
+      locations={[0, 0.45, 0.95, 1, 1, 1]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.heroCard}
@@ -249,7 +290,7 @@ function HeroCard({ stats }) {
       <View style={styles.heroTopRow}>
         <Text style={styles.heroLabel}>CONTRIBUTED THIS MONTH</Text>
         <View style={styles.heroMonthPill}>
-          <View style={styles.heroMonthDot} />
+          <LiveDot />
           <Text style={styles.heroMonthText}>{formatMonthLabel()}</Text>
         </View>
       </View>
@@ -593,6 +634,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 
   // New: brand logo at the start of the header
   headerLogo: { width: 32, height: 32 },
@@ -615,7 +657,7 @@ const styles = StyleSheet.create({
   heroCard: { borderRadius: 20, padding: 18, marginBottom: 12, overflow: 'hidden' },
   heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   heroLabel: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink3, letterSpacing: 0.6 },
-  heroMonthPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: 'rgba(229,255,225,0.34)', borderWidth: 0.5, borderColor: colors.greenD },
+  heroMonthPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: 'rgba(229,255,225,0.34)' },
   heroMonthDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.green },
   heroMonthText: { fontFamily: fonts.bodySemiBold, fontSize: 11, color: colors.green },
   heroAmountRow: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 8 },
