@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   Pressable,
   Alert,
+  Animated,
+  Easing,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -17,19 +19,48 @@ import { useProfile } from '../lib/useProfile';
 
 const PIN_LENGTH = 4;
 
-// Mask phone for display: "+2348012345678" → "+234 801 ••• 5678"
-function maskPhone(phone) {
+// Short phone format: "+234 801 234 3346" → "234 ••• 3346"
+function shortMaskPhone(phone) {
   if (!phone) return '';
-  const national = phone.replace(/^\+234/, '');
-  if (national.length < 10) return phone;
-  return `+234 ${national.slice(0, 3)} ••• ${national.slice(6)}`;
+  const digits = phone.replace(/\D/g, ''); // all numeric
+  if (digits.length < 7) return phone;
+  const last4 = digits.slice(-4);
+  const first3 = digits.startsWith('234') ? '234' : digits.slice(0, 3);
+  return `${first3} ••• ${last4}`;
+}
+
+function relativeLastSignIn(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  const now = new Date();
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const that = new Date(d); that.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((today - that) / 86400000);
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  if (diffDays === 0) return `Last Sign-In · TODAY, ${time}`;
+  if (diffDays === 1) return `Last Sign-In · YESTERDAY, ${time}`;
+  return `Last Sign-In · ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase()}, ${time}`;
 }
 
 export default function PinLoginScreen({ navigation }) {
   const [pin, setPin] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [keypadOpen, setKeypadOpen] = useState(false);
   const { profile } = useProfile();
+
+  // Animation driver: 0 = resting (CTA visible), 1 = active (keypad visible)
+  const reveal = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(reveal, {
+      toValue: keypadOpen ? 1 : 0,
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [keypadOpen, reveal]);
 
   // Auto-submit when 4 digits entered
   useEffect(() => {
@@ -38,6 +69,10 @@ export default function PinLoginScreen({ navigation }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pin]);
+
+  const handleOpenKeypad = () => {
+    if (!keypadOpen) setKeypadOpen(true);
+  };
 
   const handleNumberPress = (digit) => {
     if (pin.length >= PIN_LENGTH || isLoading) return;
@@ -78,7 +113,9 @@ export default function PinLoginScreen({ navigation }) {
     }
   };
 
-  const handleForgotPin = () => {
+  const handleLongPressDot = () => {
+    // Long-press the orange "session active" dot to access Forgot PIN —
+    // a quiet escape hatch since the Forgot link isn't in the visible design.
     Alert.alert(
       'Forgot your PIN?',
       'You will be signed out. To get back in, sign in again with your phone number and create a new PIN.',
@@ -99,316 +136,406 @@ export default function PinLoginScreen({ navigation }) {
     );
   };
 
-  const fullName = profile
-    ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim()
-    : '';
-  const phoneMasked = profile ? maskPhone(profile.phone) : '';
+  const firstName = profile?.first_name || '';
+  const lastName = profile?.last_name || '';
+  const fullName = `${firstName} ${lastName}`.trim();
+  const phoneShort = profile ? shortMaskPhone(profile.phone) : '';
+  const photoUrl = profile?.profile_photo_url;
+  const lastSignIn = relativeLastSignIn(profile?.last_sign_in_at);
+
+  // CTA fades out + slides slightly down as keypad fades in + slides up.
+  const ctaOpacity = reveal.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' });
+  const ctaTranslate = reveal.interpolate({ inputRange: [0, 1], outputRange: [0, 14] });
+  const keypadOpacity = reveal.interpolate({ inputRange: [0.3, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+  const keypadTranslate = reveal.interpolate({ inputRange: [0, 1], outputRange: [22, 0] });
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.content}>
-        {/* Logo stage — concentric rings + placeholder */}
-        <View style={styles.logoStage}>
-          <View style={styles.outerRing}>
-            <View style={styles.middleRing} />
-            <View style={styles.logoCircle}>
-              <Image
-  source={require('../assets/logo.png')}
-  style={{ width: 56, height: 56, resizeMode: 'contain' }}
-/>
-            </View>
+
+        {/* Top spacer — flex when resting (centers content), fixed small gap when active
+            (so top block isn't glued to the safe area, but sits comfortably below it) */}
+        <View style={keypadOpen ? styles.spacerActiveTop : styles.spacerFlex} />
+
+        {/* TOP BLOCK — logo, headline, subtext, identity card, CTA */}
+        <View style={styles.topBlock}>
+
+          {/* Logo — no circle, image renders directly */}
+          <View style={styles.logoWrap}>
+            <Image
+              source={require('../assets/logo.png')}
+              style={styles.logoImg}
+              resizeMode="contain"
+            />
           </View>
-        </View>
 
-        {/* Welcome block */}
-        <View style={styles.welcomeBlock}>
-          <Text style={styles.title}>Welcome back</Text>
-          {fullName ? <Text style={styles.userName}>{fullName}</Text> : null}
-          {phoneMasked ? <Text style={styles.userPhone}>{phoneMasked}</Text> : null}
-        </View>
+          {/* Headline + subtext */}
+          <Text style={styles.headline}>Log in to UniPurse</Text>
+          <Text style={styles.subtext}>
+            Welcome back, input your PIN to continue
+          </Text>
 
-        {/* PIN dots */}
-        <View style={styles.dotsRow}>
-          {Array.from({ length: PIN_LENGTH }).map((_, i) => {
-            const filled = pin.length > i;
-            return (
-              <View
-                key={i}
-                style={[
-                  styles.dot,
-                  filled && styles.dotFilled,
-                  error && styles.dotError,
-                ]}
-              />
-            );
-          })}
-        </View>
+          {/* Identity card */}
+          <View style={styles.identityCard}>
+            {/* Session-active dot — top-right; long-press is the hidden forgot-PIN entry */}
+            <Pressable
+              onLongPress={handleLongPressDot}
+              hitSlop={12}
+              style={styles.statusDotWrap}
+            >
+              <View style={styles.statusDot} />
+            </Pressable>
 
-        {/* Status row */}
-        <View style={styles.statusRow}>
-          {isLoading ? (
-            <Text style={styles.loadingText}>Verifying…</Text>
-          ) : error ? (
-            <Text style={styles.errorText}>{error}</Text>
-          ) : (
-            <Text style={styles.hintText}>Enter your 4-digit PIN</Text>
+            <View style={styles.identityRow}>
+              {photoUrl ? (
+                <Image source={{ uri: photoUrl }} style={styles.avatarImg} />
+              ) : (
+                <View style={styles.avatarPlaceholder} />
+              )}
+              <View style={styles.identityText}>
+                <Text style={styles.identityName} numberOfLines={1}>
+                  {fullName || 'Account'}
+                </Text>
+                {phoneShort ? (
+                  <Text style={styles.identityPhone}>{phoneShort}</Text>
+                ) : null}
+              </View>
+            </View>
+
+            {/* Amber pill — bottom-right of card */}
+            {lastSignIn ? (
+              <View style={styles.lastSignInRow}>
+                <View style={styles.amberPill}>
+                  <Text style={styles.amberPillText}>{lastSignIn}</Text>
+                </View>
+              </View>
+            ) : null}
+          </View>
+
+          {/* CTA only appears in resting state, sits right below the card */}
+          {!keypadOpen && (
+            <Animated.View
+              style={{
+                opacity: ctaOpacity,
+                transform: [{ translateY: ctaTranslate }],
+                marginTop: 8,
+              }}
+            >
+              <Pressable
+                onPress={handleOpenKeypad}
+                style={({ pressed }) => [styles.ctaPill, pressed && { opacity: 0.9 }]}
+              >
+                <Text style={styles.ctaText}>Enter Your Pin</Text>
+              </Pressable>
+            </Animated.View>
           )}
         </View>
 
-        {/* Forgot PIN */}
-        <TouchableOpacity
-          onPress={handleForgotPin}
-          hitSlop={14}
-          style={styles.forgotBtn}
-        >
-          <Text style={styles.forgotText}>Forgot PIN?  →</Text>
-        </TouchableOpacity>
+        {/* Flexible spacer below — pushes keypad to bottom in active state,
+            balances the centering in resting state */}
+        <View style={styles.spacerFlex} />
 
-        {/* Spacer */}
-        <View style={{ flex: 1 }} />
+        {/* BOTTOM BLOCK — keypad, only when active, pinned to bottom */}
+        {keypadOpen && (
+          <Animated.View
+            style={{
+              opacity: keypadOpacity,
+              transform: [{ translateY: keypadTranslate }],
+            }}
+          >
+            {/* Green slot pill */}
+            <Pressable
+              onPress={handleOpenKeypad}
+              style={[styles.slotPill, error && styles.slotPillError]}
+            >
+              <View style={styles.slotsRow}>
+                {Array.from({ length: PIN_LENGTH }).map((_, i) => {
+                  const filled = pin.length > i;
+                  return (
+                    <View key={i} style={styles.slot}>
+                      <Text style={styles.slotText}>{filled ? '•' : ' '}</Text>
+                      <View style={[
+                        styles.slotUnderline,
+                        error && styles.slotUnderlineError,
+                      ]} />
+                    </View>
+                  );
+                })}
+              </View>
+            </Pressable>
 
-        {/* Secure keypad label */}
-        <View style={styles.secureLabel}>
-          <Feather name="shield" size={13} color={colors.green} />
-          <Text style={styles.secureLabelText}>UniPurse Secure Keypad</Text>
-        </View>
+            {/* Status / hint row */}
+            <View style={styles.statusRow}>
+              {isLoading ? (
+                <Text style={styles.statusLoading}>Verifying…</Text>
+              ) : error ? (
+                <Text style={styles.statusError}>{error}</Text>
+              ) : (
+                <Text style={styles.statusKeypadLabel}>UniPurse Secure Keypad</Text>
+              )}
+            </View>
 
-        {/* Custom keypad */}
-        <View style={styles.keypadGrid}>
-          <View style={styles.keypadRow}>
-            <KeyButton value="1" onPress={() => handleNumberPress('1')} />
-            <KeyButton value="2" onPress={() => handleNumberPress('2')} />
-            <KeyButton value="3" onPress={() => handleNumberPress('3')} />
-          </View>
-          <View style={styles.keypadRow}>
-            <KeyButton value="4" onPress={() => handleNumberPress('4')} />
-            <KeyButton value="5" onPress={() => handleNumberPress('5')} />
-            <KeyButton value="6" onPress={() => handleNumberPress('6')} />
-          </View>
-          <View style={styles.keypadRow}>
-            <KeyButton value="7" onPress={() => handleNumberPress('7')} />
-            <KeyButton value="8" onPress={() => handleNumberPress('8')} />
-            <KeyButton value="9" onPress={() => handleNumberPress('9')} />
-          </View>
-          <View style={styles.keypadRow}>
-            <KeyButton isEmpty />
-            <KeyButton value="0" onPress={() => handleNumberPress('0')} />
-            <KeyButton
-              icon={<Feather name="delete" size={22} color={colors.ink2} />}
-              onPress={handleBackspace}
-            />
-          </View>
-        </View>
+            {/* Keypad — 3 columns × 4 rows */}
+            <View style={styles.keypadGrid}>
+              <View style={styles.keypadRow}>
+                <KeyTile value="1" onPress={() => handleNumberPress('1')} />
+                <KeyTile value="2" onPress={() => handleNumberPress('2')} />
+                <KeyTile value="3" onPress={() => handleNumberPress('3')} />
+              </View>
+              <View style={styles.keypadRow}>
+                <KeyTile value="4" onPress={() => handleNumberPress('4')} />
+                <KeyTile value="5" onPress={() => handleNumberPress('5')} />
+                <KeyTile value="6" onPress={() => handleNumberPress('6')} />
+              </View>
+              <View style={styles.keypadRow}>
+                <KeyTile value="7" onPress={() => handleNumberPress('7')} />
+                <KeyTile value="8" onPress={() => handleNumberPress('8')} />
+                <KeyTile value="9" onPress={() => handleNumberPress('9')} />
+              </View>
+              <View style={styles.keypadRow}>
+                <View style={styles.keyEmpty} />
+                <KeyTile value="0" onPress={() => handleNumberPress('0')} />
+                <KeyBackspace onPress={handleBackspace} />
+              </View>
+            </View>
+          </Animated.View>
+        )}
+
       </View>
     </SafeAreaView>
   );
 }
 
-// ─── Single keypad button ───────────────────────────────────────────────────
-function KeyButton({ value, onPress, icon, isEmpty }) {
-  if (isEmpty) {
-    return <View style={[styles.keypadButton, styles.keypadButtonEmpty]} />;
-  }
+function KeyTile({ value, onPress }) {
   return (
     <Pressable
-      style={({ pressed }) => [
-        styles.keypadButton,
-        pressed && styles.keypadButtonPressed,
-      ]}
       onPress={onPress}
-      android_ripple={{ color: '#e8e8e3', borderless: false }}
+      style={({ pressed }) => [styles.keyTile, pressed && styles.keyTilePressed]}
+      android_ripple={{ color: 'rgba(116,255,94,0.22)', borderless: false }}
     >
-      {icon ? icon : <Text style={styles.keypadNumber}>{value}</Text>}
+      <Text style={styles.keyNumber}>{value}</Text>
+    </Pressable>
+  );
+}
+
+function KeyBackspace({ onPress }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [styles.keyBackspace, pressed && { opacity: 0.5 }]}
+    >
+      <Feather name="delete" size={22} color={colors.ink2} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: {
-    flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 12,
-  },
+  content: { flex: 1, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 12 },
 
-  // ─── Logo stage ──────────────────────────────────────────────────────────
-  logoStage: { alignItems: 'center', marginTop: 4 },
-  outerRing: {
-    width: 110,
-    height: 110,
-    borderRadius: 55,
-    borderWidth: 1.5,
-    borderColor: '#c9e8c3',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  middleRing: {
-    position: 'absolute',
-    width: 94,
-    height: 94,
-    borderRadius: 47,
-    borderWidth: 1,
-    borderColor: '#dceabe',
-  },
-  logoCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: '#eaf3de',
-    borderWidth: 0,
-    borderColor: '#97c459',
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  logoLabel: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 9,
-    color: '#3b6d11',
-    letterSpacing: 1.5,
-  },
+  /* Spacers that drive the resting-vs-active layout */
+  spacerFlex: { flex: 1 },
+  spacerActiveTop: { height: 150 },
 
-  // ─── Welcome block ───────────────────────────────────────────────────────
-  welcomeBlock: { alignItems: 'center', marginTop: 16, marginBottom: 16 },
-  title: {
+  /* Top block — everything above the keypad area */
+  topBlock: {},
+
+  /* Logo — no green circle, image is the brand mark itself */
+  logoWrap: { alignItems: 'center', marginBottom: 16 },
+  logoImg: { width: 88, height: 88 },
+
+  /* Headline + subtext */
+  headline: {
     fontFamily: fonts.heading,
     fontSize: 26,
     color: colors.ink,
-    letterSpacing: -0.8,
+    textAlign: 'center',
+    letterSpacing: -1.2,
     marginBottom: 6,
   },
-  userName: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 14,
-    color: colors.ink,
-    marginBottom: 3,
-  },
-  userPhone: {
+  subtext: {
     fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    color: colors.ink3,
-    letterSpacing: 0.5,
+    fontSize: 14,
+    color: '#a8a8a3',
+    textAlign: 'center',
+    lineHeight: 19,
+    letterSpacing: -0.4,
+    paddingHorizontal: 14,
+    marginBottom: 28,
   },
 
-  // ─── PIN dots ────────────────────────────────────────────────────────────
-  dotsRow: {
+  /* Identity card */
+  identityCard: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 22,
+    position: 'relative',
+  },
+  statusDotWrap: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    padding: 4, // larger touch target for the long-press
+    zIndex: 2,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#f59e0b',
+  },
+  identityRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatarPlaceholder: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#d3d1c7',
+  },
+  avatarImg: { width: 42, height: 42, borderRadius: 21 },
+  identityText: { flex: 1, minWidth: 0 },
+  identityName: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 15,
+    color: colors.ink,
+    letterSpacing: -0.3,
+  },
+  identityPhone: {
+    marginTop: 1,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
+    color: '#a8a8a3',
+    letterSpacing: -0.3,
+  },
+  lastSignInRow: {
     flexDirection: 'row',
-    gap: 20,
-    justifyContent: 'center',
-    paddingVertical: 6,
+    justifyContent: 'flex-end',
+    marginTop: 6,
   },
-  dot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 2,
-    borderColor: '#d3d1c7',
-    backgroundColor: 'transparent',
+  amberPill: {
+    backgroundColor: '#FAEEDA',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 8,
   },
-  dotFilled: {
-    backgroundColor: colors.ink,
-    borderColor: colors.ink,
-  },
-  dotError: {
-    backgroundColor: colors.red,
-    borderColor: colors.red,
+  amberPillText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
+    color: '#854F0B',
+    letterSpacing: -0.2,
   },
 
-  // ─── Status row ──────────────────────────────────────────────────────────
-  statusRow: {
-    height: 20,
+  /* Resting CTA */
+  ctaPill: {
+    backgroundColor: '#74ff5e',
+    borderRadius: 50,
+    paddingVertical: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
+  },
+  ctaText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 16,
+    color: colors.ink,
+    letterSpacing: -0.4,
+  },
+
+  /* Active slot pill */
+  slotPill: {
+    backgroundColor: 'rgba(116,255,94,0.45)',
+    borderRadius: 24,
+    paddingVertical: 22,
+    paddingHorizontal: 16,
     marginBottom: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  hintText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    color: colors.ink3,
-    letterSpacing: 0.3,
+  slotPillError: { backgroundColor: 'rgba(244,113,113,0.30)' },
+  slotsRow: {
+    flexDirection: 'row',
+    gap: 18,
+    alignItems: 'flex-end',
   },
-  loadingText: {
+  slot: {
+    width: 32,
+    alignItems: 'center',
+  },
+  slotText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 20,
+    color: colors.ink,
+    lineHeight: 22,
+    minHeight: 22,
+  },
+  slotUnderline: {
+    width: 24,
+    height: 2,
+    backgroundColor: colors.ink,
+    marginTop: 4,
+    borderRadius: 1,
+  },
+  slotUnderlineError: { backgroundColor: colors.red },
+
+  /* Status row beneath slot pill */
+  statusRow: {
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  statusKeypadLabel: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 12,
+    color: 'rgba(59,109,17,0.65)',
+    letterSpacing: -0.2,
+  },
+  statusLoading: {
     fontFamily: fonts.bodyMedium,
-    fontSize: 13,
+    fontSize: 12,
     color: colors.ink2,
   },
-  errorText: {
+  statusError: {
     fontFamily: fonts.bodyBold,
-    fontSize: 13,
+    fontSize: 12,
     color: colors.red,
   },
 
-  // ─── Forgot PIN ──────────────────────────────────────────────────────────
-  forgotBtn: {
-    alignSelf: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-  },
-  forgotText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 14,
-    color: '#3b6d11',
-    textDecorationLine: 'underline',
-  },
-
-  // ─── Secure keypad label ─────────────────────────────────────────────────
-  secureLabel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginBottom: 12,
-  },
-  secureLabelText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 11,
-    color: '#3b6d11',
-    letterSpacing: 0.3,
-  },
-
-  // ─── Custom keypad ───────────────────────────────────────────────────────
+  /* Keypad grid */
   keypadGrid: {},
   keypadRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginBottom: 10,
+    gap: 9,
+    marginBottom: 9,
   },
-  keypadButton: {
+  keyTile: {
     flex: 1,
-    height: 58,
-    backgroundColor: colors.surface,
-    borderRadius: 14,
+    aspectRatio: 2,
+    backgroundColor: '#fff',
+    borderRadius: 13,
     borderWidth: 0.5,
     borderColor: '#ededed',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    // iOS shadow
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    // Android shadow
-    elevation: 1,
   },
-  keypadButtonPressed: {
-    backgroundColor: '#f1f1ee',
+  keyTilePressed: {
+    backgroundColor: 'rgba(116,255,94,0.22)',
+    borderColor: 'rgba(116,255,94,0.45)',
   },
-  keypadButtonEmpty: {
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    elevation: 0,
-    shadowOpacity: 0,
-    shadowOffset: { width: 0, height: 0 },
-    shadowRadius: 0,
-  },
-  keypadNumber: {
+  keyNumber: {
     fontFamily: fonts.heading,
-    fontSize: 22,
+    fontSize: 20,
     color: colors.ink,
     letterSpacing: -0.5,
+  },
+  keyEmpty: { flex: 1 },
+  keyBackspace: {
+    flex: 1,
+    aspectRatio: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
