@@ -43,7 +43,8 @@
           "photosPermission": "UniPurse needs photo access so you can share images in circle chats.",
           "cameraPermission": "UniPurse uses your camera to let you take and share photos in circle chats."
         }
-      ]
+      ],
+      "expo-video"
     ],
     "extra": {
       "eas": {

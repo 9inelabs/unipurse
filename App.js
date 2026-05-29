@@ -1,6 +1,4 @@
 import PinLoginScreen from './screens/PinLoginScreen';
-import { useState, useEffect } from 'react';
-import { supabase } from './lib/supabase';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -133,6 +131,7 @@ import InsuranceRestored from './screens/InsuranceRestored';
 import SendReminder from './screens/SendReminder';
 import OurPromise from './screens/OurPromise';
 import TwoLayerProtection from './screens/TwoLayerProtection';
+import IntroAnimation from './screens/IntroAnimation';
 
 const Stack = createNativeStackNavigator();
 
@@ -150,15 +149,10 @@ export default function App() {
     JetBrainsMono_500Medium,
     JetBrainsMono_700Bold,
   });
-  const [initialRoute, setInitialRoute] = useState(null);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setInitialRoute(session ? 'PinLogin' : 'Onboarding');
-    });
-  }, []);
-
-  if (!fontsLoaded || !initialRoute) {
+  // The intro animation now decides where to go (PinLogin / Login / Onboarding),
+  // so App.js no longer needs to pre-check auth — it just waits for fonts.
+  if (!fontsLoaded) {
     return <View style={{ flex: 1, backgroundColor: '#fafafa' }} />;
   }
 
@@ -166,9 +160,10 @@ export default function App() {
     <SafeAreaProvider>
       <NavigationContainer>
         <Stack.Navigator
-          initialRouteName={initialRoute}
+          initialRouteName="IntroAnimation"
           screenOptions={{ headerShown: false }}
         >
+          <Stack.Screen name="IntroAnimation" component={IntroAnimation} />
           <Stack.Screen name="Onboarding" component={OnboardingScreen} />
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="PhoneNumber" component={PhoneNumberScreen} />

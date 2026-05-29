@@ -1,0 +1,72 @@
+import { useEffect, useRef } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { supabase } from '../lib/supabase';
+import { colors } from '../theme/colors';
+
+const INTRO_DURATION_MS = 4000;
+const INTRO_SOURCE = require('../assets/intro.mp4');
+
+export default function IntroAnimation({ navigation }) {
+  const timerRef = useRef(null);
+
+  // expo-video uses a player hook; configure it to autoplay, muted, no controls.
+  const player = useVideoPlayer(INTRO_SOURCE, (p) => {
+    p.loop = false;
+    p.muted = true;     // intro has no sound; setting muted avoids
+                        // any chance of an audio ducking glitch.
+    p.play();
+  });
+
+  useEffect(() => {
+    timerRef.current = setTimeout(async () => {
+      // Decide where to go next based on auth and onboarding state.
+      //  • Logged in           → PinLogin (returning user)
+      //  • Logged out + seen   → Login
+      //  • Logged out + never  → Onboarding (first-time user)
+      let nextRoute = 'Onboarding';
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          nextRoute = 'PinLogin';
+        } else {
+          const seen = await AsyncStorage.getItem('hasSeenOnboarding');
+          if (seen === 'true') nextRoute = 'Login';
+        }
+      } catch (e) {
+        console.error('[IntroAnimation] routing decision failed:', e);
+      }
+      navigation.replace(nextRoute);
+    }, INTRO_DURATION_MS);
+
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [navigation]);
+
+  return (
+    <View style={styles.root}>
+      <VideoView
+        style={styles.video}
+        player={player}
+        contentFit="contain"
+        nativeControls={false}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  video: {
+    width: '100%',
+    height: '100%',
+  },
+});

@@ -7,6 +7,8 @@ import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { supabase } from '../lib/supabase';
 
+import BvnShield from '../assets/bvn-shield.svg';
+
 export default function BvnScreen({ navigation }) {
   const [bvn, setBvn] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -23,10 +25,6 @@ export default function BvnScreen({ navigation }) {
   const isValid = bvn.length === 11;
   const counter = `${bvn.length}/11`;
 
-  // On Continue: call our Supabase Edge Function which talks to Paystack,
-  // verifies the BVN, and writes the returned name + DOB into the profile.
-  // We don't write to profiles directly here — the function does it
-  // server-side using the service role key so bvn_verified can be set.
   const handleContinue = async () => {
     if (!isValid) return;
     setError(null);
@@ -39,17 +37,13 @@ export default function BvnScreen({ navigation }) {
       );
 
       if (invokeErr) {
-        // Network or function-level error
         throw new Error(invokeErr.message || 'Could not reach verification service');
       }
 
       if (!data?.success) {
-        // Function returned a 400 with a known error message
         throw new Error(data?.error || 'BVN verification failed');
       }
 
-      // All good — function has already saved everything to the profile.
-      // TellUsAboutYou will read the saved values when it mounts.
       navigation.navigate('NinScreen');
     } catch (e) {
       setError(e.message || 'Something went wrong. Please try again.');
@@ -83,11 +77,7 @@ export default function BvnScreen({ navigation }) {
       </View>
 
       <View style={styles.heroWrap}>
-        <View style={styles.heroDashedCircle}>
-          <View style={styles.heroSquare}>
-            <Text style={styles.heroShield}>🛡️</Text>
-          </View>
-        </View>
+        <BvnShield width={180} height={180} />
       </View>
 
       <Text style={styles.headline}>Enter your BVN</Text>
@@ -150,10 +140,7 @@ const styles = StyleSheet.create({
   stepPillText: { fontSize: 11, fontFamily: fonts.bodyBold, color: colors.greenD },
   progressBarBg: { flex: 1, height: 3, backgroundColor: colors.border, borderRadius: 2 },
   progressBarFill: { width: '60%', height: 3, backgroundColor: colors.green, borderRadius: 2 },
-  heroWrap: { alignItems: 'center', marginBottom: 16 },
-  heroDashedCircle: { width: 140, height: 140, borderRadius: 70, borderWidth: 2, borderColor: colors.greenB, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-  heroSquare: { width: 100, height: 100, borderRadius: 22, backgroundColor: colors.greenSub, borderWidth: 1.5, borderColor: colors.greenB, alignItems: 'center', justifyContent: 'center' },
-  heroShield: { fontSize: 50 },
+  heroWrap: { alignItems: 'center', marginBottom: 16, marginTop: 4 },
   headline: { fontSize: 26, fontFamily: fonts.heading, color: colors.ink, textAlign: 'center', marginBottom: 8, letterSpacing: -1 },
   subtext: { fontSize: 14, fontFamily: fonts.bodyRegular, color: colors.ink2, textAlign: 'center', lineHeight: 20, marginBottom: 22, paddingHorizontal: 8 },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },

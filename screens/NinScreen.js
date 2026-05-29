@@ -7,6 +7,8 @@ import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { supabase } from '../lib/supabase';
 
+import NinIcon from '../assets/nin-icon.svg';
+
 export default function NinScreen({ navigation }) {
   const [nin, setNin] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -31,7 +33,6 @@ export default function NinScreen({ navigation }) {
   const isValid = nin.length === 11;
   const counter = `${nin.length}/11`;
 
-  // Continue: save NIN to Supabase, then navigate
   const handleContinue = async () => {
     if (!isValid) return;
     setError(null);
@@ -60,7 +61,6 @@ export default function NinScreen({ navigation }) {
     navigation.navigate('TellUsAboutYou');
   };
 
-  // Skip: don't touch NIN in DB, just navigate
   const handleSkip = () => {
     navigation.navigate('TellUsAboutYou');
   };
@@ -95,12 +95,7 @@ export default function NinScreen({ navigation }) {
       </View>
 
       <View style={styles.heroWrap}>
-        <View style={styles.idCard}>
-          <View style={styles.idPhotoBox} />
-          <View style={styles.idLineAmber} />
-          <View style={styles.idLineBlue} />
-          <View style={styles.idChip} />
-        </View>
+        <NinIcon width={200} height={140} />
       </View>
 
       <Text style={styles.headline}>Add your NIN</Text>
@@ -176,12 +171,7 @@ const styles = StyleSheet.create({
   stepPillText: { fontSize: 11, fontFamily: fonts.bodyBold, color: colors.greenD },
   progressBarBg: { flex: 1, height: 3, backgroundColor: colors.border, borderRadius: 2 },
   progressBarFill: { width: '60%', height: 3, backgroundColor: colors.green, borderRadius: 2 },
-  heroWrap: { alignItems: 'center', marginBottom: 14 },
-  idCard: { width: 200, height: 120, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, padding: 16, transform: [{ rotate: '-4deg' }] },
-  idPhotoBox: { width: 36, height: 28, borderRadius: 4, backgroundColor: '#f4e8b8', marginBottom: 10 },
-  idLineAmber: { width: 130, height: 4, borderRadius: 2, backgroundColor: '#ffb4a8', marginBottom: 6, marginLeft: 10 },
-  idLineBlue: { width: 100, height: 4, borderRadius: 2, backgroundColor: '#b8e4e4', marginLeft: 10 },
-  idChip: { width: 24, height: 18, borderRadius: 3, backgroundColor: colors.green, position: 'absolute', bottom: 14, right: 14 },
+  heroWrap: { alignItems: 'center', marginBottom: 14, marginTop: 4 },
   headline: { fontSize: 26, fontFamily: fonts.heading, color: colors.ink, textAlign: 'center', marginBottom: 8, letterSpacing: -1 },
   subtext: { fontSize: 14, fontFamily: fonts.bodyRegular, color: colors.ink2, textAlign: 'center', lineHeight: 20, marginBottom: 22, paddingHorizontal: 8 },
   brandText: { fontFamily: fonts.bodyBold, color: colors.greenD },
