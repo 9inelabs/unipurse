@@ -15,7 +15,7 @@ import WizardHeader from '../../components/WizardHeader';
 import PrimaryButton from '../../components/PrimaryButton';
 import { useNewCircle } from './NewCircleContext';
 import { supabase } from '../../lib/supabase';
-import { deriveCircleSchedule } from '../../lib/circleDates';
+import { deriveCircleSchedule } from '../../lib/CircleDates';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 
