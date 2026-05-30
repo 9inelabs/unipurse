@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import PrimaryButton from '../components/PrimaryButton';
 import Skeleton from '../components/Skeleton';
+import PremiumCapModal from '../components/PremiumCapModal';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { supabase } from '../lib/supabase';
@@ -69,6 +70,29 @@ function getPayoutDate(startDate, slot, frequency) {
     .toUpperCase();
 }
 
+// Build the rows + body for the PremiumCapModal from the JSONB
+// payload returned by would_joining_exceed_cap or raised by join_circle.
+function buildCapModalContent(payload) {
+  const cap = Number(payload?.cap || 100000);
+  const existing = Number(payload?.existing || 0);
+  const newCircle = Number(payload?.new_circle || 0);
+  return {
+    title: 'Joining would exceed your limit',
+    body:
+      'Your active circles plus this one would push you over your Tier 1 ' +
+      'monthly transaction limit during the month you receive your payout.',
+    rows: [
+      { label: 'Active circles (max/mo)', value: `₦${formatNaira(existing)}` },
+      {
+        label: 'This circle would add',
+        value: `₦${formatNaira(newCircle)}`,
+        tone: 'danger',
+      },
+      { label: 'Tier 1 monthly limit', value: `₦${formatNaira(cap)}` },
+    ],
+  };
+}
+
 export default function CircleInvitePreview({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const inviteCode = route.params?.code;
@@ -78,6 +102,14 @@ export default function CircleInvitePreview({ navigation, route }) {
   const [joining, setJoining] = useState(false);
   const joiningRef = useRef(false);
   const [error, setError] = useState(null);
+
+  // Cap-exceeded branded modal — driven by either pre-flight or server error.
+  const [capModal, setCapModal] = useState({
+    visible: false,
+    title: '',
+    body: '',
+    rows: [],
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -127,6 +159,29 @@ export default function CircleInvitePreview({ navigation, route }) {
     setJoining(true);
 
     try {
+      // ── Pre-flight cap check ──
+      // would_joining_exceed_cap is cheap (a few aggregates), and intercepting
+      // here means the user sees a clean branded modal instead of a server
+      // exception. p_user_id defaults to auth.uid() server-side.
+      try {
+        const { data: capCheck, error: capErr } = await supabase.rpc(
+          'would_joining_exceed_cap',
+          { p_circle_id: circle.id }
+        );
+        if (!capErr && capCheck?.blocked) {
+          const content = buildCapModalContent(capCheck);
+          setCapModal({ visible: true, ...content });
+          joiningRef.current = false;
+          setJoining(false);
+          return;
+        }
+        // capErr (e.g. DB not migrated yet) → fall through to the server
+        // join_circle call, which is the source of truth either way.
+      } catch (_) {
+        // Same as above — let the authoritative server check run.
+      }
+
+      // ── Authoritative join ──
       const { error: rpcErr } = await supabase.rpc('join_circle', {
         p_code: inviteCode,
       });
@@ -151,20 +206,38 @@ export default function CircleInvitePreview({ navigation, route }) {
       });
     } catch (e) {
       console.error('Join failed:', e);
-      Alert.alert(
-        'Could not join',
-        e.message || 'Something went wrong. Please try again.'
-      );
+      const raw = e.message || '';
+
+      // Server-side fallback: if the cap RPC missed (race condition or older
+      // client), the join_circle function raises TIER_CAP_BLOCKS_JOIN:<json>.
+      // Parse the JSON and show the same premium modal.
+      if (raw.startsWith('TIER_CAP_BLOCKS_JOIN:')) {
+        try {
+          const jsonText = raw.replace(/^TIER_CAP_BLOCKS_JOIN:\s*/, '').trim();
+          const payload = JSON.parse(jsonText);
+          const content = buildCapModalContent(payload);
+          setCapModal({ visible: true, ...content });
+        } catch (_) {
+          // JSON parse failed — fall back to a basic alert with the explanation.
+          Alert.alert(
+            'Joining would exceed your limit',
+            'Your active circles plus this one would push you over your ' +
+              'Tier 1 monthly transaction limit. Upgrade to Tier 2 to continue.'
+          );
+        }
+      } else {
+        Alert.alert(
+          'Could not join',
+          raw || 'Something went wrong. Please try again.'
+        );
+      }
     } finally {
       joiningRef.current = false;
       setJoining(false);
     }
   };
 
-  /* ───────────────────────── Skeleton loading state ─────────────────────────
-     Mirrors every section of the real screen so nothing shifts when data lands.
-     Header renders immediately (no data needed). Bottom button gets its own
-     skeleton bar so the floating CTA area isn't blank. */
+  /* ───────────────────────── Skeleton loading state ───────────────────────── */
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
@@ -177,44 +250,25 @@ export default function CircleInvitePreview({ navigation, route }) {
           ]}
           showsVerticalScrollIndicator={false}
         >
-          {/* Hero card skeleton */}
           <Skeleton width="100%" height={104} borderRadius={18} />
 
-          {/* Leader block skeleton — centered, matches paddingVertical: 20 */}
           <View style={styles.leaderBlock}>
             <Skeleton width={36} height={36} borderRadius={18} />
-            <Skeleton
-              width={56}
-              height={16}
-              borderRadius={8}
-              style={{ marginTop: 6 }}
-            />
-            <Skeleton
-              width={150}
-              height={14}
-              borderRadius={4}
-              style={{ marginTop: 4 }}
-            />
+            <Skeleton width={56} height={16} borderRadius={8} style={{ marginTop: 6 }} />
+            <Skeleton width={150} height={14} borderRadius={4} style={{ marginTop: 4 }} />
             <Skeleton width={200} height={11} borderRadius={3} />
           </View>
 
-          {/* Chips row skeleton */}
           <View style={styles.chipsRow}>
             <Skeleton width={120} height={32} borderRadius={22} />
             <Skeleton width={150} height={32} borderRadius={22} />
           </View>
 
-          {/* Preview card skeleton */}
           <View style={styles.previewCardSkeleton}>
             <View style={styles.previewHeader}>
               <View style={styles.previewHeaderLeft}>
                 <Skeleton width={32} height={32} borderRadius={10} />
-                <Skeleton
-                  width={160}
-                  height={13}
-                  borderRadius={3}
-                  style={{ flex: 0 }}
-                />
+                <Skeleton width={160} height={13} borderRadius={3} style={{ flex: 0 }} />
               </View>
               <Skeleton width={90} height={22} borderRadius={12} />
             </View>
@@ -233,15 +287,8 @@ export default function CircleInvitePreview({ navigation, route }) {
             </View>
           </View>
 
-          {/* "YOU'RE AGREEING TO" header skeleton */}
-          <Skeleton
-            width={140}
-            height={11}
-            borderRadius={3}
-            style={{ marginBottom: 8 }}
-          />
+          <Skeleton width={140} height={11} borderRadius={3} style={{ marginBottom: 8 }} />
 
-          {/* Agreement items skeleton — 5 items matching the real list */}
           <View style={styles.agreementList}>
             {[0, 1, 2, 3, 4].map((i) => (
               <View key={i} style={styles.agreementItem}>
@@ -255,7 +302,6 @@ export default function CircleInvitePreview({ navigation, route }) {
           </View>
         </ScrollView>
 
-        {/* Bottom Join button skeleton — sits in the same spot as the real CTA */}
         <View style={[styles.bottomButtonWrap, { bottom: insets.bottom + 16 }]}>
           <Skeleton width="100%" height={54} borderRadius={16} />
         </View>
@@ -284,8 +330,6 @@ export default function CircleInvitePreview({ navigation, route }) {
   const isFull = memberCount >= memberLimit;
   const contribution = Number(circle.contribution_amount || 0);
   const insuranceCut = contribution * INSURANCE_RATE;
-  // Bank debits the FULL contribution; the insurance cut is withheld internally,
-  // not deducted from the debit itself.
   const debit = contribution;
   const grossPayout = contribution * memberLimit;
   const serviceFee = grossPayout * SERVICE_FEE_RATE;
@@ -313,7 +357,6 @@ export default function CircleInvitePreview({ navigation, route }) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero card — smoother 4-stop gradient with diagonal direction */}
         <LinearGradient
           colors={['#1a1a1a', '#2d3a2d', '#4a8a4a', '#74ff5e']}
           locations={[0, 0.4, 0.75, 1]}
@@ -329,7 +372,6 @@ export default function CircleInvitePreview({ navigation, route }) {
           </Text>
         </LinearGradient>
 
-        {/* Leader info */}
         <View style={styles.leaderBlock}>
           {circle.leader_avatar_url ? (
             <Image
@@ -350,7 +392,6 @@ export default function CircleInvitePreview({ navigation, route }) {
           </Text>
         </View>
 
-        {/* Info chips */}
         <View style={styles.chipsRow}>
           <View style={styles.chip}>
             <Feather name="users" size={11} color={colors.ink} />
@@ -366,7 +407,6 @@ export default function CircleInvitePreview({ navigation, route }) {
           </View>
         </View>
 
-        {/* Pool preview card */}
         <LinearGradient
           colors={['#ffffff', '#e5ffe1']}
           start={{ x: 1, y: 1 }}
@@ -413,7 +453,6 @@ export default function CircleInvitePreview({ navigation, route }) {
           </View>
         </LinearGradient>
 
-        {/* Agreement section */}
         <Text style={styles.agreementHeader}>YOU'RE AGREEING TO</Text>
         <View style={styles.agreementList}>
           <AgreementItem>
@@ -461,6 +500,21 @@ export default function CircleInvitePreview({ navigation, route }) {
           disabled={joining || isFull}
         />
       </View>
+
+      {/* Tier-cap modal — appears when joining would push the user over their
+          monthly limit. Tapping Upgrade routes to VerificationStatus, where
+          they can complete Tier 2 verification. */}
+      <PremiumCapModal
+        visible={capModal.visible}
+        title={capModal.title}
+        body={capModal.body}
+        rows={capModal.rows}
+        onDismiss={() => setCapModal((m) => ({ ...m, visible: false }))}
+        onUpgrade={() => {
+          setCapModal((m) => ({ ...m, visible: false }));
+          navigation.navigate('VerificationStatus');
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -674,7 +728,6 @@ const styles = StyleSheet.create({
     padding: 15,
     marginBottom: 24,
   },
-  // Skeleton variant — same dimensions, neutral fill (no green tint while loading)
   previewCardSkeleton: {
     borderRadius: 24,
     borderWidth: 0.5,

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -10,18 +11,23 @@ import { fonts } from '../../theme/fonts';
 export default function CircleLiveScreen({ navigation }) {
   const { draft, reset } = useNewCircle();
 
-  const handleView = () => {
-    // Clear the draft and bounce back into the Dashboard's Circles tab.
-    // If you later build a CircleDetail screen, navigate to it here instead.
-    const circleName = draft.name;
-    reset();
+  // Snapshot the circle name on first render so it survives any context
+  // reset that happens before this screen finishes its exit animation.
+  // useRef avoids re-renders; the snapshot is captured once and never changes.
+  const snapshotName = useRef(draft.name).current;
 
+  const handleView = () => {
+    // Navigate FIRST so the destination starts loading, THEN reset the draft.
+    // Reversing this order matters: if reset() runs before navigate, the
+    // screen re-renders during its exit animation and briefly shows the
+    // placeholder name. Using a snapshot above also protects against this.
     const parent = navigation.getParent();
     if (parent) {
       parent.navigate('Dashboard', { screen: 'Home' });
     } else {
       navigation.popToTop();
     }
+    reset();
   };
 
   return (
@@ -40,7 +46,7 @@ export default function CircleLiveScreen({ navigation }) {
         {/* Title + Circle name */}
         <View style={styles.titleBlock}>
           <Text style={styles.title}>Your circle is live!</Text>
-          <Text style={styles.titleAccent}>{draft.name || 'Your Circle'}</Text>
+          <Text style={styles.titleAccent}>{snapshotName}</Text>
         </View>
 
         <Text style={styles.body}>

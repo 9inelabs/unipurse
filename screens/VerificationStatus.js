@@ -1,0 +1,402 @@
+import { useCallback, useState } from 'react';
+import {
+  View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+
+import { supabase } from '../lib/supabase';
+import { colors } from '../theme/colors';
+import { fonts } from '../theme/fonts';
+import { useProfile } from '../lib/useProfile';
+import { useToast } from '../components/Toast';
+
+/* ─────────────────────────── helpers ─────────────────────────── */
+
+function formatNaira(n) {
+  const v = Math.round(Number(n) || 0);
+  return `₦${v.toLocaleString('en-NG')}`;
+}
+
+/* ─────────────────────────── screen ─────────────────────────── */
+
+export default function VerificationStatus({ navigation }) {
+  const { profile, isLoading } = useProfile();
+  const { show: showToast } = useToast();
+
+  const [usage, setUsage] = useState(null);
+  const [usageLoading, setUsageLoading] = useState(true);
+
+  const loadUsage = useCallback(async () => {
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const uid = userData?.user?.id;
+      if (!uid) return;
+
+      const { data, error } = await supabase.rpc('get_monthly_transaction_volume', {
+        p_user_id: uid,
+      });
+      if (error) throw error;
+      setUsage(Number(data) || 0);
+    } catch (e) {
+      console.error('[VerificationStatus] usage load failed:', e);
+      setUsage(0);
+    } finally {
+      setUsageLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { loadUsage(); }, [loadUsage]));
+
+  if (isLoading || !profile) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.green} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Derive tier state from profile fields locally (mirrors get_user_tier SQL).
+  const hasBvn = !!(profile.bvn && String(profile.bvn).trim().length > 0);
+  const hasNin = !!(profile.nin && String(profile.nin).trim().length > 0);
+  const hasAddr = !!(profile.address_proof_url && String(profile.address_proof_url).trim().length > 0);
+  const hasSelfie = !!(profile.selfie_url && String(profile.selfie_url).trim().length > 0);
+
+  const tier2Items = [
+    { label: 'NIN', done: hasNin },
+    { label: 'Address proof', done: hasAddr },
+    { label: 'Selfie verification', done: hasSelfie },
+  ];
+  const tier2DoneCount = tier2Items.filter((i) => i.done).length;
+  const tier2Total = tier2Items.length;
+  const isTier2 = tier2DoneCount === tier2Total;
+  const tier = isTier2 ? 2 : hasBvn ? 1 : 0;
+
+  const used = usage || 0;
+  const tier1Cap = 100000;
+  const remaining = Math.max(tier1Cap - used, 0);
+
+  const heroDescription =
+    tier === 2
+      ? 'You can contribute and receive payouts with no monthly limit.'
+      : tier === 1
+      ? `You can contribute and receive payouts up to ${formatNaira(tier1Cap)} per month. Upgrade to Tier 2 to remove all limits.`
+      : 'Your account is restricted. Add your BVN to start transacting.';
+
+  const heroTierLabel = tier === 2 ? 'Tier 2 — Full KYC' : tier === 1 ? 'Tier 1 — Verified' : 'Account Restricted';
+
+  const handleUpgrade = () => {
+    showToast({
+      title: 'Coming soon',
+      body: 'Tier 2 upgrade is on the way — we\'re finalising the document upload flow.',
+    });
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.backBtn}>
+          <Feather name="chevron-left" size={20} color={colors.ink} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Verification status</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hero card — soft tinted background, no gradient, matches Figma */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroIconWrap}>
+            <Feather name="shield" size={18} color="#1a7a4f" />
+          </View>
+          <View style={styles.heroTextBlock}>
+            <Text style={styles.heroTier}>{heroTierLabel}</Text>
+            <Text style={styles.heroSub}>Your current verification level</Text>
+          </View>
+        </View>
+        <Text style={styles.heroDescription}>{heroDescription}</Text>
+
+        {/* Monthly usage — small, only when tier 1 (Tier 2 is unlimited) */}
+        {tier === 1 && (
+          <View style={styles.usageRow}>
+            <View style={styles.usageBarTrack}>
+              <View
+                style={[
+                  styles.usageBarFill,
+                  { width: `${Math.min((used / tier1Cap) * 100, 100)}%` },
+                ]}
+              />
+            </View>
+            <Text style={styles.usageText}>
+              {usageLoading
+                ? 'Loading usage…'
+                : `${formatNaira(used)} used of ${formatNaira(tier1Cap)} · ${formatNaira(remaining)} left`}
+            </Text>
+          </View>
+        )}
+
+        {/* All tiers */}
+        <Text style={styles.sectionLabel}>ALL TIERS</Text>
+
+        {/* Tier 1 card */}
+        <View style={styles.tierCard}>
+          <View style={styles.tierTopRow}>
+            <Text style={styles.tierTitle}>Tier 1 — Basic</Text>
+            {tier >= 1 ? (
+              <View style={styles.donePill}>
+                <Feather name="check" size={10} color="#1a7a4f" />
+                <Text style={styles.donePillText}>Done</Text>
+              </View>
+            ) : (
+              <View style={styles.upgradePill}>
+                <Text style={styles.upgradePillText}>Pending</Text>
+              </View>
+            )}
+          </View>
+
+          <Text style={styles.tierReq}>Requires phone number + BVN</Text>
+
+          <View style={styles.dashedRule} />
+
+          <View style={styles.tierStatsRow}>
+            <View>
+              <Text style={styles.tierStatLabel}>MONTHLY LIMIT</Text>
+              <Text style={styles.tierStatValue}>{formatNaira(tier1Cap)}</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Tier 2 card */}
+        <View style={styles.tierCard}>
+          <View style={styles.tierTopRow}>
+            <Text style={styles.tierTitle}>Tier 2 — Full KYC</Text>
+            {isTier2 ? (
+              <View style={styles.donePill}>
+                <Feather name="check" size={10} color="#1a7a4f" />
+                <Text style={styles.donePillText}>Done</Text>
+              </View>
+            ) : (
+              <View style={styles.upgradePill}>
+                <Text style={styles.upgradePillText}>
+                  {tier2DoneCount} of {tier2Total}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <Text style={styles.tierReq}>
+            Requires NIN + address proof (utility bill) + selfie verification
+          </Text>
+
+          {/* Checklist of tier 2 requirements */}
+          <View style={styles.checklist}>
+            {tier2Items.map((item) => (
+              <View key={item.label} style={styles.checklistRow}>
+                <View style={[
+                  styles.checkDot,
+                  item.done && styles.checkDotDone,
+                ]}>
+                  {item.done && <Feather name="check" size={10} color="#fff" />}
+                </View>
+                <Text style={[
+                  styles.checklistLabel,
+                  item.done && styles.checklistLabelDone,
+                ]}>
+                  {item.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.dashedRule} />
+
+          <View style={styles.tierStatsRow}>
+            <View>
+              <Text style={styles.tierStatLabel}>MONTHLY LIMIT</Text>
+              <Text style={styles.tierStatValue}>Unlimited</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Unlock info card */}
+        <View style={styles.infoCard}>
+          <Feather name="shield" size={14} color="#1568cc" style={{ marginTop: 1 }} />
+          <Text style={styles.infoText}>
+            Tier 2 unlocks unlimited circles and unlimited monthly transaction
+            limits, plus faster payouts for trusted members.
+          </Text>
+        </View>
+      </ScrollView>
+
+      {/* Bottom CTA — only show when there's room to upgrade */}
+      {!isTier2 && (
+        <View style={styles.ctaBar}>
+          <Pressable
+            onPress={handleUpgrade}
+            style={({ pressed }) => [styles.ctaBtn, pressed && { opacity: 0.85 }]}
+          >
+            <Text style={styles.ctaText}>Upgrade to Tier 2</Text>
+          </Pressable>
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+
+  /* Header */
+  header: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12,
+  },
+  backBtn: {
+    width: 36, height: 36, borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 0.5, borderColor: '#ededed',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink, letterSpacing: -0.3 },
+
+  scroll: { paddingHorizontal: 20, paddingBottom: 28 },
+
+  /* Hero — pale-green soft card with icon + tier text */
+  heroCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: '#E7F8EE',
+    borderWidth: 0.5, borderColor: '#C5E8D2',
+    borderRadius: 16,
+    paddingHorizontal: 14, paddingTop: 14,
+    paddingBottom: 14,
+  },
+  heroIconWrap: {
+    width: 38, height: 38, borderRadius: 11,
+    backgroundColor: 'rgba(26,122,79,0.18)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  heroTextBlock: { flex: 1 },
+  heroTier: { fontFamily: fonts.bodyBold, fontSize: 15.5, color: colors.ink, letterSpacing: -0.3 },
+  heroSub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, letterSpacing: -0.1 },
+  heroDescription: {
+    marginTop: 10,
+    paddingHorizontal: 14,
+    paddingBottom: 4,
+    fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.ink2,
+    lineHeight: 18, letterSpacing: -0.1,
+  },
+
+  /* Usage strip — thin progress + caption */
+  usageRow: {
+    marginTop: 10, paddingHorizontal: 14,
+  },
+  usageBarTrack: {
+    height: 5, borderRadius: 3,
+    backgroundColor: 'rgba(0,0,0,0.06)',
+    overflow: 'hidden',
+  },
+  usageBarFill: {
+    height: '100%', backgroundColor: '#3aa82a',
+    borderRadius: 3,
+  },
+  usageText: {
+    marginTop: 6, fontFamily: fonts.bodyMedium, fontSize: 11.5,
+    color: colors.ink3, letterSpacing: -0.1,
+  },
+
+  /* Section label */
+  sectionLabel: {
+    marginTop: 18, marginBottom: 8,
+    fontFamily: fonts.bodyBold, fontSize: 10.5, color: colors.ink3,
+    letterSpacing: 0.6,
+  },
+
+  /* Tier card */
+  tierCard: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    paddingHorizontal: 16, paddingVertical: 14,
+    marginBottom: 10,
+  },
+  tierTopRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
+  tierTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink, letterSpacing: -0.2 },
+  donePill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8,
+    backgroundColor: 'rgba(26,122,79,0.14)',
+  },
+  donePillText: { fontFamily: fonts.bodyBold, fontSize: 11, color: '#1a7a4f', letterSpacing: -0.1 },
+  upgradePill: {
+    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8,
+    backgroundColor: '#74ff5e',
+  },
+  upgradePillText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink, letterSpacing: -0.1 },
+  tierReq: {
+    marginTop: 6, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, lineHeight: 17,
+  },
+
+  /* Checklist (Tier 2) */
+  checklist: { marginTop: 10, gap: 6 },
+  checklistRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  checkDot: {
+    width: 16, height: 16, borderRadius: 8,
+    borderWidth: 1.5, borderColor: '#d3d1c7',
+    backgroundColor: 'transparent',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  checkDotDone: {
+    backgroundColor: '#1a7a4f', borderColor: '#1a7a4f',
+  },
+  checklistLabel: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.ink2 },
+  checklistLabelDone: { color: colors.ink, fontFamily: fonts.bodyBold },
+
+  dashedRule: {
+    marginTop: 12, marginBottom: 12,
+    borderBottomWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(0,0,0,0.10)',
+    height: 0,
+  },
+
+  tierStatsRow: { flexDirection: 'row' },
+  tierStatLabel: {
+    fontFamily: fonts.bodyBold, fontSize: 10, color: colors.ink3, letterSpacing: 0.5,
+  },
+  tierStatValue: {
+    marginTop: 3, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink, letterSpacing: -0.2,
+  },
+
+  /* Info card */
+  infoCard: {
+    marginTop: 4,
+    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+    backgroundColor: '#E7F0FF',
+    borderRadius: 12, padding: 12,
+    borderWidth: 0.5, borderColor: '#D2E4FF',
+  },
+  infoText: {
+    flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
+    lineHeight: 17, letterSpacing: -0.1,
+  },
+
+  /* CTA bar */
+  ctaBar: {
+    paddingHorizontal: 20, paddingTop: 12,
+    paddingBottom: 16,
+    backgroundColor: colors.bg,
+    borderTopWidth: 0.5, borderTopColor: '#ededed',
+  },
+  ctaBtn: {
+    height: 56, borderRadius: 16,
+    backgroundColor: colors.green,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, letterSpacing: -0.3 },
+});

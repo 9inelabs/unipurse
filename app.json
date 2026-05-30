@@ -5,57 +5,54 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "scheme": "unipurse",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#74FF5E"
     },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.unipurse.app",
       "infoPlist": {
-        "NSCameraUsageDescription": "UniPurse uses your camera to let you take and share photos in circle chats.",
-        "NSPhotoLibraryUsageDescription": "UniPurse needs photo access so you can share images in circle chats."
+        "NSCameraUsageDescription": "UniPurse uses your camera so you can add a profile photo and capture documents during verification.",
+        "NSPhotoLibraryUsageDescription": "UniPurse uses your photo library so you can choose a profile photo and pictures to share in your circle chats."
       }
     },
     "android": {
+      "package": "com.unipurse.app",
+      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#74ff5e"
+        "backgroundColor": "#74FF5E"
       },
-      "edgeToEdgeEnabled": true,
-      "package": "com.unipurse.app",
       "permissions": [
-        "CAMERA",
-        "READ_MEDIA_IMAGES"
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES"
       ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font",
-      "@react-native-community/datetimepicker",
       [
         "expo-image-picker",
         {
-          "photosPermission": "UniPurse needs photo access so you can share images in circle chats.",
-          "cameraPermission": "UniPurse uses your camera to let you take and share photos in circle chats."
+          "photosPermission": "UniPurse uses your photo library so you can choose a profile photo and pictures to share in your circle chats.",
+          "cameraPermission": "UniPurse uses your camera so you can add a profile photo and capture documents during verification."
         }
-      ],
-      "expo-video"
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "56d08a40-f530-4ffa-8ace-842b1d482e2b"
       }
-    },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/56d08a40-f530-4ffa-8ace-842b1d482e2b"
     }
   }
 }

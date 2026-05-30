@@ -188,6 +188,33 @@ export default function CircleChats({ navigation }) {
     setRefreshing(false);
   }, [loadData]);
 
+  const markAllAsRead = useCallback(async () => {
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const uid = userData?.user?.id;
+      if (!uid) return;
+
+      // Build one upsert payload covering every circle that currently has unread messages.
+      // Single round-trip — much faster than per-circle writes.
+      const nowIso = new Date().toISOString();
+      const payload = rows
+        .filter(r => r.unread > 0)
+        .map(r => ({ user_id: uid, circle_id: r.id, last_read_at: nowIso }));
+
+      if (payload.length === 0) return;
+
+      const { error } = await supabase
+        .from('circle_chat_reads')
+        .upsert(payload, { onConflict: 'user_id,circle_id' });
+      if (error) throw error;
+
+      // Optimistic local update so the badges disappear immediately.
+      setRows(prev => prev.map(r => ({ ...r, unread: 0 })));
+    } catch (e) {
+      console.error('[CircleChats] markAllAsRead failed:', e);
+    }
+  }, [rows]);
+
   const totalUnread = useMemo(
     () => rows.reduce((s, r) => s + (r.unread > 0 ? 1 : 0), 0),
     [rows]
@@ -219,6 +246,16 @@ export default function CircleChats({ navigation }) {
             {totalUnread > 0 ? ` · ${totalUnread} unread` : ''}
           </Text>
         </View>
+        {totalUnread > 0 && (
+          <Pressable
+            onPress={markAllAsRead}
+            hitSlop={8}
+            style={({ pressed }) => [styles.markReadBtn, pressed && { opacity: 0.7 }]}
+          >
+            <Feather name="check-circle" size={13} color="#1a7a4f" />
+            <Text style={styles.markReadText}>Mark all read</Text>
+          </Pressable>
+        )}
       </View>
 
       {/* Search */}
@@ -269,11 +306,10 @@ export default function CircleChats({ navigation }) {
           </View>
         )}
 
-        {filtered.map((row, idx) => (
+        {filtered.map((row) => (
           <ChatRow
             key={row.id}
             row={row}
-            isLast={idx === filtered.length - 1}
             onPress={() =>
               navigation.navigate('ChatDetail', {
                 circleId: row.id,
@@ -306,7 +342,7 @@ function FilterPill({ label, count, active, onPress }) {
   );
 }
 
-function ChatRow({ row, isLast, onPress }) {
+function ChatRow({ row, onPress }) {
   const hasUnread = row.unread > 0;
   const tint = tintForId(row.id);
   return (
@@ -358,9 +394,6 @@ function ChatRow({ row, isLast, onPress }) {
           )}
         </View>
       </View>
-
-      {/* Hairline divider, inset to align under the text */}
-      {!isLast && <View style={styles.divider} />}
     </Pressable>
   );
 }
@@ -384,6 +417,17 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink, letterSpacing: -0.5 },
   headerSub: { marginTop: 1, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3 },
+
+  // Mark-all-read button — appears only when there are unread chats
+  markReadBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    paddingHorizontal: 11, paddingVertical: 7, borderRadius: 9,
+    backgroundColor: 'rgba(116,255,94,0.12)',
+    borderWidth: 0.5, borderColor: 'rgba(26,122,79,0.20)',
+  },
+  markReadText: {
+    fontFamily: fonts.bodyBold, fontSize: 11.5, color: '#1a7a4f', letterSpacing: -0.1,
+  },
 
   searchWrap: {
     marginHorizontal: 20, marginBottom: 12,
@@ -455,9 +499,4 @@ const styles = StyleSheet.create({
   meta: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
   metaDivider: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.ink3, marginHorizontal: 3 },
   metaActive: { color: '#1a7a4f', fontFamily: fonts.bodySemiBold },
-
-  divider: {
-    position: 'absolute', left: AV + 13, right: 0, bottom: 0, height: 0.5,
-    backgroundColor: colors.borderS,
-  },
 });

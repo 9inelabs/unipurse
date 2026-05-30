@@ -225,7 +225,10 @@ export default function CircleDetail({ navigation, route }) {
       : 0;
 
   const insurance = totalPool * INSURANCE_RATE;
-  const netPayout = totalPool * (1 - SERVICE_FEE_RATE);
+  // poolPerRound is what remains after each member's 10% insurance is held
+  // back — matches ContributionAmountScreen / NewCircleContext exactly.
+  const poolPerRound = totalPool - insurance;
+  const netPayout = poolPerRound * (1 - SERVICE_FEE_RATE);
 
   const recipientSlot = circle.current_round || 1;
   const recipient = members.find((m) => m.slot_number === recipientSlot) || null;
@@ -285,10 +288,26 @@ export default function CircleDetail({ navigation, route }) {
       await loadData();
     } catch (e) {
       setModal({ kind: 'none', loading: false });
-      Alert.alert(
-        'Could not record contribution',
-        e.message || 'Please try again.'
-      );
+      // Tier monthly cap is the only error worth a custom title — the
+      // server's exception begins with MONTHLY_CAP_EXCEEDED: and includes
+      // a user-readable explanation after the colon.
+      const raw = e.message || '';
+      if (raw.startsWith('MONTHLY_CAP_EXCEEDED:')) {
+        Alert.alert(
+          'Monthly limit reached',
+          raw.replace(/^MONTHLY_CAP_EXCEEDED:\s*/, '').trim()
+            + '\n\nUpgrade your tier or wait for next month to continue.',
+          [
+            { text: 'OK', style: 'cancel' },
+            { text: 'View tier', onPress: () => navigation.navigate('VerificationStatus') },
+          ]
+        );
+      } else {
+        Alert.alert(
+          'Could not record contribution',
+          raw || 'Please try again.'
+        );
+      }
     }
   };
 

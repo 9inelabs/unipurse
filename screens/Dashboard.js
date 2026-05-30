@@ -75,7 +75,10 @@ export default function Dashboard() {
         {stats.upcomingAmount > 0 && (
           <UpcomingAlert stats={stats} navigation={navigation} />
         )}
-        <ProtectionRow stats={stats} />
+        <ProtectionRow
+          stats={stats}
+          onPress={() => navigation.navigate('InsurancePool')}
+        />
         <CirclesSection
           circles={circles}
           totalCircles={stats.totalCircles}
@@ -389,9 +392,12 @@ function UpcomingAlert({ stats, navigation }) {
   );
 }
 
-function ProtectionRow({ stats }) {
+function ProtectionRow({ stats, onPress }) {
   return (
-    <Pressable style={styles.protectionRow}>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.protectionRow, pressed && { opacity: 0.9 }]}
+    >
       <View style={styles.protectionIconBox}>
         <Feather name="shield" size={18} color={colors.green} />
       </View>
@@ -625,7 +631,7 @@ function ActivityRow({ item, isLast }) {
 // ─── Styles ───────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 40, paddingTop: 10 },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 100, paddingTop: 10 },
 
   header: {
     flexDirection: 'row',

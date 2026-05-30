@@ -2,8 +2,8 @@ import PinLoginScreen from './screens/PinLoginScreen';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import {
   JetBrainsMono_400Regular,
   JetBrainsMono_500Medium,
@@ -24,70 +24,38 @@ import {
 } from '@expo-google-fonts/inter';
 
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
-import { Feather } from '@expo/vector-icons';
 
 import Dashboard from './screens/Dashboard.js';
 import Circles from './screens/Circles.js';
 import Activity from './screens/Activity.js';
 import Profile from './screens/Profile.js';
+import EditProfile from './screens/EditProfile';
+import VerificationStatus from './screens/VerificationStatus';
+import TrustScoreDetail from './screens/TrustScoreDetail';
+import BankAccountsList from './screens/BankAccountsList';
+import AddBankAccount from './screens/AddBankAccount';
+import SecuritySettings from './screens/SecuritySettings';
+import ChangePin from './screens/ChangePin';
+import FloatingTabBar from './components/FloatingTabBar';
+import { ToastProvider } from './components/Toast';
 
 const Tab = createMaterialTopTabNavigator();
 
 function MainTabs() {
-  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       tabBarPosition="bottom"
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         animationEnabled: false,
         swipeEnabled: true,
-        tabBarShowIcon: true,
-        tabBarShowLabel: true,
-        tabBarActiveTintColor: '#74ff5e',
-        tabBarInactiveTintColor: '#6c6c6c',
-        tabBarPressColor: 'transparent',
-        tabBarStyle: {
-          backgroundColor: '#fafafa',
-          borderTopColor: '#d9d9d9',
-          borderTopWidth: 0.5,
-          paddingTop: 8,
-          paddingBottom: insets.bottom + 4,
-          height: 64 + insets.bottom,
-          elevation: 0,
-          shadowOpacity: 0,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '500',
-          textTransform: 'none',
-          marginTop: 2,
-        },
-        tabBarIndicatorStyle: {
-          backgroundColor: 'transparent',
-          height: 0,
-        },
+        // The floating bar handles all visuals; the default chrome is hidden.
       }}
     >
-      <Tab.Screen
-        name="Home"
-        component={Dashboard}
-        options={{ tabBarIcon: ({ color }) => <Feather name="home" size={20} color={color} /> }}
-      />
-      <Tab.Screen
-        name="Circles"
-        component={Circles}
-        options={{ tabBarIcon: ({ color }) => <Feather name="users" size={20} color={color} /> }}
-      />
-      <Tab.Screen
-        name="Activity"
-        component={Activity}
-        options={{ tabBarIcon: ({ color }) => <Feather name="activity" size={20} color={color} /> }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={Profile}
-        options={{ tabBarIcon: ({ color }) => <Feather name="user" size={20} color={color} /> }}
-      />
+      <Tab.Screen name="Home" component={Dashboard} />
+      <Tab.Screen name="Circles" component={Circles} />
+      <Tab.Screen name="Activity" component={Activity} />
+      <Tab.Screen name="Profile" component={Profile} />
     </Tab.Navigator>
   );
 }
@@ -132,6 +100,8 @@ import SendReminder from './screens/SendReminder';
 import OurPromise from './screens/OurPromise';
 import TwoLayerProtection from './screens/TwoLayerProtection';
 import IntroAnimation from './screens/IntroAnimation';
+import InsurancePool from './screens/InsurancePool';
+import CircleInsuranceDetail from './screens/CircleInsuranceDetail';
 
 const Stack = createNativeStackNavigator();
 
@@ -158,7 +128,12 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer>
+      <ToastProvider>
+        {/* Status bar: dark icons (time/wifi/battery in black) for the
+            light cream/white app background. translucent=true lets the
+            app draw behind it without painting over the icons. */}
+        <StatusBar style="dark" translucent backgroundColor="transparent" />
+        <NavigationContainer>
         <Stack.Navigator
           initialRouteName="IntroAnimation"
           screenOptions={{ headerShown: false }}
@@ -179,6 +154,13 @@ export default function App() {
           <Stack.Screen name="AccountCreated" component={AccountCreated} />
           <Stack.Screen name="ConfirmPIN" component={ConfirmPIN} />
           <Stack.Screen name="Dashboard" component={MainTabs} />
+          <Stack.Screen name="EditProfile" component={EditProfile} />
+          <Stack.Screen name="VerificationStatus" component={VerificationStatus} />
+          <Stack.Screen name="TrustScoreDetail" component={TrustScoreDetail} />
+          <Stack.Screen name="BankAccountsList" component={BankAccountsList} />
+          <Stack.Screen name="AddBankAccount" component={AddBankAccount} />
+          <Stack.Screen name="SecuritySettings" component={SecuritySettings} />
+          <Stack.Screen name="ChangePin" component={ChangePin} />
           <Stack.Screen name="ChatDetail" component={ChatDetail} />
           <Stack.Screen name="CreateCircle" component={CreateCircleStack} />
           <Stack.Screen name="JoinCircle" component={JoinCircle} />
@@ -207,6 +189,8 @@ export default function App() {
           <Stack.Screen name="RecoveryNotice" component={RecoveryNotice} />
           <Stack.Screen name="DefaultAlert" component={DefaultAlert} />
           <Stack.Screen name="InsuranceRestored" component={InsuranceRestored} />
+          <Stack.Screen name="InsurancePool" component={InsurancePool} />
+          <Stack.Screen name="CircleInsuranceDetail" component={CircleInsuranceDetail} />
           <Stack.Screen
             name="RemoveMember"
             component={RemoveMember}
@@ -215,6 +199,7 @@ export default function App() {
           <Stack.Screen name="AssignPayoutOrder" component={AssignPayoutOrder} />
         </Stack.Navigator>
       </NavigationContainer>
+      </ToastProvider>
     </SafeAreaProvider>
   );
 }
