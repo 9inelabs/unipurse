@@ -16,6 +16,7 @@ import { useProfile } from '../lib/useProfile';
 import { useToast } from '../components/Toast';
 import AvatarActionSheet from '../components/AvatarActionSheet';
 import PremiumConfirmModal from '../components/PremiumConfirmModal';
+import { getTierInfo } from '../lib/tier';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -280,18 +281,20 @@ export default function Profile() {
   const hasPhoto = !!profile.profile_photo_url;
   const trustScore = profile.trust_score ?? 50;
   const trustLabel = getTrustLabel(trustScore);
-  // Verification status — driven by NIN (the high-bar one), consistent with PinLogin.
-  const isNinVerified = !!(profile.nin && String(profile.nin).trim().length > 0);
-  const isBvnVerified = !!(profile.bvn && String(profile.bvn).trim().length > 0);
+
+  // Verification tier comes from the shared lib/tier helper — single source of
+  // truth, so Profile and VerificationStatus can't drift apart.
+  const { tier } = getTierInfo(profile);
+
   const tierLabel =
-    isNinVerified ? 'Tier 1 Verified' :
-    isBvnVerified ? 'Tier 0 · BVN only' :
+    tier === 2 ? 'Tier 2 · Full KYC' :
+    tier === 1 ? 'Tier 1 Verified' :
     'Verification pending';
   const tierBadgeText =
-    isNinVerified ? 'TIER 1' :
-    isBvnVerified ? 'TIER 0' :
+    tier === 2 ? 'TIER 2' :
+    tier === 1 ? 'TIER 1' :
     'PENDING';
-  const tierBadgeTone = isNinVerified ? 'green' : 'amber';
+  const tierBadgeTone = tier >= 1 ? 'green' : 'amber';
 
   const sections = [
     {
@@ -334,10 +337,10 @@ export default function Profile() {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Profile</Text>
         <Pressable
-          style={styles.headerSettingsBtn}
-          onPress={() => comingSoon('Settings')}
+          style={styles.headerDeleteBtn}
+          onPress={() => navigation.navigate('DeleteAccount')}
         >
-          <Feather name="settings" size={18} color={colors.ink} />
+          <Feather name="trash-2" size={18} color={colors.red} />
         </Pressable>
       </View>
 
@@ -518,7 +521,7 @@ const styles = StyleSheet.create({
 
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 },
   headerTitle: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink, letterSpacing: -0.5 },
-  headerSettingsBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: '#ededed', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  headerDeleteBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: '#f3d6d6', backgroundColor: '#FDEAEA', alignItems: 'center', justifyContent: 'center' },
 
   scrollContent: { paddingHorizontal: 20, paddingBottom: 110 },
 

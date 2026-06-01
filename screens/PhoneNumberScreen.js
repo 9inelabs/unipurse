@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
+import PremiumAlert from '../components/PremiumAlert';
 import { supabase } from '../lib/supabase';
 
 export default function PhoneNumberScreen({ navigation }) {
@@ -13,35 +14,76 @@ export default function PhoneNumberScreen({ navigation }) {
   // Loading + error states for the Supabase call
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  // Controls the "number already registered" premium overlay
+  const [registeredModal, setRegisteredModal] = useState(false);
 
-  // Format the phone number with spaces as the user types: "703 740 3346"
+  // Format the phone number with spaces as the user types.
+  // Accepts BOTH local-with-zero ("0702 740 3346") and without-zero
+  // ("702 740 3346"). The leading 0 stays visible; it's stripped later
+  // during normalization so both resolve to the same number.
   const handlePhoneChange = (text) => {
-    const digitsOnly = text.replace(/[^0-9]/g, '');
-    const limited = digitsOnly.slice(0, 10);
-    let formatted = limited;
-    if (limited.length > 6) {
-      formatted = `${limited.slice(0, 3)} ${limited.slice(3, 6)} ${limited.slice(6)}`;
-    } else if (limited.length > 3) {
-      formatted = `${limited.slice(0, 3)} ${limited.slice(3)}`;
+    let digitsOnly = text.replace(/[^0-9]/g, '');
+
+    if (digitsOnly.startsWith('0')) {
+      // 0 + 10-digit national number -> 11 digits max, grouped 0XXX XXX XXXX
+      digitsOnly = digitsOnly.slice(0, 11);
+      const a = digitsOnly.slice(0, 4);
+      const b = digitsOnly.slice(4, 7);
+      const c = digitsOnly.slice(7, 11);
+      setPhone([a, b, c].filter(Boolean).join(' '));
+    } else {
+      // 10-digit national number -> grouped XXX XXX XXXX
+      digitsOnly = digitsOnly.slice(0, 10);
+      const a = digitsOnly.slice(0, 3);
+      const b = digitsOnly.slice(3, 6);
+      const c = digitsOnly.slice(6, 10);
+      setPhone([a, b, c].filter(Boolean).join(' '));
     }
-    setPhone(formatted);
+
     // Clear any previous error when user starts editing again
     if (error) setError(null);
   };
 
-  // Is the phone number long enough to send?
-  const isValid = phone.replace(/\s/g, '').length === 10;
+  // Reduce whatever the user typed down to the 10-digit national number,
+  // dropping an optional leading 0. This is the canonical form we validate
+  // and send (after prefixing +234).
+  let nationalDigits = phone.replace(/\D/g, '');
+  if (nationalDigits.startsWith('0')) {
+    nationalDigits = nationalDigits.slice(1);
+  }
 
-  // Send OTP via Supabase, then navigate to VerifyNumber
+  // Valid once we have a full 10-digit national number.
+  const isValid = nationalDigits.length === 10;
+
+  // Check for duplicate phone, send OTP via Supabase, then navigate to VerifyNumber
   const handleSendCode = async () => {
     setError(null);
     setIsLoading(true);
 
-    // Strip spaces, prepend Nigeria country code → E.164 format
-    // "801 234 5678" → "+2348012345678"
-    const digitsOnly = phone.replace(/\D/g, '');
-    const e164Phone = '+234' + digitsOnly;
+    // Build E.164 from the normalized national number -> "+2348012345678"
+    const e164Phone = '+234' + nationalDigits;
 
+    // 1) Block signup if this number already belongs to a COMPLETED account.
+    //    Done before sending an OTP so we don't waste an SMS or overwrite an
+    //    existing user's details.
+    const { data: alreadyRegistered, error: checkError } = await supabase.rpc(
+      'phone_has_account',
+      { p_phone: e164Phone }
+    );
+
+    if (checkError) {
+      setIsLoading(false);
+      setError('Could not verify the number. Please try again.');
+      return;
+    }
+
+    if (alreadyRegistered === true) {
+      setIsLoading(false);
+      setRegisteredModal(true);
+      return;
+    }
+
+    // 2) Send the OTP.
     const { error: otpError } = await supabase.auth.signInWithOtp({
       phone: e164Phone,
     });
@@ -111,10 +153,10 @@ export default function PhoneNumberScreen({ navigation }) {
               style={[styles.phoneInput, isValid && styles.phoneInputFocused]}
               value={phone}
               onChangeText={handlePhoneChange}
-              placeholder="700 *** ****"
+              placeholder="0700 *** ****"
               placeholderTextColor={colors.ink3}
               keyboardType="phone-pad"
-              maxLength={12}
+              maxLength={14}
               editable={!isLoading}
             />
           </View>
@@ -143,6 +185,31 @@ export default function PhoneNumberScreen({ navigation }) {
           </Text>
         </View>
       </KeyboardAvoidingView>
+
+      {/* Premium overlay shown when the number is already registered */}
+      <PremiumAlert
+        visible={registeredModal}
+        onRequestClose={() => setRegisteredModal(false)}
+        icon="user-check"
+        iconTint="green"
+        title="Number already registered"
+        message="An account already exists with this phone number. Please log in to continue."
+        buttons={[
+          {
+            label: 'Go to Login',
+            variant: 'primary',
+            onPress: () => {
+              setRegisteredModal(false);
+              navigation.navigate('Login');
+            },
+          },
+          {
+            label: 'Use a different number',
+            variant: 'secondary',
+            onPress: () => setRegisteredModal(false),
+          },
+        ]}
+      />
     </SafeAreaView>
   );
 }

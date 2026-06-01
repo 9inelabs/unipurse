@@ -29,16 +29,28 @@ export default function LoginScreen({ navigation }) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  // Accepts BOTH local-with-zero ("0702 740 3346") and without-zero
+  // ("702 740 3346"). The leading 0 stays visible; it's stripped later
+  // during normalization so both resolve to the same number.
   const handlePhoneChange = (text) => {
-    const digitsOnly = text.replace(/[^0-9]/g, '');
-    const limited = digitsOnly.slice(0, 10);
-    let formatted = limited;
-    if (limited.length > 6) {
-      formatted = `${limited.slice(0, 3)} ${limited.slice(3, 6)} ${limited.slice(6)}`;
-    } else if (limited.length > 3) {
-      formatted = `${limited.slice(0, 3)} ${limited.slice(3)}`;
+    let digitsOnly = text.replace(/[^0-9]/g, '');
+
+    if (digitsOnly.startsWith('0')) {
+      // 0 + 10-digit national number → 11 digits max, grouped 0XXX XXX XXXX
+      digitsOnly = digitsOnly.slice(0, 11);
+      const a = digitsOnly.slice(0, 4);
+      const b = digitsOnly.slice(4, 7);
+      const c = digitsOnly.slice(7, 11);
+      setPhone([a, b, c].filter(Boolean).join(' '));
+    } else {
+      // 10-digit national number → grouped XXX XXX XXXX
+      digitsOnly = digitsOnly.slice(0, 10);
+      const a = digitsOnly.slice(0, 3);
+      const b = digitsOnly.slice(3, 6);
+      const c = digitsOnly.slice(6, 10);
+      setPhone([a, b, c].filter(Boolean).join(' '));
     }
-    setPhone(formatted);
+
     if (error) setError(null);
   };
 
@@ -48,7 +60,15 @@ export default function LoginScreen({ navigation }) {
     if (error) setError(null);
   };
 
-  const phoneValid = phone.replace(/\s/g, '').length === 10;
+  // Reduce whatever the user typed down to the 10-digit national number,
+  // dropping an optional leading 0. This is the canonical form we validate
+  // and send (after prefixing +234).
+  let nationalDigits = phone.replace(/\D/g, '');
+  if (nationalDigits.startsWith('0')) {
+    nationalDigits = nationalDigits.slice(1);
+  }
+
+  const phoneValid = nationalDigits.length === 10;
   const pinComplete = pin.length === PIN_LENGTH;
   const canSubmit = phoneValid && pinComplete;
 
@@ -57,8 +77,7 @@ export default function LoginScreen({ navigation }) {
     setError(null);
     setIsLoading(true);
 
-    const digitsOnly = phone.replace(/\D/g, '');
-    const e164Phone = '+234' + digitsOnly;
+    const e164Phone = '+234' + nationalDigits;
 
     const { error: signInError } = await supabase.auth.signInWithPassword({
       phone: e164Phone,
@@ -118,10 +137,10 @@ export default function LoginScreen({ navigation }) {
               style={[styles.phoneInput, phoneValid && styles.phoneInputFocused]}
               value={phone}
               onChangeText={handlePhoneChange}
-              placeholder="700 *** ****"
+              placeholder="0700 *** ****"
               placeholderTextColor={colors.ink3}
               keyboardType="phone-pad"
-              maxLength={12}
+              maxLength={14}
               editable={!isLoading}
             />
           </View>

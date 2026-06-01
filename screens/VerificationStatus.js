@@ -11,6 +11,7 @@ import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { useProfile } from '../lib/useProfile';
 import { useToast } from '../components/Toast';
+import { getTierInfo } from '../lib/tier';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -59,21 +60,9 @@ export default function VerificationStatus({ navigation }) {
     );
   }
 
-  // Derive tier state from profile fields locally (mirrors get_user_tier SQL).
-  const hasBvn = !!(profile.bvn && String(profile.bvn).trim().length > 0);
-  const hasNin = !!(profile.nin && String(profile.nin).trim().length > 0);
-  const hasAddr = !!(profile.address_proof_url && String(profile.address_proof_url).trim().length > 0);
-  const hasSelfie = !!(profile.selfie_url && String(profile.selfie_url).trim().length > 0);
-
-  const tier2Items = [
-    { label: 'NIN', done: hasNin },
-    { label: 'Address proof', done: hasAddr },
-    { label: 'Selfie verification', done: hasSelfie },
-  ];
-  const tier2DoneCount = tier2Items.filter((i) => i.done).length;
-  const tier2Total = tier2Items.length;
-  const isTier2 = tier2DoneCount === tier2Total;
-  const tier = isTier2 ? 2 : hasBvn ? 1 : 0;
+  // Verification tier comes from the shared lib/tier helper — single source of
+  // truth, so this screen and Profile can't drift apart.
+  const { tier2Items, tier2DoneCount, tier2Total, isTier2, tier } = getTierInfo(profile);
 
   const used = usage || 0;
   const tier1Cap = 100000;

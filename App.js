@@ -100,7 +100,9 @@ import SendReminder from './screens/SendReminder';
 import OurPromise from './screens/OurPromise';
 import TwoLayerProtection from './screens/TwoLayerProtection';
 import IntroAnimation from './screens/IntroAnimation';
+import TransactionHistory from './screens/TransactionHistory';
 import InsurancePool from './screens/InsurancePool';
+import DeleteAccount from './screens/DeleteAccount';
 import CircleInsuranceDetail from './screens/CircleInsuranceDetail';
 
 const Stack = createNativeStackNavigator();
@@ -169,6 +171,7 @@ export default function App() {
           <Stack.Screen name="CircleUnavailable" component={CircleUnavailable} />
           <Stack.Screen name="SendReminder" component={SendReminder} />
           <Stack.Screen name="OurPromise" component={OurPromise} />
+          <Stack.Screen name="TransactionHistory" component={TransactionHistory} />
           <Stack.Screen name="TwoLayerProtection" component={TwoLayerProtection} />
           <Stack.Screen
             name="CircleJoined"
@@ -188,6 +191,7 @@ export default function App() {
           <Stack.Screen name="ContributionReceipt" component={ContributionReceipt} />
           <Stack.Screen name="RecoveryNotice" component={RecoveryNotice} />
           <Stack.Screen name="DefaultAlert" component={DefaultAlert} />
+          <Stack.Screen name="DeleteAccount" component={DeleteAccount} />
           <Stack.Screen name="InsuranceRestored" component={InsuranceRestored} />
           <Stack.Screen name="InsurancePool" component={InsurancePool} />
           <Stack.Screen name="CircleInsuranceDetail" component={CircleInsuranceDetail} />

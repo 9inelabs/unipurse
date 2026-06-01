@@ -10,6 +10,7 @@ import {
   FlatList,
   ActivityIndicator,
   Keyboard,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -17,58 +18,8 @@ import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { NIGERIAN_BANKS, shortBankLabel } from '../data/nigerianBanks';
+import { fetchPaystackBanks, resolveAccountNameDev } from '../lib/paystack';
 import { supabase } from '../lib/supabase';
-
-// ⚠️ PRODUCTION NOTE: Move this to a Supabase Edge Function before going live.
-// Test keys are OK in the bundle; live keys MUST stay server-side.
-const PAYSTACK_SECRET_KEY = process.env.EXPO_PUBLIC_PAYSTACK_SECRET_KEY;
-
-// ─── Paystack: fetch the full Nigerian bank list ────────────────────────────
-async function fetchPaystackBanks() {
-  const response = await fetch('https://api.paystack.co/bank?country=nigeria', {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
-    },
-  });
-  const json = await response.json();
-  if (!json.status) {
-    throw new Error(json.message || 'Could not load banks');
-  }
-
-  // Keep only active Nigerian banks, normalize to { name, code }
-  const all = json.data
-    .filter((b) => b.active && b.currency === 'NGN')
-    .map((b) => ({ name: b.name, code: b.code }));
-
-  // Dedupe by code — Paystack occasionally returns multiple entries with the same code
-  const seen = new Set();
-  const unique = all.filter((b) => {
-    if (seen.has(b.code)) return false;
-    seen.add(b.code);
-    return true;
-  });
-
-  // Sort alphabetically
-  return unique.sort((a, b) => a.name.localeCompare(b.name));
-}
-
-// ─── Paystack: resolve account holder's real name ───────────────────────────
-async function resolveAccountName(bankCode, accountNumber) {
-  const url = `https://api.paystack.co/bank/resolve?account_number=${accountNumber}&bank_code=${bankCode}`;
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
-      'Content-Type': 'application/json',
-    },
-  });
-  const json = await response.json();
-  if (!json.status) {
-    throw new Error(json.message || 'Could not verify account');
-  }
-  return { name: json.data.account_name };
-}
 
 export default function LinkBankScreen({ navigation }) {
   const [bank, setBank] = useState(null);
@@ -96,26 +47,18 @@ export default function LinkBankScreen({ navigation }) {
       .finally(() => setBanksLoading(false));
   }, []);
 
-  // Auto-resolve account name when bank + 10 digits ready
+  // Auto-resolve account name when bank + 10 digits ready.
+  // Dev-mode/rate-limit fallback now lives inside resolveAccountNameDev.
   useEffect(() => {
     if (bank && accountNumber.length === 10) {
       setIsResolving(true);
       setResolveError(null);
       setResolvedName(null);
 
-      resolveAccountName(bank.code, accountNumber)
-  .then((res) => setResolvedName(res.name))
-  .catch((e) => {
-    // Dev fallback: if Paystack rate-limits us, use a placeholder so dev can continue
-    const msg = (e.message || '').toLowerCase();
-    if (msg.includes('limit') || msg.includes('exceed') || msg.includes('too many')) {
-      setResolvedName('Test Account (dev mode)');
-      setResolveError(null);
-    } else {
-      setResolveError(e.message || 'Could not verify account.');
-    }
-  })
-  .finally(() => setIsResolving(false));
+      resolveAccountNameDev(bank.code, accountNumber)
+        .then((res) => setResolvedName(res.name))
+        .catch((e) => setResolveError(e.message || 'Could not verify account.'))
+        .finally(() => setIsResolving(false));
     } else {
       setResolvedName(null);
       setResolveError(null);
@@ -146,32 +89,55 @@ export default function LinkBankScreen({ navigation }) {
     setSaveError(null);
     setIsLinking(true);
 
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) {
+        throw new Error('Session expired. Please sign in again.');
+      }
 
-    if (userError || !user) {
+      // 1) Canonical store — the same table the rest of the app reads
+      //    (Profile bank count, BankAccountsList, AddBankAccount). The first
+      //    account linked at signup is always primary.
+      const { error: linkErr } = await supabase
+        .from('linked_bank_accounts')
+        .insert({
+          user_id: user.id,
+          bank_name: bank.name,
+          bank_code: bank.code,
+          account_number: accountNumber,
+          account_name: resolvedName,
+          is_primary: true,
+          verified_at: new Date().toISOString(),
+        });
+
+      if (linkErr) {
+        const raw = linkErr.message || '';
+        // Re-entering the signup flow and re-linking the same account is fine.
+        const benign = raw.includes('duplicate key') || raw.includes('unique');
+        if (!benign) throw linkErr;
+      }
+
+      // 2) Keep the profiles snapshot in sync too, in case existing debit/payout
+      //    logic still reads profiles.bank_*. (Redundant once we confirm nothing
+      //    else depends on these columns — then we can drop this write.)
+      const { error: profErr } = await supabase
+        .from('profiles')
+        .update({
+          bank_name: bank.name,
+          bank_code: bank.code,
+          bank_account_number: accountNumber,
+          bank_account_name: resolvedName,
+        })
+        .eq('id', user.id);
+
+      if (profErr) throw profErr;
+
+      navigation.navigate('CreatePIN');
+    } catch (e) {
+      setSaveError(e.message || 'Failed to link account. Please try again.');
+    } finally {
       setIsLinking(false);
-      setSaveError('Session expired. Please sign in again.');
-      return;
     }
-
-    const { error: updateError } = await supabase
-      .from('profiles')
-      .update({
-        bank_name: bank.name,
-        bank_code: bank.code,
-        bank_account_number: accountNumber,
-        bank_account_name: resolvedName,
-      })
-      .eq('id', user.id);
-
-    setIsLinking(false);
-
-    if (updateError) {
-      setSaveError(updateError.message || 'Failed to link account. Please try again.');
-      return;
-    }
-
-    navigation.navigate('CreatePIN');
   };
 
   return (
@@ -343,6 +309,17 @@ export default function LinkBankScreen({ navigation }) {
 
 function BankPickerModal({ visible, banks, banksLoading, onClose, onSelect, selectedCode }) {
   const [query, setQuery] = useState('');
+  const [kbHeight, setKbHeight] = useState(0);
+
+  // Lift the sheet above the keyboard while the search field is focused,
+  // then drop it back when the keyboard dismisses.
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvt, (e) => setKbHeight(e.endCoordinates?.height ?? 0));
+    const hideSub = Keyboard.addListener(hideEvt, () => setKbHeight(0));
+    return () => { showSub.remove(); hideSub.remove(); };
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -359,7 +336,7 @@ function BankPickerModal({ visible, banks, banksLoading, onClose, onSelect, sele
     >
       <View style={modalStyles.backdrop}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
-        <SafeAreaView style={modalStyles.sheet} edges={['bottom']}>
+        <SafeAreaView style={[modalStyles.sheet, { marginBottom: kbHeight }]} edges={['bottom']}>
           <View style={modalStyles.handle} />
           <View style={modalStyles.header}>
             <Text style={modalStyles.title}>Select your bank</Text>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, TextInput, Pressable, ScrollView,
-  ActivityIndicator, Modal, FlatList, Keyboard, TouchableOpacity, Switch,
+  ActivityIndicator, Modal, FlatList, Keyboard, TouchableOpacity, Switch, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -326,6 +326,18 @@ export default function AddBankAccount({ navigation }) {
 
 function BankPickerModal({ visible, banks, banksLoading, onClose, onSelect, selectedCode }) {
   const [query, setQuery] = useState('');
+  const [kbHeight, setKbHeight] = useState(0);
+
+  // Lift the sheet above the keyboard while the search field is focused,
+  // then drop it back when the keyboard dismisses.
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvt, (e) => setKbHeight(e.endCoordinates?.height ?? 0));
+    const hideSub = Keyboard.addListener(hideEvt, () => setKbHeight(0));
+    return () => { showSub.remove(); hideSub.remove(); };
+  }, []);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return banks;
@@ -336,7 +348,7 @@ function BankPickerModal({ visible, banks, banksLoading, onClose, onSelect, sele
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={pickerStyles.backdrop}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
-        <SafeAreaView style={pickerStyles.sheet} edges={['bottom']}>
+        <SafeAreaView style={[pickerStyles.sheet, { marginBottom: kbHeight }]} edges={['bottom']}>
           <View style={pickerStyles.handle} />
           <View style={pickerStyles.header}>
             <Text style={pickerStyles.title}>Select your bank</Text>

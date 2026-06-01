@@ -6,7 +6,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Pressable,
-  Alert,
   Animated,
   Easing,
 } from 'react-native';
@@ -16,6 +15,7 @@ import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { supabase } from '../lib/supabase';
 import { useProfile } from '../lib/useProfile';
+import PremiumAlert from '../components/PremiumAlert';
 
 const PIN_LENGTH = 4;
 
@@ -48,6 +48,8 @@ export default function PinLoginScreen({ navigation }) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [keypadOpen, setKeypadOpen] = useState(false);
+  const [forgotPinVisible, setForgotPinVisible] = useState(false);
+  const [signUpVisible, setSignUpVisible] = useState(false);
   const { profile } = useProfile();
 
   // Animation driver: 0 = resting (CTA visible), 1 = active (keypad visible)
@@ -116,24 +118,11 @@ export default function PinLoginScreen({ navigation }) {
   const handleLongPressDot = () => {
     // Long-press the orange "session active" dot to access Forgot PIN —
     // a quiet escape hatch since the Forgot link isn't in the visible design.
-    Alert.alert(
-      'Forgot your PIN?',
-      'You will be signed out. To get back in, sign in again with your phone number and create a new PIN.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign out',
-          style: 'destructive',
-          onPress: async () => {
-            await supabase.auth.signOut();
-            navigation.reset({
-              index: 0,
-              routes: [{ name: 'Onboarding' }],
-            });
-          },
-        },
-      ]
-    );
+    setForgotPinVisible(true);
+  };
+
+  const handleSignUp = () => {
+    setSignUpVisible(true);
   };
 
   const firstName = profile?.first_name || '';
@@ -212,6 +201,11 @@ export default function PinLoginScreen({ navigation }) {
             ) : null}
           </View>
 
+          {/* Hint — surfaces the otherwise-hidden forgot-PIN gesture on the dot */}
+          <Text style={styles.dotHint}>
+            Forgot your PIN? Press and hold the orange dot to reset it.
+          </Text>
+
           {/* CTA only appears in resting state, sits right below the card */}
           {!keypadOpen && (
             <Animated.View
@@ -226,6 +220,17 @@ export default function PinLoginScreen({ navigation }) {
                 style={({ pressed }) => [styles.ctaPill, pressed && { opacity: 0.9 }]}
               >
                 <Text style={styles.ctaText}>Enter Your Pin</Text>
+              </Pressable>
+            </Animated.View>
+          )}
+
+          {/* Sign Up — start a new/different account; clears the current session */}
+          {!keypadOpen && (
+            <Animated.View style={{ opacity: ctaOpacity, marginTop: 16 }}>
+              <Pressable onPress={handleSignUp} hitSlop={8} style={styles.signUpRow}>
+                <Text style={styles.signUpText}>
+                  New to UniPurse? <Text style={styles.signUpLink}>Sign Up</Text>
+                </Text>
               </Pressable>
             </Animated.View>
           )}
@@ -302,6 +307,58 @@ export default function PinLoginScreen({ navigation }) {
         )}
 
       </View>
+
+      {/* Forgot PIN — premium confirm overlay */}
+      <PremiumAlert
+        visible={forgotPinVisible}
+        onRequestClose={() => setForgotPinVisible(false)}
+        icon="key"
+        iconTint="amber"
+        title="Forgot your PIN?"
+        message="You'll be signed out. To get back in, sign in again with your phone number and create a new PIN."
+        buttons={[
+          {
+            label: 'Sign out',
+            variant: 'destructive',
+            onPress: async () => {
+              setForgotPinVisible(false);
+              await supabase.auth.signOut();
+              navigation.reset({ index: 0, routes: [{ name: 'Onboarding' }] });
+            },
+          },
+          {
+            label: 'Cancel',
+            variant: 'secondary',
+            onPress: () => setForgotPinVisible(false),
+          },
+        ]}
+      />
+
+      {/* Sign Up — premium confirm overlay */}
+      <PremiumAlert
+        visible={signUpVisible}
+        onRequestClose={() => setSignUpVisible(false)}
+        icon="user-plus"
+        iconTint="green"
+        title="Create a new account?"
+        message="You'll be signed out of this account and taken to sign-up."
+        buttons={[
+          {
+            label: 'Continue',
+            variant: 'primary',
+            onPress: async () => {
+              setSignUpVisible(false);
+              await supabase.auth.signOut();
+              navigation.reset({ index: 0, routes: [{ name: 'Onboarding' }] });
+            },
+          },
+          {
+            label: 'Cancel',
+            variant: 'secondary',
+            onPress: () => setSignUpVisible(false),
+          },
+        ]}
+      />
     </SafeAreaView>
   );
 }
@@ -427,6 +484,19 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
 
+  /* Forgot-PIN hint beneath the identity card */
+  dotHint: {
+    marginTop: -14,
+    marginBottom: 18,
+    paddingHorizontal: 20,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 12,
+    color: '#a8a8a3',
+    textAlign: 'center',
+    letterSpacing: -0.2,
+    lineHeight: 16,
+  },
+
   /* Resting CTA */
   ctaPill: {
     backgroundColor: '#74ff5e',
@@ -440,6 +510,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.ink,
     letterSpacing: -0.4,
+  },
+  signUpRow: {
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  signUpText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 14,
+    color: '#a8a8a3',
+    letterSpacing: -0.3,
+  },
+  signUpLink: {
+    fontFamily: fonts.bodyBold,
+    color: colors.ink,
   },
 
   /* Active slot pill */

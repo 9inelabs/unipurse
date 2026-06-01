@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
 import { colors } from '../theme/colors';
@@ -69,6 +69,7 @@ function formatRelativeDate(iso) {
 }
 
 export default function Activity() {
+  const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState([]);
   const [activeFilter, setActiveFilter] = useState('All');
@@ -292,6 +293,20 @@ export default function Activity() {
       >
         {/* Month summary card */}
         <SummaryCard summary={summary} />
+
+        {/* See full transaction history */}
+        <Pressable
+          style={styles.historyPill}
+          onPress={() => navigation.navigate('TransactionHistory')}
+        >
+          <View style={styles.historyPillLeft}>
+            <View style={styles.historyPillIcon}>
+              <Feather name="clock" size={15} color={colors.ink} />
+            </View>
+            <Text style={styles.historyPillText}>See transaction history</Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={colors.ink3} />
+        </Pressable>
 
         {/* Filter pills (horizontally scrollable so they don't squash) */}
         <ScrollView
@@ -570,6 +585,39 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: 18,
     color: colors.greenD,
+  },
+
+  // See transaction history pill
+  historyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderWidth: 0.5,
+    borderColor: '#ededed',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 14,
+  },
+  historyPillLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  historyPillIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: '#f1f1ee',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  historyPillText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 14,
+    color: colors.ink,
+    letterSpacing: -0.2,
   },
 
   // Filter row
