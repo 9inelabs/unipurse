@@ -9,7 +9,7 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
-import { fetchPaystackBanks, resolveAccountNameDev } from '../lib/paystack';
+import { fetchPaystackBanks } from '../lib/paystack';
 import { useToast } from '../components/Toast';
 
 /* ─────────────────────────── screen ─────────────────────────── */
@@ -64,14 +64,23 @@ export default function AddBankAccount({ navigation }) {
   }, []);
 
   /* ── Resolve account when bank + 10 digits ready ────────────── */
+  // Resolution runs server-side (Supabase Edge Function) so the Paystack
+  // secret never ships in the app.
   useEffect(() => {
     if (bank && accountNumber.length === 10) {
       setIsResolving(true);
       setResolveError(null);
       setResolvedName(null);
 
-      resolveAccountNameDev(bank.code, accountNumber)
-        .then((res) => setResolvedName(res.name))
+      supabase.functions
+        .invoke('resolve-account', {
+          body: { account_number: accountNumber, bank_code: bank.code },
+        })
+        .then(({ data, error }) => {
+          if (error) throw new Error(error.message || 'Could not verify account.');
+          if (!data?.account_name) throw new Error(data?.error || 'Could not verify account.');
+          setResolvedName(data.account_name);
+        })
         .catch((e) => setResolveError(e.message || 'Could not verify account.'))
         .finally(() => setIsResolving(false));
     } else {

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "480684114621",
+    "project_id": "unipurse",
+    "storage_bucket": "unipurse.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:480684114621:android:383c014b1381930c016dd4",
+        "android_client_info": {
+          "package_name": "com.unipurse.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDcssg3NCPLOnSMP6v7N4IGNeQ1Lhcbxgc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

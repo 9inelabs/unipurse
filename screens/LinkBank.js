@@ -18,7 +18,7 @@ import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { NIGERIAN_BANKS, shortBankLabel } from '../data/nigerianBanks';
-import { fetchPaystackBanks, resolveAccountNameDev } from '../lib/paystack';
+import { fetchPaystackBanks } from '../lib/paystack';
 import { supabase } from '../lib/supabase';
 
 export default function LinkBankScreen({ navigation }) {
@@ -48,15 +48,23 @@ export default function LinkBankScreen({ navigation }) {
   }, []);
 
   // Auto-resolve account name when bank + 10 digits ready.
-  // Dev-mode/rate-limit fallback now lives inside resolveAccountNameDev.
+  // Resolution runs server-side (Supabase Edge Function) so the Paystack
+  // secret never ships in the app.
   useEffect(() => {
     if (bank && accountNumber.length === 10) {
       setIsResolving(true);
       setResolveError(null);
       setResolvedName(null);
 
-      resolveAccountNameDev(bank.code, accountNumber)
-        .then((res) => setResolvedName(res.name))
+      supabase.functions
+        .invoke('resolve-account', {
+          body: { account_number: accountNumber, bank_code: bank.code },
+        })
+        .then(({ data, error }) => {
+          if (error) throw new Error(error.message || 'Could not verify account.');
+          if (!data?.account_name) throw new Error(data?.error || 'Could not verify account.');
+          setResolvedName(data.account_name);
+        })
         .catch((e) => setResolveError(e.message || 'Could not verify account.'))
         .finally(() => setIsResolving(false));
     } else {

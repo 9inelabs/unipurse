@@ -1,9 +1,20 @@
 import PinLoginScreen from './screens/PinLoginScreen';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as Sentry from '@sentry/react-native';
+
+import { usePushNotifications } from './lib/push';
+
+// Automatic crash / error reporting. DSN is public-safe; the source-map upload
+// auth token is provided by the build environment (SENTRY_AUTH_TOKEN), never here.
+Sentry.init({
+  dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+  sendDefaultPii: false,
+  tracesSampleRate: 0.2,
+});
 import {
   JetBrainsMono_400Regular,
   JetBrainsMono_500Medium,
@@ -38,6 +49,8 @@ import SecuritySettings from './screens/SecuritySettings';
 import ChangePin from './screens/ChangePin';
 import FloatingTabBar from './components/FloatingTabBar';
 import { ToastProvider } from './components/Toast';
+import { AppConfigProvider } from './components/AppConfig';
+import AppGate from './components/AppGate';
 
 const Tab = createMaterialTopTabNavigator();
 
@@ -91,6 +104,7 @@ import ChatDetail from './screens/ChatDetail';
 import CircleSearch from './screens/CircleSearch';
 import CircleUnavailable from './screens/CircleUnavailable';
 import NotificationsScreen from './screens/NotificationsScreen';
+import NotificationDetail from './screens/NotificationDetail';
 import PayoutReceipt from './screens/PayoutReceipt';
 import ContributionReceipt from './screens/ContributionReceipt';
 import RecoveryNotice from './screens/RecoveryNotice';
@@ -107,7 +121,7 @@ import CircleInsuranceDetail from './screens/CircleInsuranceDetail';
 
 const Stack = createNativeStackNavigator();
 
-export default function App() {
+function App() {
   const [fontsLoaded] = useFonts({
     SpaceGrotesk_500Medium,
     SpaceGrotesk_700Bold,
@@ -122,6 +136,11 @@ export default function App() {
     JetBrainsMono_700Bold,
   });
 
+  // Register device push tokens + route notification taps. Uses the nav ref so
+  // a tap can navigate even when triggered from a cold/background launch.
+  const navigationRef = useNavigationContainerRef();
+  usePushNotifications(navigationRef);
+
   // The intro animation now decides where to go (PinLogin / Login / Onboarding),
   // so App.js no longer needs to pre-check auth — it just waits for fonts.
   if (!fontsLoaded) {
@@ -130,12 +149,14 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
+      <AppConfigProvider>
       <ToastProvider>
         {/* Status bar: dark icons (time/wifi/battery in black) for the
             light cream/white app background. translucent=true lets the
             app draw behind it without painting over the icons. */}
         <StatusBar style="dark" translucent backgroundColor="transparent" />
-        <NavigationContainer>
+        <AppGate>
+        <NavigationContainer ref={navigationRef}>
         <Stack.Navigator
           initialRouteName="IntroAnimation"
           screenOptions={{ headerShown: false }}
@@ -187,6 +208,7 @@ export default function App() {
           <Stack.Screen name="MemberDetail" component={MemberDetail} />
           <Stack.Screen name="AddMember" component={AddMember} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
+          <Stack.Screen name="NotificationDetail" component={NotificationDetail} />
           <Stack.Screen name="PayoutReceipt" component={PayoutReceipt} />
           <Stack.Screen name="ContributionReceipt" component={ContributionReceipt} />
           <Stack.Screen name="RecoveryNotice" component={RecoveryNotice} />
@@ -203,7 +225,11 @@ export default function App() {
           <Stack.Screen name="AssignPayoutOrder" component={AssignPayoutOrder} />
         </Stack.Navigator>
       </NavigationContainer>
+        </AppGate>
       </ToastProvider>
+      </AppConfigProvider>
     </SafeAreaProvider>
   );
 }
+
+export default Sentry.wrap(App);

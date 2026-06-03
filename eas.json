@@ -12,7 +12,8 @@
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://mmtupilkkitierixgejk.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_ugovHidQCBCVGF3_LXG-UA_e4YbAylh"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_ugovHidQCBCVGF3_LXG-UA_e4YbAylh",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://a07dd51f8b6c8de3eb86c35f386bb8b8@o4511501774618624.ingest.de.sentry.io/4511501779271760"
       },
       "channel": "development"
     },
@@ -23,7 +24,8 @@
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://mmtupilkkitierixgejk.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_ugovHidQCBCVGF3_LXG-UA_e4YbAylh"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_ugovHidQCBCVGF3_LXG-UA_e4YbAylh",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://a07dd51f8b6c8de3eb86c35f386bb8b8@o4511501774618624.ingest.de.sentry.io/4511501779271760"
       },
       "channel": "preview"
     },
@@ -31,7 +33,8 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://mmtupilkkitierixgejk.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_ugovHidQCBCVGF3_LXG-UA_e4YbAylh"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_ugovHidQCBCVGF3_LXG-UA_e4YbAylh",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://a07dd51f8b6c8de3eb86c35f386bb8b8@o4511501774618624.ingest.de.sentry.io/4511501779271760"
       },
       "channel": "production"
     }

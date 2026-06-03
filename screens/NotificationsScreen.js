@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, RefreshControl,
+  View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, RefreshControl, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -38,6 +38,31 @@ function visualFor(type) {
     default:
       return { icon: 'bell', bg: colors.surface, color: colors.ink2 };
   }
+}
+
+/* ───────────── official broadcast / announcement detection ─────────────
+   Broadcasts come from the admin dashboard and are NOT tied to a circle.
+   We can't read the exact `type` string the dashboard writes from the app
+   (it's an admin-side concern + RLS-protected), so we detect robustly:
+   explicit broadcast types, OR any unknown type that isn't tied to a circle.
+   Every per-circle / per-user type the screen already handles stays untouched. */
+const KNOWN_TYPES = new Set([
+  'payout_received', 'contribution_confirmed', 'you_missed', 'member_missed',
+  'insurance_protected', 'insurance_restored', 'member_joined', 'invite',
+  'chat', 'mention', 'trust_score', 'reminder',
+]);
+
+function isAnnouncement(n) {
+  const t = (n.type || '').toLowerCase();
+  if (t === 'broadcast' || t === 'announcement' || t === 'admin') return true;
+  // Robust fallback: not a known circle/user type AND not tied to a circle.
+  if (!KNOWN_TYPES.has(n.type) && !n.circle_id) return true;
+  return false;
+}
+
+// Announcements always live under "System", regardless of the stored category.
+function categoryOf(n) {
+  return isAnnouncement(n) ? 'system' : n.category;
 }
 
 /* ───────────── time + date grouping ───────────── */
@@ -107,14 +132,15 @@ export default function NotificationsScreen({ navigation }) {
     rows.forEach(r => {
       if (!r.read_at) {
         c.all += 1;
-        if (c[r.category] !== undefined) c[r.category] += 1;
+        const cat = categoryOf(r);
+        if (c[cat] !== undefined) c[cat] += 1;
       }
     });
     return c;
   }, [rows]);
 
   const filtered = useMemo(
-    () => (filter === 'all' ? rows : rows.filter(r => r.category === filter)),
+    () => (filter === 'all' ? rows : rows.filter(r => categoryOf(r) === filter)),
     [rows, filter]
   );
 
@@ -137,14 +163,19 @@ export default function NotificationsScreen({ navigation }) {
 
   const open = async (n) => {
     // Mark read in the DB first so the count + dot are correct when we return.
+    const now = new Date().toISOString();
     if (!n.read_at) {
-      const now = new Date().toISOString();
       setRows(prev => prev.map(r => (r.id === n.id ? { ...r, read_at: now } : r)));
       try {
         await supabase.from('notifications').update({ read_at: now }).eq('id', n.id);
       } catch (e) {
         console.error('[Notifications] mark read failed:', e);
       }
+    }
+    // Official UniPurse announcements aren't tied to a circle — open the detail screen.
+    if (isAnnouncement(n)) {
+      navigation.navigate('NotificationDetail', { notification: { ...n, read_at: n.read_at || now } });
+      return;
     }
     if (n.target_screen) {
       navigation.navigate(n.target_screen, n.target_params || {});
@@ -223,6 +254,7 @@ export default function NotificationsScreen({ navigation }) {
 }
 
 function NotificationRow({ n, onPress }) {
+  const announcement = isAnnouncement(n);
   const v = visualFor(n.type);
   const unread = !n.read_at;
   return (
@@ -234,9 +266,19 @@ function NotificationRow({ n, onPress }) {
         pressed && { opacity: 0.85 },
       ]}
     >
-      <View style={[styles.iconTile, { backgroundColor: v.bg }]}>
-        <Feather name={v.icon} size={18} color={v.color} />
-      </View>
+      {announcement ? (
+        <View style={[styles.iconTile, styles.logoTile]}>
+          <Image
+            source={require('../assets/logo.png')}
+            style={styles.logoMark}
+            resizeMode="contain"
+          />
+        </View>
+      ) : (
+        <View style={[styles.iconTile, { backgroundColor: v.bg }]}>
+          <Feather name={v.icon} size={18} color={v.color} />
+        </View>
+      )}
 
       <View style={{ flex: 1 }}>
         <Text style={styles.title} numberOfLines={2}>{n.title}</Text>
@@ -302,6 +344,8 @@ const styles = StyleSheet.create({
   rowUnread: { backgroundColor: 'rgba(116,255,94,0.08)', borderColor: 'rgba(116,255,94,0.25)' },
 
   iconTile: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  logoTile: { backgroundColor: colors.greenSub, borderWidth: 0.5, borderColor: colors.greenB },
+  logoMark: { width: 24, height: 24 },
 
   title: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   body: { marginTop: 3, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, lineHeight: 17 },
