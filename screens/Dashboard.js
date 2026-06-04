@@ -56,7 +56,7 @@ export default function Dashboard() {
   }
 
   if (circles.length === 0) {
-    return <EmptyDashboard profile={profile} />;
+    return <EmptyDashboard profile={profile} stats={stats} />;
   }
 
   return (
@@ -149,10 +149,11 @@ function DashboardSkeleton() {
 }
 
 // ─── Empty state ──────────────────────────────────────────────────────
-function EmptyDashboard({ profile }) {
+function EmptyDashboard({ profile, stats }) {
   const navigation = useNavigation();
   const initials = profile ? getInitials(profile.first_name, profile.last_name) : '';
   const firstName = profile?.first_name || '';
+  const notificationCount = stats?.notificationCount || 0;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -181,6 +182,11 @@ function EmptyDashboard({ profile }) {
             onPress={() => navigation.navigate('Notifications')}
           >
             <Feather name="bell" size={16} color={colors.ink} />
+            {notificationCount > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>{notificationCount}</Text>
+              </View>
+            )}
           </Pressable>
         </View>
       </View>

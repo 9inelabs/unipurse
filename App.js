@@ -105,6 +105,7 @@ import CircleSearch from './screens/CircleSearch';
 import CircleUnavailable from './screens/CircleUnavailable';
 import NotificationsScreen from './screens/NotificationsScreen';
 import NotificationDetail from './screens/NotificationDetail';
+import ForgotPinScreen from './screens/ForgotPinScreen';
 import PayoutReceipt from './screens/PayoutReceipt';
 import ContributionReceipt from './screens/ContributionReceipt';
 import RecoveryNotice from './screens/RecoveryNotice';
@@ -173,6 +174,7 @@ function App() {
           <Stack.Screen name="LinkBank" component={LinkBank} />
           <Stack.Screen name="CreatePIN" component={CreatePIN} />
           <Stack.Screen name="PinLogin" component={PinLoginScreen} />
+          <Stack.Screen name="ForgotPin" component={ForgotPinScreen} />
           <Stack.Screen name="Loading" component={Loading} />
           <Stack.Screen name="AccountCreated" component={AccountCreated} />
           <Stack.Screen name="ConfirmPIN" component={ConfirmPIN} />

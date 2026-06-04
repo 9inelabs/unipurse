@@ -13,11 +13,30 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { useProfile } from '../lib/useProfile';
 import PremiumAlert from '../components/PremiumAlert';
 
 const PIN_LENGTH = 4;
+
+// Brute-force hardening: after 3 wrong PINs, lock entry for an escalating
+// cooldown. Persisted so closing the app can't reset the lock.
+const LOCK_FAILS_KEY = 'pinlock_fails';
+const LOCK_UNTIL_KEY = 'pinlock_until';
+const LOCK_THRESHOLD = 3;
+// cooldown for fail #3,4,5,6,7+ (seconds)
+const COOLDOWN_STEPS = [30, 60, 120, 300, 600];
+function cooldownMsFor(failCount) {
+  const idx = Math.min(Math.max(failCount - LOCK_THRESHOLD, 0), COOLDOWN_STEPS.length - 1);
+  return COOLDOWN_STEPS[idx] * 1000;
+}
+function formatCountdown(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return m > 0 ? `${m}m ${s.toString().padStart(2, '0')}s` : `${s}s`;
+}
 
 // Short phone format: "+234 801 234 3346" → "234 ••• 3346"
 function shortMaskPhone(phone) {
@@ -48,9 +67,32 @@ export default function PinLoginScreen({ navigation }) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [keypadOpen, setKeypadOpen] = useState(false);
-  const [forgotPinVisible, setForgotPinVisible] = useState(false);
   const [signUpVisible, setSignUpVisible] = useState(false);
+  const [failCount, setFailCount] = useState(0);
+  const [lockUntil, setLockUntil] = useState(0);
+  const [nowTs, setNowTs] = useState(Date.now());
   const { profile } = useProfile();
+
+  const lockRemaining = lockUntil - nowTs;
+  const locked = lockRemaining > 0;
+
+  // Load any persisted lock state on mount.
+  useEffect(() => {
+    (async () => {
+      try {
+        const [[, fails], [, until]] = await AsyncStorage.multiGet([LOCK_FAILS_KEY, LOCK_UNTIL_KEY]);
+        if (fails) setFailCount(parseInt(fails, 10) || 0);
+        if (until) setLockUntil(parseInt(until, 10) || 0);
+      } catch {}
+    })();
+  }, []);
+
+  // Tick once a second while locked so the countdown updates and clears itself.
+  useEffect(() => {
+    if (!locked) return;
+    const t = setInterval(() => setNowTs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [locked]);
 
   // Animation driver: 0 = resting (CTA visible), 1 = active (keypad visible)
   const reveal = useRef(new Animated.Value(0)).current;
@@ -77,7 +119,7 @@ export default function PinLoginScreen({ navigation }) {
   };
 
   const handleNumberPress = (digit) => {
-    if (pin.length >= PIN_LENGTH || isLoading) return;
+    if (pin.length >= PIN_LENGTH || isLoading || locked) return;
     setPin((prev) => prev + digit);
     if (error) setError(null);
   };
@@ -88,7 +130,32 @@ export default function PinLoginScreen({ navigation }) {
     if (error) setError(null);
   };
 
+  const clearLock = async () => {
+    setFailCount(0);
+    setLockUntil(0);
+    try { await AsyncStorage.multiRemove([LOCK_FAILS_KEY, LOCK_UNTIL_KEY]); } catch {}
+  };
+
+  const registerFailure = async () => {
+    const nextFails = failCount + 1;
+    setFailCount(nextFails);
+    let until = 0;
+    if (nextFails >= LOCK_THRESHOLD) {
+      until = Date.now() + cooldownMsFor(nextFails);
+      setLockUntil(until);
+      setNowTs(Date.now());
+    }
+    try {
+      await AsyncStorage.multiSet([
+        [LOCK_FAILS_KEY, String(nextFails)],
+        [LOCK_UNTIL_KEY, String(until)],
+      ]);
+    } catch {}
+    return nextFails;
+  };
+
   const handleVerify = async () => {
+    if (locked || isLoading) return;
     setError(null);
     setIsLoading(true);
 
@@ -105,20 +172,26 @@ export default function PinLoginScreen({ navigation }) {
     }
 
     if (data === true) {
+      await clearLock();
       navigation.reset({
         index: 0,
         routes: [{ name: 'Dashboard' }],
       });
     } else {
-      setError('Incorrect PIN. Try again.');
+      const nextFails = await registerFailure();
       setPin('');
+      const left = LOCK_THRESHOLD - nextFails;
+      if (nextFails >= LOCK_THRESHOLD) {
+        setError('Too many attempts. Entry is locked for a moment.');
+      } else {
+        setError(`Incorrect PIN. ${left} ${left === 1 ? 'try' : 'tries'} left.`);
+      }
     }
   };
 
-  const handleLongPressDot = () => {
-    // Long-press the orange "session active" dot to access Forgot PIN —
-    // a quiet escape hatch since the Forgot link isn't in the visible design.
-    setForgotPinVisible(true);
+  const goToForgotPin = () => {
+    // Tap the orange "session active" dot to start the secure PIN reset.
+    navigation.navigate('ForgotPin');
   };
 
   const handleSignUp = () => {
@@ -168,7 +241,8 @@ export default function PinLoginScreen({ navigation }) {
           <View style={styles.identityCard}>
             {/* Session-active dot — top-right; long-press is the hidden forgot-PIN entry */}
             <Pressable
-              onLongPress={handleLongPressDot}
+              onPress={goToForgotPin}
+              onLongPress={goToForgotPin}
               hitSlop={12}
               style={styles.statusDotWrap}
             >
@@ -201,9 +275,9 @@ export default function PinLoginScreen({ navigation }) {
             ) : null}
           </View>
 
-          {/* Hint — surfaces the otherwise-hidden forgot-PIN gesture on the dot */}
+          {/* Hint — surfaces the forgot-PIN entry on the dot */}
           <Text style={styles.dotHint}>
-            Forgot your PIN? Press and hold the orange dot to reset it.
+            Forgot your PIN? Tap the orange dot to reset it securely.
           </Text>
 
           {/* CTA only appears in resting state, sits right below the card */}
@@ -271,7 +345,11 @@ export default function PinLoginScreen({ navigation }) {
 
             {/* Status / hint row */}
             <View style={styles.statusRow}>
-              {isLoading ? (
+              {locked ? (
+                <Text style={styles.statusError}>
+                  Locked — try again in {formatCountdown(lockRemaining)}
+                </Text>
+              ) : isLoading ? (
                 <Text style={styles.statusLoading}>Verifying…</Text>
               ) : error ? (
                 <Text style={styles.statusError}>{error}</Text>
@@ -279,6 +357,13 @@ export default function PinLoginScreen({ navigation }) {
                 <Text style={styles.statusKeypadLabel}>UniPurse Secure Keypad</Text>
               )}
             </View>
+
+            {/* Forgot PIN — surfaced once attempts run low / on lockout */}
+            {(locked || failCount >= LOCK_THRESHOLD) && (
+              <Pressable onPress={goToForgotPin} hitSlop={8} style={styles.forgotPinRow}>
+                <Text style={styles.forgotPinText}>Forgot PIN? Reset it securely</Text>
+              </Pressable>
+            )}
 
             {/* Keypad — 3 columns × 4 rows */}
             <View style={styles.keypadGrid}>
@@ -307,32 +392,6 @@ export default function PinLoginScreen({ navigation }) {
         )}
 
       </View>
-
-      {/* Forgot PIN — premium confirm overlay */}
-      <PremiumAlert
-        visible={forgotPinVisible}
-        onRequestClose={() => setForgotPinVisible(false)}
-        icon="key"
-        iconTint="amber"
-        title="Forgot your PIN?"
-        message="You'll be signed out. To get back in, sign in again with your phone number and create a new PIN."
-        buttons={[
-          {
-            label: 'Sign out',
-            variant: 'destructive',
-            onPress: async () => {
-              setForgotPinVisible(false);
-              await supabase.auth.signOut();
-              navigation.reset({ index: 0, routes: [{ name: 'Onboarding' }] });
-            },
-          },
-          {
-            label: 'Cancel',
-            variant: 'secondary',
-            onPress: () => setForgotPinVisible(false),
-          },
-        ]}
-      />
 
       {/* Sign Up — premium confirm overlay */}
       <PremiumAlert
@@ -585,6 +644,17 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: 12,
     color: colors.red,
+  },
+  forgotPinRow: {
+    alignItems: 'center',
+    paddingVertical: 6,
+    marginBottom: 6,
+  },
+  forgotPinText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 13,
+    color: colors.greenD,
+    letterSpacing: -0.2,
   },
 
   /* Keypad grid */
