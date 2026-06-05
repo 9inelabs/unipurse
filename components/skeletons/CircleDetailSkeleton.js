@@ -1,13 +1,17 @@
+import { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Skeleton from '../Skeleton';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeProvider';
 
 /**
  * Skeleton for CircleDetail. Mirrors header → hero card → recipient card →
  * stats row → members header → members list placeholder → footnote.
  */
 export default function CircleDetailSkeleton() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
@@ -111,7 +115,7 @@ export default function CircleDetailSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row',
@@ -130,7 +134,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 14,
     backgroundColor: colors.surface,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
     flexDirection: 'row',
     alignItems: 'center',
@@ -143,7 +147,7 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
   },
 
@@ -158,7 +162,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
     overflow: 'hidden',
   },
@@ -170,7 +174,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   memberRowBorder: {
-    borderBottomWidth: 0.5,
+    borderBottomWidth: colors.hairline,
     borderBottomColor: colors.borderS,
   },
 });

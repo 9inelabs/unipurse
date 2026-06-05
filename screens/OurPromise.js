@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 const POINTS = [
@@ -36,6 +36,8 @@ const POINTS = [
 
 export default function OurPromise({ navigation }) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [agreed, setAgreed] = useState(false);
 
   return (
@@ -57,7 +59,7 @@ export default function OurPromise({ navigation }) {
           {/* Protected banner */}
           <View style={styles.banner}>
             <View style={styles.bannerIcon}>
-              <Feather name="shield" size={20} color={colors.ink} />
+              <Feather name="shield" size={20} color={colors.onGreen} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.bannerTitle}>You are protected</Text>
@@ -113,7 +115,7 @@ export default function OurPromise({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   safe: { flex: 1, backgroundColor: colors.bg },
 
@@ -123,7 +125,7 @@ const styles = StyleSheet.create({
   },
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink },
@@ -134,23 +136,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 12,
     padding: 14, borderRadius: 16, marginBottom: 8,
     backgroundColor: 'rgba(116,255,94,0.10)',
-    borderWidth: 0.5, borderColor: 'rgba(116,255,94,0.45)',
+    borderWidth: colors.hairline, borderColor: 'rgba(116,255,94,0.45)',
   },
   bannerIcon: {
-    width: 40, height: 40, borderRadius: 12, backgroundColor: '#74ff5e',
+    width: 40, height: 40, borderRadius: 12, backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center',
   },
   bannerTitle: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
   bannerSub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.ink2, lineHeight: 17 },
 
   point: { flexDirection: 'row', gap: 14, paddingVertical: 18 },
-  pointBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.borderS },
+  pointBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS },
   numTile: {
     width: 34, height: 34, borderRadius: 10,
     backgroundColor: 'rgba(116,255,94,0.14)',
     alignItems: 'center', justifyContent: 'center',
   },
-  numText: { fontFamily: fonts.monoBold, fontSize: 13, color: '#1a7a4f' },
+  numText: { fontFamily: fonts.monoBold, fontSize: 13, color: colors.posText },
   pointTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink, marginBottom: 5 },
   pointBody: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2, lineHeight: 19 },
 
@@ -162,15 +164,16 @@ const styles = StyleSheet.create({
   },
   checkboxOn: { backgroundColor: '#22c55e', borderColor: '#22c55e' },
   agreeText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2, lineHeight: 19 },
-  link: { fontFamily: fonts.bodySemiBold, color: '#339dff' },
+  link: { fontFamily: fonts.bodySemiBold, color: colors.blue },
 
   ctaBar: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
     paddingHorizontal: 20, paddingTop: 12,
-    backgroundColor: colors.bg, borderTopWidth: 0.5, borderTopColor: colors.borderS,
+    backgroundColor: colors.bg, borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
   },
   cta: { height: 56, borderRadius: 18, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
   ctaDisabled: { backgroundColor: 'rgba(0,0,0,0.08)' },
-  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  // Text on green button — must use onGreen; disabled falls back to ink3
+  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen },
   ctaTextDisabled: { color: colors.ink3 },
 });

@@ -1,13 +1,17 @@
+import { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Skeleton from '../Skeleton';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeProvider';
 
 /**
  * Skeleton for CircleInvitePreview. Header + tall hero card + leader info
  * row + payout breakdown rows + sticky bottom CTA placeholder.
  */
 export default function CircleInvitePreviewSkeleton() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Header */}
@@ -67,7 +71,7 @@ export default function CircleInvitePreviewSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row',
@@ -90,7 +94,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
     overflow: 'hidden',
   },
@@ -102,7 +106,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   breakdownRowBorder: {
-    borderBottomWidth: 0.5,
+    borderBottomWidth: colors.hairline,
     borderBottomColor: colors.borderS,
   },
 
@@ -115,7 +119,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 20,
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5,
+    borderTopWidth: colors.hairline,
     borderTopColor: colors.borderS,
   },
 });

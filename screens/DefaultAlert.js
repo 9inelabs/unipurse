@@ -1,10 +1,11 @@
+import { useMemo } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 function nairaPlain(n) {
@@ -20,6 +21,8 @@ export default function DefaultAlert({ navigation, route }) {
     circleId, circleName, memberName, amount, round, memberLimit,
   } = route.params || {};
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const steps = [
     { icon: 'check', tone: 'done', title: 'Member notified', body: 'Automatic reminder sent by push and SMS.', tag: 'DONE' },
@@ -45,7 +48,7 @@ export default function DefaultAlert({ navigation, route }) {
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.heroIcon}>
-          <Feather name="alert-triangle" size={30} color={colors.ink} />
+          <Feather name="alert-triangle" size={30} color={colors.onGreen} />
         </View>
         <Text style={styles.title}>A member missed{'\n'}a contribution</Text>
         <Text style={styles.subtitle}>
@@ -54,10 +57,10 @@ export default function DefaultAlert({ navigation, route }) {
 
         {/* Summary */}
         <View style={styles.summaryCard}>
-          <SumRow label="Circle" value={circleName || 'Your circle'} bold />
-          <SumRow label="Member" value={memberName || 'A member'} avatar />
-          <SumRow label="Missed amount" value={`₦${nairaPlain(amount)}`} bold />
-          <SumRow label="Round" value={`#${round || '—'}${memberLimit ? ` of ${memberLimit}` : ''}`} bold last />
+          <SumRow label="Circle" value={circleName || 'Your circle'} bold styles={styles} colors={colors} />
+          <SumRow label="Member" value={memberName || 'A member'} avatar styles={styles} colors={colors} />
+          <SumRow label="Missed amount" value={`₦${nairaPlain(amount)}`} bold styles={styles} colors={colors} />
+          <SumRow label="Round" value={`#${round || '—'}${memberLimit ? ` of ${memberLimit}` : ''}`} bold last styles={styles} colors={colors} />
         </View>
 
         <Text style={styles.sectionTitle}>What we're doing</Text>
@@ -68,7 +71,7 @@ export default function DefaultAlert({ navigation, route }) {
                 styles.stepIcon,
                 s.tone === 'done' && { backgroundColor: '#22c55e' },
                 s.tone === 'active' && { backgroundColor: colors.amber },
-                s.tone === 'pending' && { backgroundColor: '#ededed' },
+                s.tone === 'pending' && { backgroundColor: colors.elev },
               ]}>
                 {s.icon
                   ? <Feather name={s.icon} size={13} color={s.tone === 'pending' ? colors.ink3 : '#fff'} />
@@ -81,12 +84,12 @@ export default function DefaultAlert({ navigation, route }) {
               <View style={[
                 styles.stepTag,
                 s.tone === 'done' && { backgroundColor: 'rgba(34,197,94,0.14)' },
-                s.tone === 'active' && { backgroundColor: '#fff3d6' },
+                s.tone === 'active' && { backgroundColor: colors.amberSub },
               ]}>
                 <Text style={[
                   styles.stepTagText,
-                  s.tone === 'done' && { color: '#1a7a4f' },
-                  s.tone === 'active' && { color: '#b45309' },
+                  s.tone === 'done' && { color: colors.posText },
+                  s.tone === 'active' && { color: colors.amberD },
                 ]}>{s.tag}</Text>
               </View>
             </View>
@@ -95,7 +98,7 @@ export default function DefaultAlert({ navigation, route }) {
 
         {/* Safe banner */}
         <View style={styles.safeBanner}>
-          <View style={styles.safeIcon}><Feather name="shield" size={15} color="#1a7a4f" /></View>
+          <View style={styles.safeIcon}><Feather name="shield" size={15} color={colors.posText} /></View>
           <View style={{ flex: 1 }}>
             <Text style={styles.safeTitle}>Your payout is safe</Text>
             <Text style={styles.safeBody}>
@@ -115,7 +118,7 @@ export default function DefaultAlert({ navigation, route }) {
   );
 }
 
-function SumRow({ label, value, bold, avatar, last }) {
+function SumRow({ label, value, bold, avatar, last, styles, colors }) {
   return (
     <View style={[styles.sumRow, !last && styles.sumRowBorder]}>
       <Text style={styles.sumLabel}>{label}</Text>
@@ -131,22 +134,23 @@ function SumRow({ label, value, bold, avatar, last }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
 
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12 },
-  hBtn: { width: 35, height: 35, borderRadius: 11, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS, alignItems: 'center', justifyContent: 'center' },
+  hBtn: { width: 35, height: 35, borderRadius: 11, backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS, alignItems: 'center', justifyContent: 'center' },
   hTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
 
   content: { paddingHorizontal: 20 },
 
+  // Hero uses amber bg — icon on amber is '#fff' which is fine in both modes
   heroIcon: { alignSelf: 'center', width: 64, height: 64, borderRadius: 18, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center', marginTop: 12, marginBottom: 16 },
   title: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink, textAlign: 'center', marginBottom: 8, lineHeight: 28 },
   subtitle: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2, textAlign: 'center', lineHeight: 20, marginBottom: 18, paddingHorizontal: 12 },
 
-  summaryCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 0.5, borderColor: colors.borderS, paddingHorizontal: 14, marginBottom: 22 },
+  summaryCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: colors.hairline, borderColor: colors.borderS, paddingHorizontal: 14, marginBottom: 22 },
   sumRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14 },
-  sumRowBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.borderS },
+  sumRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS },
   sumLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
   sumRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sumValue: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink },
@@ -155,23 +159,24 @@ const styles = StyleSheet.create({
 
   sectionTitle: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, marginBottom: 10 },
 
-  stepsCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 0.5, borderColor: colors.borderS, paddingHorizontal: 14, marginBottom: 16 },
+  stepsCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: colors.hairline, borderColor: colors.borderS, paddingHorizontal: 14, marginBottom: 16 },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 14 },
-  stepBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.borderS },
+  stepBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS },
   stepIcon: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   stepIconNum: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink3 },
   stepTitle: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink, marginBottom: 2 },
   stepBody: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3, lineHeight: 17 },
-  stepTag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: '#ededed' },
+  stepTag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: colors.elev },
   stepTagText: { fontFamily: fonts.bodyBold, fontSize: 9, color: colors.ink3, letterSpacing: 0.4 },
 
-  safeBanner: { flexDirection: 'row', gap: 10, backgroundColor: 'rgba(116,255,94,0.10)', borderWidth: 0.5, borderColor: 'rgba(116,255,94,0.25)', borderRadius: 14, padding: 14, marginBottom: 22 },
+  safeBanner: { flexDirection: 'row', gap: 10, backgroundColor: 'rgba(116,255,94,0.10)', borderWidth: colors.hairline, borderColor: 'rgba(116,255,94,0.25)', borderRadius: 14, padding: 14, marginBottom: 22 },
   safeIcon: { width: 30, height: 30, borderRadius: 9, backgroundColor: 'rgba(116,255,94,0.2)', alignItems: 'center', justifyContent: 'center' },
   safeTitle: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink, marginBottom: 2 },
   safeBody: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, lineHeight: 17 },
 
   primaryBtn: { height: 54, borderRadius: 16, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  primaryBtnText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  // Text on green button — must use onGreen
+  primaryBtnText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen },
   linkBtn: { height: 44, alignItems: 'center', justifyContent: 'center' },
   linkBtnText: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink2 },
 });

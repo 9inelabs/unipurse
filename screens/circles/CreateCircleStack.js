@@ -6,7 +6,7 @@ import ContributionAmountScreen from './ContributionAmountScreen';
 import ProtectionPolicyScreen from './ProtectionPolicyScreen';
 import InviteMembersScreen from './InviteMembersScreen';
 import CircleLiveScreen from './CircleLiveScreen';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeProvider';
 
 const Stack = createNativeStackNavigator();
 
@@ -18,6 +18,7 @@ const Stack = createNativeStackNavigator();
 //
 // The NewCircleProvider keeps the in-progress draft alive across all 5 steps.
 export default function CreateCircleStack() {
+  const { colors } = useTheme();
   return (
     <NewCircleProvider>
       <Stack.Navigator

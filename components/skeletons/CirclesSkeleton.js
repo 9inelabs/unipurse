@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Skeleton from '../Skeleton';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeProvider';
 
 /**
  * Skeleton for the Circles tab. Mirrors header → summary card → filter pills →
@@ -9,6 +10,9 @@ import { colors } from '../../theme/colors';
  * screen uses so the spacing is identical.
  */
 export default function CirclesSkeleton() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
@@ -38,14 +42,14 @@ export default function CirclesSkeleton() {
 
         {/* Three circle cards */}
         {[0, 1, 2].map((i) => (
-          <CircleCardSkeleton key={i} />
+          <CircleCardSkeleton key={i} colors={colors} styles={styles} />
         ))}
       </View>
     </SafeAreaView>
   );
 }
 
-function CircleCardSkeleton() {
+function CircleCardSkeleton({ colors, styles }) {
   return (
     <View style={styles.card}>
       {/* Top row: avatar + name + meta */}
@@ -100,7 +104,7 @@ function CircleCardSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row',
@@ -123,7 +127,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: 12,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.border,
     padding: 10,
     marginBottom: 8,
@@ -135,7 +139,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   statsBox: {
-    backgroundColor: '#f2f2f2',
+    backgroundColor: colors.elev,
     borderRadius: 12,
     padding: 10,
     flexDirection: 'row',

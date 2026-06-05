@@ -3,6 +3,7 @@
 // Alert.alert system dialog with a designed card that carries the
 // UniPurse brand.
 
+import { useMemo } from 'react';
 import {
   Modal,
   View,
@@ -13,7 +14,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 export default function PremiumConfirmModal({
@@ -31,8 +32,11 @@ export default function PremiumConfirmModal({
   loading = false,
   onConfirm,
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const resolvedIconBg = iconBg || 'rgba(116, 255, 94, 0.18)';
-  const resolvedIconColor = iconColor || '#1a7a4f';
+  const resolvedIconColor = iconColor || colors.posText;
 
   return (
     <Modal
@@ -116,7 +120,7 @@ export default function PremiumConfirmModal({
             >
               {loading ? (
                 <ActivityIndicator
-                  color={confirmTone === 'danger' ? '#fff' : colors.ink}
+                  color={confirmTone === 'danger' ? '#fff' : colors.onGreen}
                   size="small"
                 />
               ) : (
@@ -125,7 +129,7 @@ export default function PremiumConfirmModal({
                     styles.btnText,
                     confirmTone === 'danger'
                       ? { color: '#fff' }
-                      : { color: colors.ink },
+                      : { color: colors.onGreen },
                   ]}
                 >
                   {confirmLabel}
@@ -139,7 +143,7 @@ export default function PremiumConfirmModal({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
@@ -147,14 +151,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 24,
     padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.25,
-    shadowRadius: 24,
-    elevation: 12,
   },
 
   brandRow: {
@@ -203,7 +202,7 @@ const styles = StyleSheet.create({
   },
 
   rowsBox: {
-    backgroundColor: '#f7f7f7',
+    backgroundColor: colors.elev,
     borderRadius: 14,
     paddingHorizontal: 14,
     marginBottom: 20,
@@ -231,7 +230,7 @@ const styles = StyleSheet.create({
   rowValueEmph: {
     fontFamily: fonts.heading,
     fontSize: 18,
-    color: '#1a7a4f',
+    color: colors.posText,
     letterSpacing: -0.3,
   },
 
@@ -247,7 +246,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnSecondary: {
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.elev,
   },
   btnSecondaryText: {
     fontFamily: fonts.bodyBold,

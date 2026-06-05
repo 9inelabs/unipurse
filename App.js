@@ -6,7 +6,10 @@ import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Sentry from '@sentry/react-native';
 
+import { useEffect } from 'react';
 import { usePushNotifications } from './lib/push';
+import { ThemeProvider, useTheme, navigationTheme } from './theme/ThemeProvider';
+import { applySystemNavBar } from './lib/systemNavBar';
 
 // Automatic crash / error reporting. DSN is public-safe; the source-map upload
 // auth token is provided by the build environment (SENTRY_AUTH_TOKEN), never here.
@@ -123,6 +126,31 @@ import CircleInsuranceDetail from './screens/CircleInsuranceDetail';
 const Stack = createNativeStackNavigator();
 
 function App() {
+  // Register device push tokens + route notification taps. Uses the nav ref so
+  // a tap can navigate even when triggered from a cold/background launch.
+  const navigationRef = useNavigationContainerRef();
+  usePushNotifications(navigationRef);
+
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+      <AppConfigProvider>
+      <ToastProvider>
+        <Root navigationRef={navigationRef} />
+      </ToastProvider>
+      </AppConfigProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+// Root sits BELOW ThemeProvider so it can read the active palette. It owns the
+// font gate, the system nav-bar theming, and the navigator. Setting the nav
+// theme background + per-screen contentStyle + the font-gate background all to
+// colors.bg is what kills the white flash on transitions in dark mode.
+function Root({ navigationRef }) {
+  const { colors, isDark } = useTheme();
+
   const [fontsLoaded] = useFonts({
     SpaceGrotesk_500Medium,
     SpaceGrotesk_700Bold,
@@ -137,30 +165,24 @@ function App() {
     JetBrainsMono_700Bold,
   });
 
-  // Register device push tokens + route notification taps. Uses the nav ref so
-  // a tap can navigate even when triggered from a cold/background launch.
-  const navigationRef = useNavigationContainerRef();
-  usePushNotifications(navigationRef);
+  // Theme the Android system nav bar whenever the theme changes. Guarded —
+  // no-ops until the next build includes expo-navigation-bar.
+  useEffect(() => { applySystemNavBar(colors, isDark); }, [colors, isDark]);
 
-  // The intro animation now decides where to go (PinLogin / Login / Onboarding),
-  // so App.js no longer needs to pre-check auth — it just waits for fonts.
   if (!fontsLoaded) {
-    return <View style={{ flex: 1, backgroundColor: '#fafafa' }} />;
+    return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   }
 
   return (
-    <SafeAreaProvider>
-      <AppConfigProvider>
-      <ToastProvider>
-        {/* Status bar: dark icons (time/wifi/battery in black) for the
-            light cream/white app background. translucent=true lets the
-            app draw behind it without painting over the icons. */}
-        <StatusBar style="dark" translucent backgroundColor="transparent" />
-        <AppGate>
-        <NavigationContainer ref={navigationRef}>
+    <>
+      {/* Status bar adapts to the active theme (dark icons on light bg, and
+          light icons on the dark bg). */}
+      <ThemedStatusBar />
+      <AppGate>
+        <NavigationContainer ref={navigationRef} theme={navigationTheme(colors, isDark)}>
         <Stack.Navigator
           initialRouteName="IntroAnimation"
-          screenOptions={{ headerShown: false }}
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}
         >
           <Stack.Screen name="IntroAnimation" component={IntroAnimation} />
           <Stack.Screen name="Onboarding" component={OnboardingScreen} />
@@ -226,12 +248,16 @@ function App() {
           />
           <Stack.Screen name="AssignPayoutOrder" component={AssignPayoutOrder} />
         </Stack.Navigator>
-      </NavigationContainer>
-        </AppGate>
-      </ToastProvider>
-      </AppConfigProvider>
-    </SafeAreaProvider>
+        </NavigationContainer>
+      </AppGate>
+    </>
   );
+}
+
+// Status bar that flips its icon color with the theme.
+function ThemedStatusBar() {
+  const { isDark } = useTheme();
+  return <StatusBar style={isDark ? 'light' : 'dark'} translucent backgroundColor="transparent" />;
 }
 
 export default Sentry.wrap(App);

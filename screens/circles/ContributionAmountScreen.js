@@ -23,7 +23,7 @@ import {
   QUICK_AMOUNTS,
   REMINDER_OPTIONS,
 } from './constants';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeProvider';
 import { fonts } from '../../theme/fonts';
 
 function formatStartDate(d) {
@@ -35,6 +35,8 @@ function formatStartDate(d) {
 }
 
 export default function ContributionAmountScreen({ navigation }) {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { draft, update, calc } = useNewCircle();
   const [editingAmount, setEditingAmount] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -162,13 +164,15 @@ export default function ContributionAmountScreen({ navigation }) {
               style={[styles.stepperBtn, { backgroundColor: colors.green }]}
               accessibilityLabel="Increase members"
             >
-              <Feather name="plus" size={14} color={colors.ink} />
+              <Feather name="plus" size={14} color={colors.onGreen} />
             </TouchableOpacity>
           </View>
         </View>
 
         {/* Live Calculation card */}
         <LiveCalcCard
+          colors={colors}
+          isDark={isDark}
           contributionAmount={draft.contributionAmount}
           insuranceCut={calc.insuranceCut}
           debitPerMember={calc.debitPerMember}
@@ -195,6 +199,8 @@ export default function ContributionAmountScreen({ navigation }) {
           label="Payout Day"
           selected={draft.payoutDay}
           onSelect={(d) => update({ payoutDay: d })}
+          colors={colors}
+          styles={styles}
         />
 
         {/* Reminders */}
@@ -277,10 +283,10 @@ export default function ContributionAmountScreen({ navigation }) {
 }
 
 /* --------------------------------------------------------------------- */
-/* Subcomponents                                                         */
+/* Subcomponents                                                          */
 /* --------------------------------------------------------------------- */
 
-function DayPicker({ label, selected, onSelect }) {
+function DayPicker({ label, selected, onSelect, colors, styles }) {
   return (
     <View style={styles.fieldBlock}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -294,7 +300,9 @@ function DayPicker({ label, selected, onSelect }) {
               activeOpacity={0.8}
               style={[styles.dayBox, isSelected && styles.dayBoxSelected]}
             >
-              <Text style={styles.dayText}>{day.short}</Text>
+              <Text style={[styles.dayText, isSelected && styles.dayTextSelected]}>
+                {day.short}
+              </Text>
             </TouchableOpacity>
           );
         })}
@@ -304,6 +312,8 @@ function DayPicker({ label, selected, onSelect }) {
 }
 
 function LiveCalcCard({
+  colors,
+  isDark,
   contributionAmount,
   insuranceCut,
   debitPerMember,
@@ -311,9 +321,10 @@ function LiveCalcCard({
   serviceFee,
   netPayout,
 }) {
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <LinearGradient
-      colors={['rgba(255,255,255,0)', colors.greenSub]}
+      colors={isDark ? ['#15231a', colors.surface] : ['rgba(255,255,255,0)', colors.greenSub]}
       locations={[0.066, 0.871]}
       start={{ x: 1, y: 0.2 }}
       end={{ x: 0, y: 1 }}
@@ -332,14 +343,18 @@ function LiveCalcCard({
       </View>
 
       <View style={{ marginTop: 5 }}>
-        <CalcRow label="Contribution per member" value={formatNaira(contributionAmount)} />
+        <CalcRow colors={colors} styles={styles} label="Contribution per member" value={formatNaira(contributionAmount)} />
         <CalcRow
+          colors={colors}
+          styles={styles}
           label="Insurance pool (10%)"
           value={formatNaira(insuranceCut, { negative: true })}
         />
-        <CalcRow label="Actual contribution per member" value={formatNaira(debitPerMember)} />
-        <CalcRow label="Total pool per round" value={formatNaira(poolPerRound)} />
+        <CalcRow colors={colors} styles={styles} label="Actual contribution per member" value={formatNaira(debitPerMember)} />
+        <CalcRow colors={colors} styles={styles} label="Total pool per round" value={formatNaira(poolPerRound)} />
         <CalcRow
+          colors={colors}
+          styles={styles}
           label="Service fee on payout (2%)"
           value={formatNaira(serviceFee, { negative: true })}
           dashed
@@ -353,7 +368,7 @@ function LiveCalcCard({
   );
 }
 
-function CalcRow({ label, value, dashed = false }) {
+function CalcRow({ label, value, dashed = false, styles }) {
   return (
     <View style={[styles.calcRow, dashed && styles.calcRowDashed]}>
       <Text style={styles.calcRowLabel}>{label}</Text>
@@ -362,7 +377,7 @@ function CalcRow({ label, value, dashed = false }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   headerWrap: { paddingHorizontal: 20, paddingTop: 8 },
   scroll: { flex: 1 },
@@ -412,7 +427,7 @@ const styles = StyleSheet.create({
     height: 26,
     paddingHorizontal: 10,
     borderRadius: 24,
-    borderWidth: 0.3,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
     backgroundColor: colors.surface,
     alignItems: 'center',
@@ -436,7 +451,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
     flexDirection: 'row',
     alignItems: 'center',
@@ -455,7 +470,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.ink2,
   },
-  cadenceTextSelected: { color: colors.ink },
+  cadenceTextSelected: { color: colors.onGreen },
 
   /* Members */
   membersCard: {
@@ -463,7 +478,7 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 0.3,
+    borderWidth: colors.hairline,
     borderColor: colors.border,
     flexDirection: 'row',
     alignItems: 'center',
@@ -509,7 +524,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     padding: 15,
     borderRadius: 30,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.greenD,
   },
   calcHeader: {
@@ -551,7 +566,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   calcRowDashed: {
-    borderBottomWidth: 0.5,
+    borderBottomWidth: colors.hairline,
     borderBottomColor: colors.ink3,
     borderStyle: 'dashed',
   },
@@ -597,7 +612,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
     flexDirection: 'row',
     alignItems: 'center',
@@ -630,6 +645,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.ink,
   },
+  dayTextSelected: { color: colors.onGreen },
 
   /* Reminders */
   reminderRow: {
@@ -650,7 +666,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: colors.ink2,
   },
-  reminderTextSelected: { color: colors.ink },
+  reminderTextSelected: { color: colors.onGreen },
 
   cta: { marginTop: 28 },
 
@@ -675,7 +691,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 8,
-    borderBottomWidth: 0.5,
+    borderBottomWidth: colors.hairline,
     borderBottomColor: colors.border,
   },
   modalDoneText: {

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, TextInput, ScrollView,
   ActivityIndicator, Image,
@@ -8,22 +8,25 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
-function statusMeta(row) {
+function statusMeta(row, colors) {
   // Joinable only when forming AND has an open slot.
   const full = (row.member_count || 0) >= (row.member_limit || 0);
-  if (row.is_member) return { kind: 'member', label: 'You\u2019re in', color: '#1a7a4f' };
+  if (row.is_member) return { kind: 'member', label: 'You’re in', color: colors.posText };
   if (row.status === 'forming' && !full) {
     const left = (row.member_limit || 0) - (row.member_count || 0);
-    return { kind: 'joinable', label: `${left} slot${left === 1 ? '' : 's'} left`, color: '#1a7a4f' };
+    return { kind: 'joinable', label: `${left} slot${left === 1 ? '' : 's'} left`, color: colors.posText };
   }
   if (full && row.status === 'forming') return { kind: 'full', label: 'Full', color: colors.ink3 };
   return { kind: 'started', label: 'Started', color: colors.ink3 };
 }
 
 export default function CircleSearch({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -57,7 +60,7 @@ export default function CircleSearch({ navigation }) {
   };
 
   const handleOpen = (row) => {
-    const meta = statusMeta(row);
+    const meta = statusMeta(row, colors);
     if (meta.kind === 'member') {
       navigation.navigate('CircleDetail', { circleId: row.id });
     } else if (meta.kind === 'joinable') {
@@ -129,7 +132,7 @@ export default function CircleSearch({ navigation }) {
         {!loading && searched && results.length === 0 && query.trim().length >= 2 && (
           <View style={styles.hintWrap}>
             <Feather name="slash" size={26} color={colors.ink3} />
-            <Text style={styles.hintText}>No circles match “{query.trim()}”.</Text>
+            <Text style={styles.hintText}>No circles match "{query.trim()}".</Text>
           </View>
         )}
 
@@ -137,7 +140,7 @@ export default function CircleSearch({ navigation }) {
           <>
             <Text style={styles.sectionLabel}>YOUR CIRCLES</Text>
             {mine.map(row => (
-              <ResultRow key={row.id} row={row} onPress={() => handleOpen(row)} />
+              <ResultRow key={row.id} row={row} onPress={() => handleOpen(row)} colors={colors} styles={styles} />
             ))}
           </>
         )}
@@ -148,7 +151,7 @@ export default function CircleSearch({ navigation }) {
               OTHER CIRCLES
             </Text>
             {others.map(row => (
-              <ResultRow key={row.id} row={row} onPress={() => handleOpen(row)} />
+              <ResultRow key={row.id} row={row} onPress={() => handleOpen(row)} colors={colors} styles={styles} />
             ))}
           </>
         )}
@@ -157,8 +160,8 @@ export default function CircleSearch({ navigation }) {
   );
 }
 
-function ResultRow({ row, onPress }) {
-  const meta = statusMeta(row);
+function ResultRow({ row, onPress, colors, styles }) {
+  const meta = statusMeta(row, colors);
   return (
     <Pressable
       onPress={onPress}
@@ -185,7 +188,11 @@ function ResultRow({ row, onPress }) {
       </View>
 
       <View style={styles.rightCol}>
-        <View style={[styles.statusPill, meta.kind === 'joinable' && styles.statusPillJoin, meta.kind === 'member' && styles.statusPillMember]}>
+        <View style={[
+          styles.statusPill,
+          meta.kind === 'joinable' && styles.statusPillJoin,
+          meta.kind === 'member' && styles.statusPillMember,
+        ]}>
           <Text style={[styles.statusPillText, { color: meta.color }]}>{meta.label}</Text>
         </View>
         <Feather name="chevron-right" size={16} color={colors.ink3} />
@@ -194,7 +201,7 @@ function ResultRow({ row, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
 
   header: {
@@ -203,7 +210,7 @@ const styles = StyleSheet.create({
   },
   iconBtn: {
     width: 36, height: 36, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
@@ -212,7 +219,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 20, marginBottom: 8,
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingHorizontal: 14, height: 46, borderRadius: 14,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   searchInput: {
     flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, paddingVertical: 0,
@@ -232,7 +239,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingVertical: 12, paddingHorizontal: 12, marginBottom: 8,
     borderRadius: 16, backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   avatar: { width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   avatarImg: { width: 44, height: 44, borderRadius: 13 },
@@ -242,9 +249,9 @@ const styles = StyleSheet.create({
   rightCol: { alignItems: 'flex-end', gap: 6 },
   statusPill: {
     paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8,
-    backgroundColor: '#ededed',
+    backgroundColor: colors.elev,
   },
-  statusPillJoin: { backgroundColor: 'rgba(116,255,94,0.16)' },
-  statusPillMember: { backgroundColor: 'rgba(116,255,94,0.16)' },
+  statusPillJoin: { backgroundColor: colors.greenSub },
+  statusPillMember: { backgroundColor: colors.greenSub },
   statusPillText: { fontFamily: fonts.bodyBold, fontSize: 10, letterSpacing: 0.3 },
 });

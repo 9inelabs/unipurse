@@ -1,11 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 /* Full datetime, e.g. "3 June 2026 · 14:08" */
 function formatStamp(iso) {
@@ -17,6 +17,8 @@ function formatStamp(iso) {
 }
 
 export default function NotificationDetail({ route, navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const n = route.params?.notification || {};
 
   // Defensive read-mark: the list already marks read before navigating here,
@@ -74,7 +76,7 @@ export default function NotificationDetail({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
 
   header: {
@@ -83,7 +85,7 @@ const styles = StyleSheet.create({
   },
   iconBtn: {
     width: 36, height: 36, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
@@ -92,7 +94,7 @@ const styles = StyleSheet.create({
 
   logoTile: {
     width: 72, height: 72, borderRadius: 20,
-    backgroundColor: colors.greenSub, borderWidth: 0.5, borderColor: colors.greenB,
+    backgroundColor: colors.greenSub, borderWidth: colors.hairline, borderColor: colors.greenB,
     alignItems: 'center', justifyContent: 'center',
   },
   logoMark: { width: 48, height: 48 },
@@ -100,7 +102,7 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     marginTop: 16, paddingHorizontal: 10, height: 26, borderRadius: 13,
-    backgroundColor: colors.greenSub, borderWidth: 0.5, borderColor: colors.greenB,
+    backgroundColor: colors.greenSub, borderWidth: colors.hairline, borderColor: colors.greenB,
   },
   badgeText: { fontFamily: fonts.bodySemiBold, fontSize: 11, color: colors.greenD },
 

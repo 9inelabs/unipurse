@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert,
 } from 'react-native';
@@ -6,7 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Feather } from '@expo/vector-icons';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 const RECOVERY_FEE_RATE = 0.10;
@@ -29,6 +29,9 @@ const STEPS = [
 export default function RecoveryNotice({ navigation, route }) {
   const { contributionId, circleId } = route.params || {};
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
 
@@ -57,7 +60,7 @@ export default function RecoveryNotice({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.center}><ActivityIndicator color={colors.green} /></View>
       </SafeAreaView>
     );
@@ -65,7 +68,7 @@ export default function RecoveryNotice({ navigation, route }) {
   if (!data) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.center}><Text style={styles.muted}>Details not found.</Text></View>
       </SafeAreaView>
     );
@@ -81,7 +84,7 @@ export default function RecoveryNotice({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <Header onBack={() => navigation.goBack()} />
+      <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.heroIcon}>
@@ -143,7 +146,7 @@ export default function RecoveryNotice({ navigation, route }) {
   );
 }
 
-function Header({ onBack }) {
+function Header({ onBack, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.hBtn}>
@@ -155,50 +158,51 @@ function Header({ onBack }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   muted: { fontFamily: fonts.bodyMedium, color: colors.ink2 },
 
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12 },
-  hBtn: { width: 35, height: 35, borderRadius: 11, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS, alignItems: 'center', justifyContent: 'center' },
+  hBtn: { width: 35, height: 35, borderRadius: 11, backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS, alignItems: 'center', justifyContent: 'center' },
   hTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
 
   content: { paddingHorizontal: 20, alignItems: 'stretch' },
 
-  heroIcon: { alignSelf: 'center', width: 64, height: 64, borderRadius: 18, backgroundColor: '#ef4444', alignItems: 'center', justifyContent: 'center', marginTop: 12, marginBottom: 16 },
+  heroIcon: { alignSelf: 'center', width: 64, height: 64, borderRadius: 18, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', marginTop: 12, marginBottom: 16 },
   title: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink, textAlign: 'center', marginBottom: 8 },
   subtitle: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2, textAlign: 'center', lineHeight: 20, marginBottom: 18, paddingHorizontal: 8 },
 
-  summaryCard: { borderWidth: 0.5, borderColor: colors.borderS, borderRadius: 14, padding: 14, backgroundColor: colors.surface, marginBottom: 20 },
+  summaryCard: { borderWidth: colors.hairline, borderColor: colors.borderS, borderRadius: 14, padding: 14, backgroundColor: colors.surface, marginBottom: 20 },
   summaryText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink, lineHeight: 20 },
   summaryBold: { fontFamily: fonts.bodyBold },
 
   sectionTitle: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, marginBottom: 10 },
 
-  stepsCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 0.5, borderColor: colors.borderS, paddingHorizontal: 14, marginBottom: 22 },
+  stepsCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: colors.hairline, borderColor: colors.borderS, paddingHorizontal: 14, marginBottom: 22 },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 14 },
-  stepBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.borderS },
-  stepNum: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#ededed', alignItems: 'center', justifyContent: 'center' },
+  stepBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS },
+  stepNum: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.elev, alignItems: 'center', justifyContent: 'center' },
+  // Active step uses amber background — text must use onGreen equivalent (here ink is fine, amber is dark enough in both themes)
   stepNumActive: { backgroundColor: colors.amber },
   stepNumText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink3 },
-  stepNumTextActive: { color: colors.ink },
+  stepNumTextActive: { color: colors.onGreen },
   stepTitle: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink, marginBottom: 2 },
   stepBody: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3, lineHeight: 17 },
-  stepTag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: '#ededed' },
-  stepTagActive: { backgroundColor: '#fff3d6' },
+  stepTag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: colors.elev },
+  stepTagActive: { backgroundColor: colors.amberSub },
   stepTagText: { fontFamily: fonts.bodyBold, fontSize: 9, color: colors.ink3, letterSpacing: 0.4 },
-  stepTagTextActive: { color: '#b45309' },
+  stepTagTextActive: { color: colors.amberD },
 
-  amountCard: { borderWidth: 0.5, borderColor: '#f0c9c9', borderRadius: 16, overflow: 'hidden', marginBottom: 20 },
-  amountRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 13, backgroundColor: 'rgba(239,68,68,0.04)' },
-  amountRowBorder: { borderTopWidth: 0.5, borderTopColor: '#f0c9c9' },
+  amountCard: { borderWidth: colors.hairline, borderColor: colors.redB, borderRadius: 16, overflow: 'hidden', marginBottom: 20 },
+  amountRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 13, backgroundColor: colors.redSub },
+  amountRowBorder: { borderTopWidth: colors.hairline, borderTopColor: colors.redB },
   amountLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
   amountValue: { fontFamily: fonts.monoMedium, fontSize: 13, color: colors.ink },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14, backgroundColor: 'rgba(239,68,68,0.10)' },
+  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14, backgroundColor: colors.redSub },
   totalLabel: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
-  totalValue: { fontFamily: fonts.monoBold, fontSize: 18, color: '#dc2626' },
+  totalValue: { fontFamily: fonts.monoBold, fontSize: 18, color: colors.redD },
 
-  payBtn: { height: 54, borderRadius: 16, backgroundColor: '#ef4444', alignItems: 'center', justifyContent: 'center' },
+  payBtn: { height: 54, borderRadius: 16, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   payBtnText: { fontFamily: fonts.bodyBold, fontSize: 16, color: '#fff' },
 });

@@ -7,7 +7,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
@@ -53,6 +53,9 @@ function getInitials(name) {
 /* ───────────────────────────── screen ───────────────────────────── */
 
 export default function CircleChats({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -252,7 +255,7 @@ export default function CircleChats({ navigation }) {
             hitSlop={8}
             style={({ pressed }) => [styles.markReadBtn, pressed && { opacity: 0.7 }]}
           >
-            <Feather name="check-circle" size={13} color="#1a7a4f" />
+            <Feather name="check-circle" size={13} color={colors.posText} />
             <Text style={styles.markReadText}>Mark all read</Text>
           </Pressable>
         )}
@@ -277,8 +280,8 @@ export default function CircleChats({ navigation }) {
 
       {/* Filter pills */}
       <View style={styles.filterRow}>
-        <FilterPill label="All" count={rows.length} active={filter === 'all'} onPress={() => setFilter('all')} />
-        <FilterPill label="Unread" count={totalUnread} active={filter === 'unread'} onPress={() => setFilter('unread')} />
+        <FilterPill label="All" count={rows.length} active={filter === 'all'} onPress={() => setFilter('all')} colors={colors} styles={styles} />
+        <FilterPill label="Unread" count={totalUnread} active={filter === 'unread'} onPress={() => setFilter('unread')} colors={colors} styles={styles} />
       </View>
 
       <ScrollView
@@ -310,6 +313,8 @@ export default function CircleChats({ navigation }) {
           <ChatRow
             key={row.id}
             row={row}
+            colors={colors}
+            styles={styles}
             onPress={() =>
               navigation.navigate('ChatDetail', {
                 circleId: row.id,
@@ -326,7 +331,7 @@ export default function CircleChats({ navigation }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function FilterPill({ label, count, active, onPress }) {
+function FilterPill({ label, count, active, onPress, colors, styles }) {
   return (
     <Pressable
       onPress={onPress}
@@ -342,7 +347,7 @@ function FilterPill({ label, count, active, onPress }) {
   );
 }
 
-function ChatRow({ row, onPress }) {
+function ChatRow({ row, onPress, colors, styles }) {
   const hasUnread = row.unread > 0;
   const tint = tintForId(row.id);
   return (
@@ -402,7 +407,7 @@ function ChatRow({ row, onPress }) {
 
 const AV = 46; // avatar size
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
 
   header: {
@@ -412,7 +417,7 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 38, height: 38, borderRadius: 13,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink, letterSpacing: -0.5 },
@@ -423,10 +428,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 11, paddingVertical: 7, borderRadius: 9,
     backgroundColor: 'rgba(116,255,94,0.12)',
-    borderWidth: 0.5, borderColor: 'rgba(26,122,79,0.20)',
+    borderWidth: colors.hairline, borderColor: 'rgba(26,122,79,0.20)',
   },
   markReadText: {
-    fontFamily: fonts.bodyBold, fontSize: 11.5, color: '#1a7a4f', letterSpacing: -0.1,
+    fontFamily: fonts.bodyBold, fontSize: 11.5, color: colors.posText, letterSpacing: -0.1,
   },
 
   searchWrap: {
@@ -434,7 +439,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingHorizontal: 14, height: 46, borderRadius: 14,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   searchInput: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, paddingVertical: 0 },
 
@@ -442,15 +447,15 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 16, height: 34, borderRadius: 17,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   pillActive: { backgroundColor: colors.green, borderColor: colors.green },
   pillText: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink2 },
-  pillTextActive: { color: colors.ink },
-  pillCount: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: '#e3e3e3', alignItems: 'center', justifyContent: 'center' },
+  pillTextActive: { color: colors.onGreen },
+  pillCount: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: colors.elev, alignItems: 'center', justifyContent: 'center' },
   pillCountActive: { backgroundColor: 'rgba(0,0,0,0.18)' },
   pillCountText: { fontFamily: fonts.bodyBold, fontSize: 10, color: colors.ink2 },
-  pillCountTextActive: { color: colors.ink },
+  pillCountTextActive: { color: colors.onGreen },
 
   // single surface card holding all rows = cleaner, more "list" than floating cards
   listContent: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 28, flexGrow: 1 },
@@ -458,7 +463,7 @@ const styles = StyleSheet.create({
   emptyWrap: { alignItems: 'center', justifyContent: 'center', paddingTop: 90, gap: 8 },
   emptyIcon: {
     width: 60, height: 60, borderRadius: 20, marginBottom: 6,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   emptyTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
@@ -482,7 +487,7 @@ const styles = StyleSheet.create({
   line1: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   name: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
   time: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
-  timeUnread: { fontFamily: fonts.bodyBold, color: '#1a7a4f' },
+  timeUnread: { fontFamily: fonts.bodyBold, color: colors.posText },
 
   line2: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   preview: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink3 },
@@ -491,12 +496,13 @@ const styles = StyleSheet.create({
 
   unreadBadge: {
     minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6,
-    backgroundColor: '#74ff5e', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center',
   },
-  unreadText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink },
+  // Text on green badge — must use onGreen
+  unreadText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.onGreen },
 
   line3: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   meta: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
   metaDivider: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.ink3, marginHorizontal: 3 },
-  metaActive: { color: '#1a7a4f', fontFamily: fonts.bodySemiBold },
+  metaActive: { color: colors.posText, fontFamily: fonts.bodySemiBold },
 });

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { NIGERIAN_BANKS, shortBankLabel } from '../data/nigerianBanks';
@@ -22,6 +22,9 @@ import { fetchPaystackBanks } from '../lib/paystack';
 import { supabase } from '../lib/supabase';
 
 export default function LinkBankScreen({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [bank, setBank] = useState(null);
   const [accountNumber, setAccountNumber] = useState('');
   const [resolvedName, setResolvedName] = useState(null);
@@ -281,7 +284,7 @@ export default function LinkBankScreen({ navigation }) {
             ]}
           >
             {confirmed && (
-              <Feather name="check" size={14} color={colors.ink} />
+              <Feather name="check" size={14} color={colors.onGreen} />
             )}
           </View>
           <Text style={styles.checkboxLabel}>
@@ -316,6 +319,9 @@ export default function LinkBankScreen({ navigation }) {
 }
 
 function BankPickerModal({ visible, banks, banksLoading, onClose, onSelect, selectedCode }) {
+  const { colors } = useTheme();
+  const modalStyles = useMemo(() => makeModalStyles(colors), [colors]);
+
   const [query, setQuery] = useState('');
   const [kbHeight, setKbHeight] = useState(0);
 
@@ -407,7 +413,7 @@ function BankPickerModal({ visible, banks, banksLoading, onClose, onSelect, sele
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
@@ -450,7 +456,7 @@ const styles = StyleSheet.create({
   saveErrorText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.red, textAlign: 'center', marginTop: 12 },
 });
 
-const modalStyles = StyleSheet.create({
+const makeModalStyles = (colors) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '85%', paddingHorizontal: 20, paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 12 },

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator,
 } from 'react-native';
@@ -7,7 +7,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { useProfile } from '../lib/useProfile';
 import { useToast } from '../components/Toast';
@@ -23,6 +23,9 @@ function formatNaira(n) {
 /* ─────────────────────────── screen ─────────────────────────── */
 
 export default function VerificationStatus({ navigation }) {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+
   const { profile, isLoading } = useProfile();
   const { show: showToast } = useToast();
 
@@ -102,7 +105,7 @@ export default function VerificationStatus({ navigation }) {
         {/* Hero card — soft tinted background, no gradient, matches Figma */}
         <View style={styles.heroCard}>
           <View style={styles.heroIconWrap}>
-            <Feather name="shield" size={18} color="#1a7a4f" />
+            <Feather name="shield" size={18} color={colors.posText} />
           </View>
           <View style={styles.heroTextBlock}>
             <Text style={styles.heroTier}>{heroTierLabel}</Text>
@@ -139,7 +142,7 @@ export default function VerificationStatus({ navigation }) {
             <Text style={styles.tierTitle}>Tier 1 — Basic</Text>
             {tier >= 1 ? (
               <View style={styles.donePill}>
-                <Feather name="check" size={10} color="#1a7a4f" />
+                <Feather name="check" size={10} color={colors.posText} />
                 <Text style={styles.donePillText}>Done</Text>
               </View>
             ) : (
@@ -167,7 +170,7 @@ export default function VerificationStatus({ navigation }) {
             <Text style={styles.tierTitle}>Tier 2 — Full KYC</Text>
             {isTier2 ? (
               <View style={styles.donePill}>
-                <Feather name="check" size={10} color="#1a7a4f" />
+                <Feather name="check" size={10} color={colors.posText} />
                 <Text style={styles.donePillText}>Done</Text>
               </View>
             ) : (
@@ -215,7 +218,7 @@ export default function VerificationStatus({ navigation }) {
 
         {/* Unlock info card */}
         <View style={styles.infoCard}>
-          <Feather name="shield" size={14} color="#1568cc" style={{ marginTop: 1 }} />
+          <Feather name="shield" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
           <Text style={styles.infoText}>
             Tier 2 unlocks unlimited circles and unlimited monthly transaction
             limits, plus faster payouts for trusted members.
@@ -238,7 +241,7 @@ export default function VerificationStatus({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors, isDark) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
@@ -250,7 +253,7 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink, letterSpacing: -0.3 },
@@ -260,8 +263,8 @@ const styles = StyleSheet.create({
   /* Hero — pale-green soft card with icon + tier text */
   heroCard: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: '#E7F8EE',
-    borderWidth: 0.5, borderColor: '#C5E8D2',
+    backgroundColor: isDark ? colors.greenSub : '#E7F8EE',
+    borderWidth: colors.hairline, borderColor: isDark ? colors.greenB : '#C5E8D2',
     borderRadius: 16,
     paddingHorizontal: 14, paddingTop: 14,
     paddingBottom: 14,
@@ -292,7 +295,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   usageBarFill: {
-    height: '100%', backgroundColor: '#3aa82a',
+    height: '100%', backgroundColor: colors.greenD,
     borderRadius: 3,
   },
   usageText: {
@@ -309,7 +312,7 @@ const styles = StyleSheet.create({
 
   /* Tier card */
   tierCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 14,
     paddingHorizontal: 16, paddingVertical: 14,
     marginBottom: 10,
@@ -321,14 +324,14 @@ const styles = StyleSheet.create({
   donePill: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8,
-    backgroundColor: 'rgba(26,122,79,0.14)',
+    backgroundColor: colors.greenSub,
   },
-  donePillText: { fontFamily: fonts.bodyBold, fontSize: 11, color: '#1a7a4f', letterSpacing: -0.1 },
+  donePillText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.posText, letterSpacing: -0.1 },
   upgradePill: {
     paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8,
-    backgroundColor: '#74ff5e',
+    backgroundColor: colors.green,
   },
-  upgradePillText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink, letterSpacing: -0.1 },
+  upgradePillText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.onGreen, letterSpacing: -0.1 },
   tierReq: {
     marginTop: 6, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, lineHeight: 17,
   },
@@ -338,12 +341,12 @@ const styles = StyleSheet.create({
   checklistRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   checkDot: {
     width: 16, height: 16, borderRadius: 8,
-    borderWidth: 1.5, borderColor: '#d3d1c7',
+    borderWidth: 1.5, borderColor: colors.borderS,
     backgroundColor: 'transparent',
     alignItems: 'center', justifyContent: 'center',
   },
   checkDotDone: {
-    backgroundColor: '#1a7a4f', borderColor: '#1a7a4f',
+    backgroundColor: colors.posText, borderColor: colors.posText,
   },
   checklistLabel: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.ink2 },
   checklistLabelDone: { color: colors.ink, fontFamily: fonts.bodyBold },
@@ -366,9 +369,9 @@ const styles = StyleSheet.create({
   infoCard: {
     marginTop: 4,
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    backgroundColor: '#E7F0FF',
+    backgroundColor: colors.blueSub,
     borderRadius: 12, padding: 12,
-    borderWidth: 0.5, borderColor: '#D2E4FF',
+    borderWidth: colors.hairline, borderColor: isDark ? colors.border : '#D2E4FF',
   },
   infoText: {
     flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
@@ -380,12 +383,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20, paddingTop: 12,
     paddingBottom: 16,
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: '#ededed',
+    borderTopWidth: colors.hairline, borderTopColor: colors.border,
   },
   ctaBtn: {
     height: 56, borderRadius: 16,
     backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center',
   },
-  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, letterSpacing: -0.3 },
+  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen, letterSpacing: -0.3 },
 });

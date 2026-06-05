@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -16,8 +16,8 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 const REASONS = [
   { key: 'unavailable', label: 'No longer available' },
@@ -58,6 +58,8 @@ function formatMonthYear(iso) {
 export default function RemoveMember({ navigation, route }) {
   const { memberId, userId, circleId } = route.params || {};
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
   const [circle, setCircle] = useState(null);
@@ -171,7 +173,7 @@ export default function RemoveMember({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onClose={() => navigation.goBack()} />
+        <Header onClose={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading…</Text>
         </View>
@@ -182,7 +184,7 @@ export default function RemoveMember({ navigation, route }) {
   if (!member || !circle) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onClose={() => navigation.goBack()} />
+        <Header onClose={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.errorText}>Member not found.</Text>
         </View>
@@ -195,7 +197,7 @@ export default function RemoveMember({ navigation, route }) {
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <Header onClose={() => navigation.goBack()} />
+        <Header onClose={() => navigation.goBack()} colors={colors} styles={styles} />
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -231,7 +233,7 @@ export default function RemoveMember({ navigation, route }) {
 
           {removalMode === 'soft' && (
             <View style={styles.infoBanner}>
-              <Feather name="info" size={14} color="#1568cc" />
+              <Feather name="info" size={14} color={colors.blue} />
               <Text style={styles.infoBannerText}>
                 This circle is completed. {firstName} will be removed from the roster but their contribution and payout history stays intact.
               </Text>
@@ -251,12 +253,14 @@ export default function RemoveMember({ navigation, route }) {
                     reason={reason}
                     selected={selectedReason === reason.key}
                     onPress={() => setSelectedReason(reason.key)}
+                    colors={colors}
+                    styles={styles}
                   />
                 ))}
               </View>
 
               <View style={styles.warningBanner}>
-                <Feather name="alert-triangle" size={16} color="#dc2626" />
+                <Feather name="alert-triangle" size={16} color={colors.red} />
                 <Text style={styles.warningText}>
                   This action <Text style={styles.warningBold}>cannot be undone.</Text>{' '}
                   {firstName} will be notified immediately.
@@ -304,7 +308,7 @@ export default function RemoveMember({ navigation, route }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function Header({ onClose }) {
+function Header({ onClose, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onClose} hitSlop={8} style={styles.headerCloseBtn}>
@@ -316,7 +320,7 @@ function Header({ onClose }) {
   );
 }
 
-function ReasonOption({ reason, selected, onPress }) {
+function ReasonOption({ reason, selected, onPress, colors, styles }) {
   return (
     <Pressable
       onPress={onPress}
@@ -343,7 +347,7 @@ function ReasonOption({ reason, selected, onPress }) {
 
 /* ───────────────────────────── styles ───────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   safeArea: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -357,7 +361,7 @@ const styles = StyleSheet.create({
   headerCloseBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
@@ -368,7 +372,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 12,
     padding: 14, borderRadius: 14,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   avatar: {
     width: 44, height: 44, borderRadius: 22,
@@ -384,7 +388,7 @@ const styles = StyleSheet.create({
   blockedBanner: {
     marginTop: 16, padding: 12, borderRadius: 12,
     backgroundColor: 'rgba(252, 211, 77, 0.18)',
-    borderWidth: 0.5, borderColor: 'rgba(180, 83, 9, 0.30)',
+    borderWidth: colors.hairline, borderColor: 'rgba(180, 83, 9, 0.30)',
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
   },
   blockedText: {
@@ -395,7 +399,7 @@ const styles = StyleSheet.create({
   infoBanner: {
     marginTop: 16, padding: 12, borderRadius: 12,
     backgroundColor: 'rgba(51, 157, 255, 0.08)',
-    borderWidth: 0.5, borderColor: 'rgba(51, 157, 255, 0.25)',
+    borderWidth: colors.hairline, borderColor: 'rgba(51, 157, 255, 0.25)',
     flexDirection: 'row', alignItems: 'center', gap: 10,
   },
   infoBannerText: {
@@ -417,18 +421,18 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.borderS,
   },
   reasonRowSelected: {
-    backgroundColor: 'rgba(116, 255, 94, 0.10)',
-    borderColor: '#1a7a4f',
+    backgroundColor: colors.greenSub,
+    borderColor: colors.posText,
   },
   radioOuter: {
     width: 20, height: 20, borderRadius: 10,
     borderWidth: 1.5, borderColor: colors.ink3,
     alignItems: 'center', justifyContent: 'center',
   },
-  radioOuterSelected: { borderColor: '#1a7a4f' },
+  radioOuterSelected: { borderColor: colors.posText },
   radioInner: {
     width: 11, height: 11, borderRadius: 5.5,
-    backgroundColor: '#1a7a4f',
+    backgroundColor: colors.posText,
   },
   reasonLabel: {
     flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink,
@@ -437,28 +441,28 @@ const styles = StyleSheet.create({
 
   warningBanner: {
     marginTop: 18, padding: 12, borderRadius: 12,
-    backgroundColor: 'rgba(220, 38, 38, 0.08)',
-    borderWidth: 0.5, borderColor: 'rgba(220, 38, 38, 0.25)',
+    backgroundColor: colors.redSub,
+    borderWidth: colors.hairline, borderColor: colors.redB,
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
   },
   warningText: {
     flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12,
-    color: '#7f1d1d', lineHeight: 16,
+    color: colors.redD, lineHeight: 16,
   },
   warningBold: { fontFamily: fonts.bodyBold },
 
   ctaBar: {
     paddingHorizontal: 20, paddingTop: 12,
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+    borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
   },
   removeBtn: {
     height: 54, borderRadius: 16,
-    backgroundColor: '#ef4444',
+    backgroundColor: colors.red,
     alignItems: 'center', justifyContent: 'center',
   },
   removeBtnDisabled: {
-    backgroundColor: 'rgba(239, 68, 68, 0.35)',
+    backgroundColor: colors.redSub,
   },
   removeBtnText: {
     fontFamily: fonts.bodyBold, fontSize: 16, color: '#ffffff',

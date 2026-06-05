@@ -1,12 +1,16 @@
+import { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 export default function CircleUnavailable({ navigation, route }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const { circleName, avatarUrl, status, memberCount, memberLimit } = route.params || {};
 
   const full = (memberCount || 0) >= (memberLimit || 0);
@@ -14,7 +18,7 @@ export default function CircleUnavailable({ navigation, route }) {
     ? 'This circle is full'
     : 'This circle has already started';
   const detail = full && status === 'forming'
-    ? `${circleName || 'This circle'} has reached its ${memberLimit || ''}-member limit, so new members can\u2019t join.`
+    ? `${circleName || 'This circle'} has reached its ${memberLimit || ''}-member limit, so new members can’t join.`
     : `${circleName || 'This circle'} is complete and has started collecting contributions. New members can only join circles that are still forming.`;
 
   return (
@@ -75,7 +79,7 @@ export default function CircleUnavailable({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row', alignItems: 'center',
@@ -83,7 +87,7 @@ const styles = StyleSheet.create({
   },
   iconBtn: {
     width: 36, height: 36, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink },
@@ -95,7 +99,7 @@ const styles = StyleSheet.create({
   lockBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS, marginBottom: 16,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS, marginBottom: 16,
   },
   lockText: { fontFamily: fonts.bodyBold, fontSize: 10, color: colors.ink2, letterSpacing: 0.6 },
   headline: { fontFamily: fonts.heading, fontSize: 18, color: colors.ink, textAlign: 'center', marginBottom: 8 },
@@ -103,14 +107,14 @@ const styles = StyleSheet.create({
   statCard: {
     marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   statText: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink },
 
   footer: { paddingHorizontal: 20, paddingBottom: 8 },
   btn: {
     height: 54, borderRadius: 16, backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.border,
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   btnText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },

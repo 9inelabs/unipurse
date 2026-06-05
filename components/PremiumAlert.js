@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -9,15 +9,17 @@ import {
   Easing,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 // Icon-circle color presets. Add more as needed.
+// These are intentionally literal inline tints — they are semantic accent
+// colors that must remain distinguishable in both themes.
 const TINTS = {
   green: { bg: 'rgba(116,255,94,0.18)', fg: '#2f6b1a' },
   amber: { bg: '#FAEEDA', fg: '#854F0B' },
-  red:   { bg: 'rgba(244,113,113,0.16)', fg: colors.red },
-  blue:  { bg: 'rgba(59,130,246,0.14)', fg: colors.blueD },
+  red:   { bg: 'rgba(244,113,113,0.16)', fg: '#e74545' },
+  blue:  { bg: 'rgba(59,130,246,0.14)', fg: '#1568cc' },
 };
 
 /**
@@ -51,6 +53,9 @@ export default function PremiumAlert({
   message,
   buttons = [],
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const scale = useRef(new Animated.Value(0.92)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
@@ -138,7 +143,7 @@ export default function PremiumAlert({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(20,20,18,0.5)',
@@ -151,18 +156,12 @@ const styles = StyleSheet.create({
     maxWidth: 380,
   },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 24,
     paddingHorizontal: 24,
     paddingTop: 28,
     paddingBottom: 20,
     alignItems: 'center',
-    // soft elevation
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.18,
-    shadowRadius: 24,
-    elevation: 12,
   },
   iconCircle: {
     width: 56,
@@ -193,16 +192,17 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   primaryBtn: {
-    backgroundColor: '#74ff5e',
+    backgroundColor: colors.green,
     borderRadius: 50,
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Primary button text sits on the bright green accent → onGreen
   primaryText: {
     fontFamily: fonts.bodyBold,
     fontSize: 15,
-    color: colors.ink,
+    color: colors.onGreen,
     letterSpacing: -0.3,
   },
   secondaryBtn: {

@@ -19,13 +19,13 @@
 //     ]}
 //   />
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useMemo } from 'react';
 import {
   View, Text, Modal, Pressable, StyleSheet, Animated, Easing, Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 export default function PremiumCapModal({
@@ -38,6 +38,9 @@ export default function PremiumCapModal({
   onUpgrade,
   onDismiss,
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
   const slide = useRef(new Animated.Value(60)).current;
@@ -91,7 +94,7 @@ export default function PremiumCapModal({
 
         {/* Icon — soft amber tile with a shield-alert glyph */}
         <View style={styles.iconWrap}>
-          <Feather name="shield-off" size={22} color="#a06f00" />
+          <Feather name="shield-off" size={22} color={colors.amberD} />
         </View>
 
         <Text style={styles.title}>{title}</Text>
@@ -137,7 +140,7 @@ export default function PremiumCapModal({
           onPress={() => close(onUpgrade)}
           style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.85 }]}
         >
-          <Feather name="arrow-up-right" size={16} color="#0a2a05" />
+          <Feather name="arrow-up-right" size={16} color={colors.onGreen} />
           <Text style={styles.primaryText}>{upgradeLabel}</Text>
         </Pressable>
 
@@ -152,7 +155,7 @@ export default function PremiumCapModal({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.55)',
@@ -160,24 +163,20 @@ const styles = StyleSheet.create({
   sheet: {
     position: 'absolute',
     bottom: 0, left: 0, right: 0,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingTop: 10,
     paddingHorizontal: 22,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.10, shadowRadius: 16 },
-      android: { elevation: 12 },
-    }),
   },
   handle: {
     alignSelf: 'center', width: 36, height: 4, borderRadius: 2,
-    backgroundColor: '#d9d9d9', marginBottom: 18,
+    backgroundColor: colors.borderS, marginBottom: 18,
   },
   iconWrap: {
     alignSelf: 'center',
     width: 56, height: 56, borderRadius: 18,
-    backgroundColor: 'rgba(160,111,0,0.14)',
+    backgroundColor: colors.amberSub,
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 14,
   },
@@ -194,7 +193,7 @@ const styles = StyleSheet.create({
 
   /* Breakdown card */
   breakdown: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.elev,
     borderRadius: 14,
     marginTop: 16,
     paddingHorizontal: 4,
@@ -233,8 +232,9 @@ const styles = StyleSheet.create({
     height: 54, borderRadius: 16,
     backgroundColor: colors.green,
   },
+  // Text/icon on the bright green accent → onGreen
   primaryText: {
-    fontFamily: fonts.bodyBold, fontSize: 15.5, color: '#0a2a05', letterSpacing: -0.3,
+    fontFamily: fonts.bodyBold, fontSize: 15.5, color: colors.onGreen, letterSpacing: -0.3,
   },
   secondaryBtn: {
     marginTop: 8,

@@ -13,8 +13,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import Skeleton from '../components/Skeleton';
 import { formatNaira } from '../data/dashboardMockData';
 
@@ -68,6 +68,8 @@ function capitalize(s) {
 
 export default function Circles() {
   const navigation = useNavigation();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [circles, setCircles] = useState([]);
@@ -320,6 +322,8 @@ export default function Circles() {
 /* ─── pieces ─── */
 
 function Header({ unreadCount, onSearch, onBell }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.header}>
       <Text style={styles.headerTitle}>My Circles</Text>
@@ -340,6 +344,8 @@ function Header({ unreadCount, onSearch, onBell }) {
   );
 }
 
+// HERO — kept hardcoded (same dark gradient + accents) in BOTH themes per
+// design. A faint border keeps it distinct against the dark page background.
 function SummaryCard({ summary }) {
   const hasPayout = summary.nextPayoutAmount > 0;
   const days = summary.nextPayoutInDays;
@@ -348,31 +354,31 @@ function SummaryCard({ summary }) {
       colors={['#1a1a1a', '#2a2a2a', '#3a6243']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={styles.summaryCard}
+      style={heroStyles.summaryCard}
     >
-      <View style={styles.summaryRow}>
+      <View style={heroStyles.summaryRow}>
         {/* THIS MONTH */}
-        <View style={styles.summaryCol}>
-          <Text style={styles.summaryLabel}>THIS MONTH</Text>
-          <View style={styles.summaryAmountRow}>
-            <Text style={styles.summaryCurrency}>₦</Text>
-            <Text style={styles.summaryAmount}>
+        <View style={heroStyles.summaryCol}>
+          <Text style={heroStyles.summaryLabel}>THIS MONTH</Text>
+          <View style={heroStyles.summaryAmountRow}>
+            <Text style={heroStyles.summaryCurrency}>₦</Text>
+            <Text style={heroStyles.summaryAmount}>
               {formatNaira(summary.thisMonthContributed)}
             </Text>
           </View>
-          <Text style={styles.summarySub}>contributed</Text>
+          <Text style={heroStyles.summarySub}>contributed</Text>
         </View>
 
         {/* NEXT PAYOUT */}
-        <View style={[styles.summaryCol, { alignItems: 'flex-end' }]}>
-          <Text style={styles.summaryLabel}>NEXT PAYOUT</Text>
-          <View style={styles.summaryAmountRow}>
-            {hasPayout && <Text style={[styles.summaryCurrency, styles.summaryCurrencyGreen]}>₦</Text>}
-            <Text style={[styles.summaryAmount, styles.summaryAmountGreen]}>
+        <View style={[heroStyles.summaryCol, { alignItems: 'flex-end' }]}>
+          <Text style={heroStyles.summaryLabel}>NEXT PAYOUT</Text>
+          <View style={heroStyles.summaryAmountRow}>
+            {hasPayout && <Text style={[heroStyles.summaryCurrency, heroStyles.summaryCurrencyGreen]}>₦</Text>}
+            <Text style={[heroStyles.summaryAmount, heroStyles.summaryAmountGreen]}>
               {hasPayout ? formatNaira(summary.nextPayoutAmount) : '—'}
             </Text>
           </View>
-          <Text style={styles.summarySub}>
+          <Text style={heroStyles.summarySub}>
             {hasPayout ? `in ${days} day${days === 1 ? '' : 's'}` : 'No upcoming'}
           </Text>
         </View>
@@ -382,6 +388,8 @@ function SummaryCard({ summary }) {
 }
 
 function FilterTabs({ filter, setFilter, counts }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const tabs = [
     { key: 'all',     label: 'All',     count: counts.all },
     { key: 'leading', label: 'Leading', count: counts.leading },
@@ -416,6 +424,8 @@ function FilterTabs({ filter, setFilter, counts }) {
 }
 
 function CircleAvatar() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <LinearGradient
       colors={['#4f9bf5', '#36c6c0']}
@@ -429,6 +439,8 @@ function CircleAvatar() {
 }
 
 function CircleCard({ circle, onPress }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const pct = Math.min(100, Math.max(0, circle.progressPct));
   return (
     <Pressable
@@ -494,6 +506,8 @@ function CircleCard({ circle, onPress }) {
 }
 
 function CirclesSkeleton() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={[styles.scrollContent, { paddingTop: 10 }]}>
@@ -519,33 +533,21 @@ function CirclesSkeleton() {
 
 /* ─── styles ─── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingHorizontal: 20, paddingBottom: 40, paddingTop: 10 },
 
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
   headerTitle: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink, letterSpacing: -0.5 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  iconBtn: { width: 36, height: 36, borderRadius: 10, borderWidth: 0.5, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 36, height: 36, borderRadius: 10, borderWidth: colors.hairline, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   bellBadge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: colors.bg },
   bellBadgeText: { fontFamily: fonts.bodyBold, fontSize: 9, color: '#fff' },
 
-  /* ─── Summary card ─── */
-  summaryCard: { borderRadius: 20, padding: 18, marginBottom: 14 },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  summaryCol: { flex: 1 },
-  summaryLabel: { fontFamily: fonts.bodyBold, fontSize: 11, color: 'rgba(255,255,255,0.62)', letterSpacing: 0.6, marginBottom: 8 },
-  summaryAmountRow: { flexDirection: 'row', alignItems: 'flex-end' },
-  summaryCurrency: { fontFamily: fonts.heading, fontSize: 16, color: 'rgba(255,255,255,0.6)', marginBottom: 3, marginRight: 2 },
-  summaryCurrencyGreen: { color: colors.green },
-  summaryAmount: { fontFamily: fonts.heading, fontSize: 28, color: '#fff', letterSpacing: -1, lineHeight: 32 },
-  summaryAmountGreen: { color: colors.green },
-  summarySub: { fontFamily: fonts.bodyMedium, fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 5 },
-
   actionsRow: { flexDirection: 'row', gap: 10, marginBottom: 18 },
   primaryAction: { flex: 1, height: 48, borderRadius: 14, backgroundColor: colors.green, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  primaryActionText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
-  secondaryAction: { flex: 1, height: 48, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  primaryActionText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.onGreen },
+  secondaryAction: { flex: 1, height: 48, borderRadius: 14, backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   secondaryActionText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
 
   /* ─── Filter pills ─── */
@@ -553,16 +555,16 @@ const styles = StyleSheet.create({
   filterPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 14, height: 34, borderRadius: 17,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   filterPillActive: { backgroundColor: colors.green, borderColor: colors.green },
   filterPillText: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink2 },
-  filterPillTextActive: { color: colors.ink },
+  filterPillTextActive: { color: colors.onGreen },
   filterPillCount: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink3 },
   filterPillCountActive: { color: 'rgba(42,42,42,0.55)' },
 
   /* ─── Circle card ─── */
-  card: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 0.5, borderColor: colors.border, padding: 14, marginBottom: 12 },
+  card: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: colors.hairline, borderColor: colors.border, padding: 14, marginBottom: 12 },
   cardDue: { borderColor: 'rgba(231,69,69,0.35)' },
 
   cardTopRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
@@ -583,10 +585,29 @@ const styles = StyleSheet.create({
   statPaid: { fontFamily: fonts.monoBold, fontSize: 13, color: colors.red },
 
   collectionLabel: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3, marginBottom: 6 },
-  progressBarBg: { height: 6, backgroundColor: '#ededed', borderRadius: 3, overflow: 'hidden' },
+  progressBarBg: { height: 6, backgroundColor: colors.border, borderRadius: 3, overflow: 'hidden' },
   progressBarFill: { height: '100%', backgroundColor: colors.amber, borderRadius: 3 },
 
-  emptyState: { padding: 32, alignItems: 'center', backgroundColor: colors.surface, borderRadius: 18, borderWidth: 0.5, borderColor: colors.border, borderStyle: 'dashed' },
+  emptyState: { padding: 32, alignItems: 'center', backgroundColor: colors.surface, borderRadius: 18, borderWidth: colors.hairline, borderColor: colors.border, borderStyle: 'dashed' },
   emptyStateTitle: { marginTop: 10, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink, textAlign: 'center' },
   emptyStateBody: { marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3, textAlign: 'center' },
+});
+
+/* HERO styles — intentionally NOT themed. The dark gradient summary card keeps
+   its exact look in both light and dark. The faint border + elevation keep it
+   reading as a distinct block once the page background goes dark. */
+const heroStyles = StyleSheet.create({
+  summaryCard: {
+    borderRadius: 20, padding: 18, marginBottom: 14,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+  },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  summaryCol: { flex: 1 },
+  summaryLabel: { fontFamily: fonts.bodyBold, fontSize: 11, color: 'rgba(255,255,255,0.62)', letterSpacing: 0.6, marginBottom: 8 },
+  summaryAmountRow: { flexDirection: 'row', alignItems: 'flex-end' },
+  summaryCurrency: { fontFamily: fonts.heading, fontSize: 16, color: 'rgba(255,255,255,0.6)', marginBottom: 3, marginRight: 2 },
+  summaryCurrencyGreen: { color: '#74ff5e' },
+  summaryAmount: { fontFamily: fonts.heading, fontSize: 28, color: '#fff', letterSpacing: -1, lineHeight: 32 },
+  summaryAmountGreen: { color: '#74ff5e' },
+  summarySub: { fontFamily: fonts.bodyMedium, fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 5 },
 });

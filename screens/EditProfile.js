@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { useProfile } from '../lib/useProfile';
 import { useToast } from '../components/Toast';
@@ -68,6 +68,9 @@ function genderLabel(value) {
 /* ─────────────────────────── screen ─────────────────────────── */
 
 export default function EditProfile({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const { profile, isLoading, refresh } = useProfile();
   const { show: showToast } = useToast();
 
@@ -302,7 +305,7 @@ export default function EditProfile({ navigation }) {
                 onPress={() => setSheetVisible(true)}
                 hitSlop={8}
               >
-                <Feather name="edit-2" size={11} color={colors.ink} />
+                <Feather name="edit-2" size={11} color={colors.onGreen} />
               </Pressable>
             </View>
             <Pressable onPress={() => setSheetVisible(true)} hitSlop={6}>
@@ -315,23 +318,27 @@ export default function EditProfile({ navigation }) {
               bank record, which breaks identity verification. */}
           <Text style={styles.lockedHeader}>FROM YOUR BVN — CONTACT SUPPORT TO CORRECT</Text>
 
-          <FormField label="First name">
+          <FormField label="First name" styles={styles}>
             <LockedField
               value={profile.first_name || '—'}
               onPress={handleLockedTap}
+              styles={styles}
+              colors={colors}
             />
           </FormField>
 
-          <FormField label="Last name">
+          <FormField label="Last name" styles={styles}>
             <LockedField
               value={profile.last_name || '—'}
               onPress={handleLockedTap}
+              styles={styles}
+              colors={colors}
             />
           </FormField>
 
           {/* Middle name — editable. BVN doesn't always include it; the user
               can fill it in if they want. */}
-          <FormField label="Middle name">
+          <FormField label="Middle name" styles={styles}>
             <TextInput
               value={form.middle_name}
               onChangeText={(v) => setForm({ ...form, middle_name: v })}
@@ -344,7 +351,7 @@ export default function EditProfile({ navigation }) {
           </FormField>
 
           {/* Gender — sheet picker */}
-          <FormField label="Gender">
+          <FormField label="Gender" styles={styles}>
             <Pressable
               onPress={() => setGenderSheetVisible(true)}
               style={({ pressed }) => [styles.input, styles.selectInput, pressed && { opacity: 0.85 }]}
@@ -360,7 +367,7 @@ export default function EditProfile({ navigation }) {
           </FormField>
 
           {/* Home address */}
-          <FormField label="Home address">
+          <FormField label="Home address" styles={styles}>
             <TextInput
               value={form.home_address}
               onChangeText={(v) => setForm({ ...form, home_address: v })}
@@ -373,7 +380,7 @@ export default function EditProfile({ navigation }) {
           </FormField>
 
           {/* State — sheet picker */}
-          <FormField label="State">
+          <FormField label="State" styles={styles}>
             <Pressable
               onPress={() => setStateSheetVisible(true)}
               style={({ pressed }) => [styles.input, styles.selectInput, pressed && { opacity: 0.85 }]}
@@ -392,35 +399,43 @@ export default function EditProfile({ navigation }) {
           <Text style={styles.lockedHeader}>VERIFIED IDENTITY — LOCKED</Text>
 
           {/* Date of birth */}
-          <FormField label="Date of birth">
+          <FormField label="Date of birth" styles={styles}>
             <LockedField
               value={formatDob(profile.date_of_birth) || '—'}
               onPress={handleLockedTap}
               hint="Cannot be changed after KYC verification."
+              styles={styles}
+              colors={colors}
             />
           </FormField>
 
           {/* Phone number */}
-          <FormField label="Phone number">
+          <FormField label="Phone number" styles={styles}>
             <LockedField
               value={maskPhone(profile.phone)}
               onPress={handleLockedTap}
+              styles={styles}
+              colors={colors}
             />
           </FormField>
 
           {/* BVN */}
-          <FormField label="BVN">
+          <FormField label="BVN" styles={styles}>
             <LockedField
               value={maskMiddle(profile.bvn) || '—'}
               onPress={handleLockedTap}
+              styles={styles}
+              colors={colors}
             />
           </FormField>
 
           {/* NIN */}
-          <FormField label="NIN">
+          <FormField label="NIN" styles={styles}>
             <LockedField
               value={maskMiddle(profile.nin) || '—'}
               onPress={handleLockedTap}
+              styles={styles}
+              colors={colors}
             />
           </FormField>
         </ScrollView>
@@ -457,7 +472,7 @@ export default function EditProfile({ navigation }) {
 
 /* ─────────────────────────── sub-components ─────────────────────────── */
 
-function FormField({ label, children, hint }) {
+function FormField({ label, children, hint, styles }) {
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -467,7 +482,7 @@ function FormField({ label, children, hint }) {
   );
 }
 
-function LockedField({ value, onPress, hint }) {
+function LockedField({ value, onPress, hint, styles, colors }) {
   return (
     <>
       <Pressable
@@ -487,7 +502,7 @@ function LockedField({ value, onPress, hint }) {
 
 /* ─────────────────────────── styles ─────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
@@ -499,13 +514,13 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink, letterSpacing: -0.3 },
   saveLink: {
     fontFamily: fonts.bodyBold, fontSize: 15,
-    color: '#3aa82a', letterSpacing: -0.2,
+    color: colors.greenD, letterSpacing: -0.2,
   },
 
   scrollContent: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40 },
@@ -514,7 +529,7 @@ const styles = StyleSheet.create({
   avatarBlock: { alignItems: 'center', marginBottom: 18 },
   avatarWrap: { width: 88, height: 88, marginBottom: 8 },
   avatar: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: fonts.heading, fontSize: 28, color: colors.ink },
+  avatarText: { fontFamily: fonts.heading, fontSize: 28, color: colors.onGreen },
   avatarBusyOverlay: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     borderRadius: 44, backgroundColor: 'rgba(0,0,0,0.45)',
@@ -529,7 +544,7 @@ const styles = StyleSheet.create({
   },
   changePhotoText: {
     fontFamily: fonts.bodyBold, fontSize: 13,
-    color: '#3aa82a', letterSpacing: -0.2,
+    color: colors.greenD, letterSpacing: -0.2,
   },
 
   /* Field */
@@ -546,15 +561,15 @@ const styles = StyleSheet.create({
   /* Input */
   input: {
     height: 50,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     paddingHorizontal: 14,
     fontFamily: fonts.bodyMedium,
     fontSize: 15,
     color: colors.ink,
     letterSpacing: -0.2,
-    borderWidth: 0.5,
-    borderColor: '#ededed',
+    borderWidth: colors.hairline,
+    borderColor: colors.border,
   },
   selectInput: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -571,8 +586,8 @@ const styles = StyleSheet.create({
   },
   lockedInput: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: '#f1f1ee',
-    borderColor: '#e2e2dc',
+    backgroundColor: colors.elev,
+    borderColor: colors.border,
   },
   lockedText: {
     flex: 1, fontFamily: fonts.bodyMedium, fontSize: 15,

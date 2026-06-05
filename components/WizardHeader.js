@@ -1,6 +1,7 @@
+import { useMemo } from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import BackButton from './BackButton';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 // Top-of-screen pattern shared by every wizard form step:
@@ -9,6 +10,9 @@ import { fonts } from '../theme/fonts';
 //
 // Props: { title, step, totalSteps, onBack? }
 export default function WizardHeader({ title, step, totalSteps, onBack }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <View style={styles.container}>
       {/* Top row: back, title, step counter */}
@@ -47,7 +51,7 @@ export default function WizardHeader({ title, step, totalSteps, onBack }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { width: '100%' },
   topRow: {
     width: '100%',

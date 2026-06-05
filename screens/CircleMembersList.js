@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,8 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -56,17 +56,12 @@ function colorForUser(userId) {
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
 }
 
-function formatShortDate(iso) {
-  if (!iso) return '';
-  return new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric', month: 'short',
-  });
-}
-
 /* ───────────────────────────── screen ───────────────────────────── */
 
 export default function CircleMembersList({ navigation, route }) {
   const { circleId } = route.params || {};
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
   const [circle, setCircle] = useState(null);
@@ -152,7 +147,7 @@ export default function CircleMembersList({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header title="Members" subtitle="" onBack={() => navigation.goBack()} onSearch={() => {}} />
+        <Header title="Members" subtitle="" onBack={() => navigation.goBack()} onSearch={() => {}} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading members…</Text>
         </View>
@@ -163,7 +158,7 @@ export default function CircleMembersList({ navigation, route }) {
   if (!circle) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header title="Members" subtitle="" onBack={() => navigation.goBack()} onSearch={() => {}} />
+        <Header title="Members" subtitle="" onBack={() => navigation.goBack()} onSearch={() => {}} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.errorText}>Circle not found.</Text>
         </View>
@@ -215,6 +210,8 @@ export default function CircleMembersList({ navigation, route }) {
         subtitle={`${circle.name} · ${members.length} member${members.length === 1 ? '' : 's'}`}
         onBack={() => navigation.goBack()}
         onSearch={handleSearch}
+        colors={colors}
+        styles={styles}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -281,6 +278,8 @@ export default function CircleMembersList({ navigation, route }) {
                 showDelete={showDelete}
                 onPress={() => handleMemberPress(m)}
                 onDelete={() => handleDeleteMember(m)}
+                colors={colors}
+                styles={styles}
               />
             );
           })}
@@ -319,7 +318,7 @@ export default function CircleMembersList({ navigation, route }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function Header({ title, subtitle, onBack, onSearch }) {
+function Header({ title, subtitle, onBack, onSearch, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
@@ -338,7 +337,7 @@ function Header({ title, subtitle, onBack, onSearch }) {
   );
 }
 
-function MemberCard({ member, isViewer, cycleInProgress, showDelete, onPress, onDelete }) {
+function MemberCard({ member, isViewer, cycleInProgress, showDelete, onPress, onDelete, colors, styles }) {
   const fullName =
     `${member.profile?.first_name || ''} ${member.profile?.last_name || ''}`.trim() ||
     'Member';
@@ -388,7 +387,7 @@ function MemberCard({ member, isViewer, cycleInProgress, showDelete, onPress, on
           <Text style={styles.memberName} numberOfLines={1}>{fullName}</Text>
           {isLeader && (
             <View style={styles.leaderBadge}>
-              <Feather name="star" size={9} color="#b45309" />
+              <Feather name="star" size={9} color={colors.amberD} />
               <Text style={styles.leaderBadgeText}>Leader</Text>
             </View>
           )}
@@ -410,7 +409,7 @@ function MemberCard({ member, isViewer, cycleInProgress, showDelete, onPress, on
             pressed && { opacity: 0.7 },
           ]}
         >
-          <Feather name="trash-2" size={14} color="#dc2626" />
+          <Feather name="trash-2" size={14} color={colors.red} />
         </Pressable>
       )}
 
@@ -430,18 +429,23 @@ function PaymentPill({ status }) {
       paid: { bg: 'rgba(116,255,94,0.22)', text: '#1a7a4f', label: 'Paid' },
       late: { bg: 'rgba(252,165,165,0.40)', text: '#dc2626', label: 'Late' },
       due: { bg: 'rgba(253,224,71,0.40)', text: '#a16207', label: 'Due' },
-    }[status] || { bg: '#f0f0f0', text: '#666', label: 'Due' };
+    }[status] || { bg: 'rgba(0,0,0,0.06)', text: '#6c6c6c', label: 'Due' };
 
   return (
-    <View style={[styles.pill, { backgroundColor: config.bg }]}>
-      <Text style={[styles.pillText, { color: config.text }]}>{config.label}</Text>
+    <View style={[pillStyle.pill, { backgroundColor: config.bg }]}>
+      <Text style={[pillStyle.pillText, { color: config.text }]}>{config.label}</Text>
     </View>
   );
 }
 
+const pillStyle = StyleSheet.create({
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  pillText: { fontFamily: fonts.bodyBold, fontSize: 11 },
+});
+
 /* ───────────────────────────── styles ───────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
@@ -454,7 +458,7 @@ const styles = StyleSheet.create({
   headerBackBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitleWrap: { flex: 1 },
@@ -465,7 +469,7 @@ const styles = StyleSheet.create({
   headerIconBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
 
@@ -474,7 +478,7 @@ const styles = StyleSheet.create({
   banner: {
     padding: 14, borderRadius: 14,
     backgroundColor: 'rgba(252, 211, 77, 0.18)',
-    borderWidth: 0.5, borderColor: 'rgba(180, 83, 9, 0.25)',
+    borderWidth: colors.hairline, borderColor: 'rgba(180, 83, 9, 0.25)',
     flexDirection: 'row', alignItems: 'flex-start', gap: 12,
   },
   bannerIcon: {
@@ -502,7 +506,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 7,
     borderRadius: 10,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   actionBtnDisabled: { opacity: 0.5 },
   actionBtnText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
@@ -515,11 +519,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 12,
     borderRadius: 14,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   slotBadge: {
     width: 28, height: 28, borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.05)',
+    backgroundColor: colors.elev,
     alignItems: 'center', justifyContent: 'center',
   },
   slotBadgeText: {
@@ -546,31 +550,26 @@ const styles = StyleSheet.create({
   leaderBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 3,
     paddingHorizontal: 6, paddingVertical: 2,
-    borderRadius: 6, backgroundColor: '#fef3c7',
+    borderRadius: 6, backgroundColor: colors.amberSub,
   },
   leaderBadgeText: {
-    fontFamily: fonts.bodyBold, fontSize: 10, color: '#b45309',
+    fontFamily: fonts.bodyBold, fontSize: 10, color: colors.amberD,
   },
   metaText: {
     marginTop: 3, fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.ink2,
   },
 
-  pill: {
-    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12,
-  },
-  pillText: { fontFamily: fonts.bodyBold, fontSize: 11 },
-
   deleteBtn: {
     width: 32, height: 32, borderRadius: 10,
-    backgroundColor: 'rgba(220, 38, 38, 0.10)',
-    borderWidth: 0.5, borderColor: 'rgba(220, 38, 38, 0.25)',
+    backgroundColor: colors.redSub,
+    borderWidth: colors.hairline, borderColor: colors.redB,
     alignItems: 'center', justifyContent: 'center',
   },
 
   emptySlots: {
     marginTop: 10, padding: 14, borderRadius: 14,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS, borderStyle: 'dashed',
+    borderWidth: colors.hairline, borderColor: colors.borderS, borderStyle: 'dashed',
     flexDirection: 'row', alignItems: 'center', gap: 10,
   },
   emptySlotsText: {
@@ -580,7 +579,7 @@ const styles = StyleSheet.create({
   legend: {
     marginTop: 22, padding: 14, borderRadius: 14,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     gap: 10,
   },
   legendTitle: {

@@ -9,8 +9,8 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -55,6 +55,8 @@ function shuffleArray(arr) {
 export default function AssignPayoutOrder({ navigation, route }) {
   const { circleId } = route.params || {};
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -266,7 +268,7 @@ export default function AssignPayoutOrder({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading…</Text>
         </View>
@@ -277,7 +279,7 @@ export default function AssignPayoutOrder({ navigation, route }) {
   if (!circle) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.errorText}>Circle not found.</Text>
         </View>
@@ -290,18 +292,20 @@ export default function AssignPayoutOrder({ navigation, route }) {
       <Header
         onBack={() => navigation.goBack()}
         onRandomise={showRandomise ? handleRandomise : null}
+        colors={colors}
+        styles={styles}
       />
 
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
-        <InfoBanner status={circle.status} />
+        <InfoBanner status={circle.status} colors={colors} styles={styles} />
 
         {lockedSlots.length > 0 && (
           <View style={styles.lockedSection}>
             {lockedSlots.map(slot => (
-              <LockedRow key={slot.id} slot={slot} />
+              <LockedRow key={slot.id} slot={slot} colors={colors} styles={styles} />
             ))}
           </View>
         )}
@@ -316,6 +320,8 @@ export default function AssignPayoutOrder({ navigation, route }) {
               isLast={idx === draggableSlots.length - 1}
               onMoveUp={() => moveSlot(idx, -1)}
               onMoveDown={() => moveSlot(idx, 1)}
+              colors={colors}
+              styles={styles}
             />
           ))}
         </View>
@@ -360,7 +366,7 @@ export default function AssignPayoutOrder({ navigation, route }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function Header({ onBack, onRandomise }) {
+function Header({ onBack, onRandomise, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
@@ -378,7 +384,7 @@ function Header({ onBack, onRandomise }) {
   );
 }
 
-function InfoBanner({ status }) {
+function InfoBanner({ status, colors, styles }) {
   let content;
   if (status === 'completed') {
     content = 'This cycle is complete. The payout order is locked.';
@@ -398,13 +404,13 @@ function InfoBanner({ status }) {
   }
   return (
     <View style={styles.infoBanner}>
-      <Feather name="info" size={14} color="#1568cc" />
+      <Feather name="info" size={14} color={colors.blue} />
       <Text style={styles.infoBannerText}>{content}</Text>
     </View>
   );
 }
 
-function LockedRow({ slot }) {
+function LockedRow({ slot, colors, styles }) {
   const { member, status, slot_number, payout } = slot;
   const fullName = member
     ? `${member.profile?.first_name || ''} ${member.profile?.last_name || ''}`.trim() || 'Member'
@@ -425,7 +431,7 @@ function LockedRow({ slot }) {
       <View style={styles.arrowStubGroup}>
         <Feather name="lock" size={13} color={colors.ink3} />
       </View>
-      <SlotBadge number={slot_number} status={status} />
+      <SlotBadge number={slot_number} status={status} colors={colors} styles={styles} />
       {member ? (
         member.profile?.profile_photo_url ? (
           <Image source={{ uri: member.profile.profile_photo_url }} style={styles.avatarImg} />
@@ -435,7 +441,7 @@ function LockedRow({ slot }) {
           </View>
         )
       ) : (
-        <View style={[styles.avatar, { backgroundColor: '#e5e7eb' }]}>
+        <View style={[styles.avatar, { backgroundColor: colors.elev }]}>
           <Text style={[styles.avatarText, { color: colors.ink3 }]}>?</Text>
         </View>
       )}
@@ -443,12 +449,12 @@ function LockedRow({ slot }) {
         <Text style={styles.rowName} numberOfLines={1}>{fullName}</Text>
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
-      <StatusPill status={status} />
+      <StatusPill status={status} colors={colors} styles={styles} />
     </View>
   );
 }
 
-function ReorderRow({ item, slotNumber, isFirst, isLast, onMoveUp, onMoveDown }) {
+function ReorderRow({ item, slotNumber, isFirst, isLast, onMoveUp, onMoveDown, colors, styles }) {
   const { member, status } = item;
   const fullName = member
     ? `${member.profile?.first_name || ''} ${member.profile?.last_name || ''}`.trim() || 'Member'
@@ -484,7 +490,7 @@ function ReorderRow({ item, slotNumber, isFirst, isLast, onMoveUp, onMoveDown })
           <Feather name="chevron-down" size={16} color={isLast ? colors.ink3 : colors.ink} />
         </Pressable>
       </View>
-      <SlotBadge number={slotNumber} status={status} />
+      <SlotBadge number={slotNumber} status={status} colors={colors} styles={styles} />
       {member ? (
         member.profile?.profile_photo_url ? (
           <Image source={{ uri: member.profile.profile_photo_url }} style={styles.avatarImg} />
@@ -494,7 +500,7 @@ function ReorderRow({ item, slotNumber, isFirst, isLast, onMoveUp, onMoveDown })
           </View>
         )
       ) : (
-        <View style={[styles.avatar, { backgroundColor: '#e5e7eb' }]}>
+        <View style={[styles.avatar, { backgroundColor: colors.elev }]}>
           <Text style={[styles.avatarText, { color: colors.ink3 }]}>?</Text>
         </View>
       )}
@@ -502,18 +508,18 @@ function ReorderRow({ item, slotNumber, isFirst, isLast, onMoveUp, onMoveDown })
         <Text style={styles.rowName} numberOfLines={1}>{fullName}</Text>
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
-      {status === 'empty' && <StatusPill status="empty" />}
+      {status === 'empty' && <StatusPill status="empty" colors={colors} styles={styles} />}
     </View>
   );
 }
 
-function SlotBadge({ number, status }) {
+function SlotBadge({ number, status, colors, styles }) {
   const config = {
-    done: { bg: '#1f2937', text: '#fff' },
-    current: { bg: '#22c55e', text: '#fff' },
-    future: { bg: '#1f2937', text: '#fff' },
-    empty: { bg: 'rgba(0,0,0,0.06)', text: colors.ink3 },
-  }[status] || { bg: '#1f2937', text: '#fff' };
+    done: { bg: colors.ink, text: colors.bg },
+    current: { bg: colors.green, text: colors.onGreen },
+    future: { bg: colors.ink, text: colors.bg },
+    empty: { bg: colors.elev, text: colors.ink3 },
+  }[status] || { bg: colors.ink, text: colors.bg };
   return (
     <View style={[styles.slotBadge, { backgroundColor: config.bg }]}>
       <Text style={[styles.slotBadgeText, { color: config.text }]}>
@@ -523,11 +529,11 @@ function SlotBadge({ number, status }) {
   );
 }
 
-function StatusPill({ status }) {
+function StatusPill({ status, colors, styles }) {
   const config = {
-    done: { bg: 'rgba(116, 255, 94, 0.22)', text: '#1a7a4f', label: 'DONE' },
-    current: { bg: '#74ff5e', text: colors.ink, label: 'CURRENT' },
-    empty: { bg: 'rgba(0,0,0,0.05)', text: colors.ink3, label: 'EMPTY' },
+    done: { bg: colors.greenSub, text: colors.posText, label: 'DONE' },
+    current: { bg: colors.green, text: colors.onGreen, label: 'CURRENT' },
+    empty: { bg: colors.elev, text: colors.ink3, label: 'EMPTY' },
   }[status];
   if (!config) return null;
   return (
@@ -539,7 +545,7 @@ function StatusPill({ status }) {
 
 /* ───────────────────────────── styles ───────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
@@ -552,16 +558,16 @@ const styles = StyleSheet.create({
   headerBackBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
-  randomiseLink: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#1a7a4f' },
+  randomiseLink: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.posText },
 
   infoBanner: {
     padding: 12, borderRadius: 12, marginBottom: 14,
     backgroundColor: 'rgba(51, 157, 255, 0.08)',
-    borderWidth: 0.5, borderColor: 'rgba(51, 157, 255, 0.25)',
+    borderWidth: colors.hairline, borderColor: 'rgba(51, 157, 255, 0.25)',
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
   },
   infoBannerText: {
@@ -577,12 +583,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 12,
     borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
-  rowDone: { backgroundColor: 'rgba(0,0,0,0.03)' },
+  rowDone: { backgroundColor: colors.elev },
   rowCurrent: {
-    backgroundColor: 'rgba(116, 255, 94, 0.12)',
-    borderColor: '#1a7a4f', borderWidth: 1,
+    backgroundColor: colors.greenSub,
+    borderColor: colors.posText, borderWidth: 1,
   },
   rowEmpty: { borderStyle: 'dashed' },
 
@@ -591,7 +597,7 @@ const styles = StyleSheet.create({
   },
   arrowBtn: {
     width: 28, height: 22, borderRadius: 6,
-    backgroundColor: 'rgba(0,0,0,0.04)',
+    backgroundColor: colors.elev,
     alignItems: 'center', justifyContent: 'center',
   },
   arrowBtnDisabled: { opacity: 0.4, backgroundColor: 'transparent' },
@@ -625,8 +631,8 @@ const styles = StyleSheet.create({
     marginTop: 14, paddingVertical: 14,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
     borderRadius: 14,
-    backgroundColor: '#fff',
-    borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   autoAssignBtnText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
 
@@ -639,13 +645,13 @@ const styles = StyleSheet.create({
   ctaBar: {
     paddingHorizontal: 20, paddingTop: 12,
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+    borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
   },
   saveBtn: {
     height: 54, borderRadius: 16,
-    backgroundColor: '#74ff5e',
+    backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center',
   },
-  saveBtnDisabled: { backgroundColor: 'rgba(116, 255, 94, 0.45)' },
-  saveBtnText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  saveBtnDisabled: { backgroundColor: colors.greenSub },
+  saveBtnText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen },
 });

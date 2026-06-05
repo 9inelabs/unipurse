@@ -1,10 +1,11 @@
+import { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import PrimaryButton from '../components/PrimaryButton';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 function formatNaira(n) {
@@ -12,6 +13,9 @@ function formatNaira(n) {
 }
 
 export default function CircleJoined({ navigation, route }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const {
     circleName,
     yourSlot,
@@ -90,7 +94,7 @@ export default function CircleJoined({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -109,11 +113,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
-    shadowColor: '#1fbf75',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 20,
-    elevation: 8,
   },
   title: {
     fontFamily: fonts.heading,
@@ -125,7 +124,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
-    color: colors.ink2 || colors.ink3,
+    color: colors.ink2,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 12,
@@ -136,10 +135,10 @@ const styles = StyleSheet.create({
   },
   statsCard: {
     width: '100%',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 14,
-    borderWidth: 0.5,
-    borderColor: colors.border || '#ededed',
+    borderWidth: colors.hairline,
+    borderColor: colors.border,
     paddingHorizontal: 18,
     paddingVertical: 14,
   },
@@ -150,8 +149,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   statRowDivider: {
-    borderTopWidth: 0.5,
-    borderTopColor: '#d9d9d9',
+    borderTopWidth: colors.hairline,
+    borderTopColor: colors.borderS,
     marginTop: 4,
     paddingTop: 12,
     alignItems: 'flex-start',
@@ -168,9 +167,9 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   statValueGreen: {
-    fontFamily: fonts.monoBold || fonts.bodyBold,
+    fontFamily: fonts.monoBold,
     fontSize: 18,
-    color: '#1fbf75',
+    color: colors.posText,
   },
   statDate: {
     fontFamily: fonts.bodyMedium,

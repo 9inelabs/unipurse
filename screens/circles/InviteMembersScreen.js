@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -16,7 +16,7 @@ import PrimaryButton from '../../components/PrimaryButton';
 import { useNewCircle } from './NewCircleContext';
 import { supabase } from '../../lib/supabase';
 import { deriveCircleSchedule } from '../../lib/CircleDates';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeProvider';
 import { fonts } from '../../theme/fonts';
 
 function slugify(s) {
@@ -51,6 +51,8 @@ function toDateString(d) {
 }
 
 export default function InviteMembersScreen({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { draft } = useNewCircle();
   const [copied, setCopied] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -178,7 +180,7 @@ export default function InviteMembersScreen({ navigation }) {
               style={styles.copyBtn}
               accessibilityLabel="Copy invite link"
             >
-              <Feather name={copied ? 'check' : 'copy'} size={12} color={colors.ink} />
+              <Feather name={copied ? 'check' : 'copy'} size={12} color={colors.onGreen} />
               <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
             </TouchableOpacity>
           </View>
@@ -210,7 +212,7 @@ export default function InviteMembersScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   container: { flex: 1, paddingHorizontal: 20, paddingTop: 8 },
 
@@ -260,7 +262,7 @@ const styles = StyleSheet.create({
   urlCard: {
     backgroundColor: colors.surface,
     borderRadius: 14,
-    borderWidth: 0.4,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
     paddingHorizontal: 15,
     paddingVertical: 10,
@@ -287,7 +289,7 @@ const styles = StyleSheet.create({
   copyText: {
     fontFamily: fonts.bodySemiBold,
     fontSize: 12,
-    color: colors.ink,
+    color: colors.onGreen,
   },
 
   shareBtn: {

@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { fetchPaystackBanks } from '../lib/paystack';
 import { useToast } from '../components/Toast';
@@ -15,6 +15,9 @@ import { useToast } from '../components/Toast';
 /* ─────────────────────────── screen ─────────────────────────── */
 
 export default function AddBankAccount({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const { show: showToast } = useToast();
 
   const [bank, setBank] = useState(null);
@@ -258,14 +261,14 @@ export default function AddBankAccount({ navigation }) {
             value={hasExistingAccounts ? setPrimary : true}
             onValueChange={(v) => hasExistingAccounts && setSetPrimary(v)}
             disabled={!hasExistingAccounts || isLinking}
-            trackColor={{ true: colors.green, false: '#cfcfc9' }}
+            trackColor={{ true: colors.green, false: colors.borderS }}
             thumbColor="#fff"
           />
         </View>
 
         {/* Yellow KYC notice */}
         <View style={styles.notice}>
-          <Feather name="shield" size={14} color="#a06f00" style={{ marginTop: 1 }} />
+          <Feather name="shield" size={14} color={colors.amberD} style={{ marginTop: 1 }} />
           <Text style={styles.noticeText}>
             The account name must match your verified identity, or linking will fail.
           </Text>
@@ -273,7 +276,7 @@ export default function AddBankAccount({ navigation }) {
 
         {/* Auto-debit callout */}
         <View style={styles.callout}>
-          <Feather name="alert-triangle" size={14} color="#a06f00" style={{ marginTop: 1 }} />
+          <Feather name="alert-triangle" size={14} color={colors.amberD} style={{ marginTop: 1 }} />
           <Text style={styles.calloutText}>
             Your account is debited{' '}
             <Text style={styles.calloutBold}>only on contribution dates</Text>{' '}
@@ -309,7 +312,7 @@ export default function AddBankAccount({ navigation }) {
           ]}
         >
           {isLinking ? (
-            <ActivityIndicator color="#0a2a05" />
+            <ActivityIndicator color={colors.onGreen} />
           ) : (
             <Text style={[styles.ctaText, !isValid && { color: colors.ink3 }]}>
               Link account
@@ -334,6 +337,9 @@ export default function AddBankAccount({ navigation }) {
 /* ─────────────────────────── bank picker ─────────────────────────── */
 
 function BankPickerModal({ visible, banks, banksLoading, onClose, onSelect, selectedCode }) {
+  const { colors } = useTheme();
+  const pickerStyles = useMemo(() => makePickerStyles(colors), [colors]);
+
   const [query, setQuery] = useState('');
   const [kbHeight, setKbHeight] = useState(0);
 
@@ -413,7 +419,7 @@ function BankPickerModal({ visible, banks, banksLoading, onClose, onSelect, sele
 
 /* ─────────────────────────── styles ─────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
 
   header: {
@@ -423,7 +429,7 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink, letterSpacing: -0.3 },
@@ -439,8 +445,8 @@ const styles = StyleSheet.create({
   bankSelector: {
     height: 52, borderRadius: 12,
     paddingHorizontal: 12,
-    backgroundColor: '#fff',
-    borderWidth: 0.5, borderColor: '#ededed',
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.border,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   bankSelectorLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
@@ -454,8 +460,8 @@ const styles = StyleSheet.create({
   accountInputWrap: {
     height: 52, borderRadius: 12,
     paddingHorizontal: 14,
-    backgroundColor: '#fff',
-    borderWidth: 0.5, borderColor: '#ededed',
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.border,
     justifyContent: 'center',
   },
   accountInputWrapActive: { borderWidth: 1.5, borderColor: colors.green },
@@ -471,15 +477,15 @@ const styles = StyleSheet.create({
 
   /* Resolved box */
   resolvedBox: {
-    backgroundColor: '#E7F8EE',
-    borderWidth: 0.5, borderColor: '#C5E8D2',
+    backgroundColor: colors.greenSub,
+    borderWidth: colors.hairline, borderColor: colors.greenB,
     borderRadius: 12, padding: 12,
     flexDirection: 'row', alignItems: 'center', gap: 12,
     marginBottom: 14,
   },
   resolvedCheck: {
     width: 28, height: 28, borderRadius: 14,
-    backgroundColor: '#1a7a4f',
+    backgroundColor: colors.posText,
     alignItems: 'center', justifyContent: 'center',
   },
   resolvedLabel: { fontFamily: fonts.bodyBold, fontSize: 10, color: colors.ink3, letterSpacing: 0.6 },
@@ -488,8 +494,8 @@ const styles = StyleSheet.create({
   /* Error */
   errorBox: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#FDEAEA',
-    borderWidth: 0.5, borderColor: '#F5BFBF',
+    backgroundColor: colors.redSub,
+    borderWidth: colors.hairline, borderColor: colors.redB,
     borderRadius: 12, padding: 12, marginBottom: 14,
   },
   errorText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.red },
@@ -497,7 +503,7 @@ const styles = StyleSheet.create({
   /* Primary toggle row */
   primaryRow: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12,
     marginBottom: 10,
   },
@@ -507,9 +513,9 @@ const styles = StyleSheet.create({
   /* KYC notice (yellow) */
   notice: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    backgroundColor: '#FFF8DB',
+    backgroundColor: colors.amberSub,
     borderRadius: 12, padding: 12,
-    borderWidth: 0.5, borderColor: '#ECE0C2',
+    borderWidth: colors.hairline, borderColor: colors.amberB,
     marginBottom: 10,
   },
   noticeText: {
@@ -520,9 +526,9 @@ const styles = StyleSheet.create({
   /* Auto-debit callout (also yellow but with bold word) */
   callout: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    backgroundColor: '#FFF8DB',
+    backgroundColor: colors.amberSub,
     borderRadius: 12, padding: 12,
-    borderWidth: 0.5, borderColor: '#ECE0C2',
+    borderWidth: colors.hairline, borderColor: colors.amberB,
     marginBottom: 14,
   },
   calloutText: {
@@ -535,12 +541,12 @@ const styles = StyleSheet.create({
   checkboxRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   checkbox: {
     width: 20, height: 20, borderRadius: 6,
-    borderWidth: 1.5, borderColor: '#cfcfc9',
-    backgroundColor: '#fff',
+    borderWidth: 1.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface,
     alignItems: 'center', justifyContent: 'center',
     marginTop: 1,
   },
-  checkboxChecked: { backgroundColor: '#1a7a4f', borderColor: '#1a7a4f' },
+  checkboxChecked: { backgroundColor: colors.posText, borderColor: colors.posText },
   checkboxLabel: {
     flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.ink2,
     lineHeight: 17, letterSpacing: -0.1,
@@ -550,26 +556,26 @@ const styles = StyleSheet.create({
   ctaBar: {
     paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16,
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: '#ededed',
+    borderTopWidth: colors.hairline, borderTopColor: colors.border,
   },
   ctaBtn: {
     height: 56, borderRadius: 16,
     backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center',
   },
-  ctaBtnDisabled: { backgroundColor: '#e0e0d8' },
-  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: '#0a2a05', letterSpacing: -0.3 },
+  ctaBtnDisabled: { backgroundColor: colors.elev },
+  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen, letterSpacing: -0.3 },
 });
 
-const pickerStyles = StyleSheet.create({
+const makePickerStyles = (colors) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '85%', paddingHorizontal: 20, paddingTop: 8 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: '#d9d9d9', alignSelf: 'center', marginBottom: 12 },
+  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderS, alignSelf: 'center', marginBottom: 12 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   title: { fontFamily: fonts.heading, fontSize: 20, color: colors.ink, letterSpacing: -0.5 },
-  searchWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderWidth: 0.5, borderColor: '#ededed', borderRadius: 12, paddingHorizontal: 14, height: 48, marginBottom: 12 },
+  searchWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, height: 48, marginBottom: 12 },
   searchInput: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink, padding: 0 },
-  bankRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 4, borderBottomWidth: 0.5, borderBottomColor: '#ededed' },
+  bankRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 4, borderBottomWidth: colors.hairline, borderBottomColor: colors.border },
   bankIconBox: { width: 36, height: 36, borderRadius: 9, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   bankName: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink, flex: 1 },
   emptyText: { textAlign: 'center', paddingVertical: 24, color: colors.ink3, fontFamily: fonts.bodyMedium },

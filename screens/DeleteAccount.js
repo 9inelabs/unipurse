@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator,
 } from 'react-native';
@@ -7,7 +7,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { useToast } from '../components/Toast';
 import PremiumAlert from '../components/PremiumAlert';
@@ -17,6 +17,9 @@ import PremiumAlert from '../components/PremiumAlert';
 const TERMINAL_STATUSES = ['completed', 'cancelled'];
 
 export default function DeleteAccount({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const { show: showToast } = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -156,7 +159,7 @@ export default function DeleteAccount({ navigation }) {
                   <View style={styles.blockList}>
                     {ongoing.map((c) => (
                       <View key={c.id} style={styles.blockItem}>
-                        <Feather name="refresh-cw" size={13} color="#a06f00" />
+                        <Feather name="refresh-cw" size={13} color={colors.amberD} />
                         <Text style={styles.blockItemText}>{c.name}</Text>
                       </View>
                     ))}
@@ -216,7 +219,7 @@ export default function DeleteAccount({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
@@ -227,7 +230,7 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink, letterSpacing: -0.3 },
@@ -236,8 +239,8 @@ const styles = StyleSheet.create({
 
   heroCard: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: '#FDEAEA',
-    borderWidth: 0.5, borderColor: '#F5BFBF',
+    backgroundColor: colors.redSub,
+    borderWidth: colors.hairline, borderColor: colors.redB,
     borderRadius: 16, padding: 14,
   },
   heroIconWrap: {
@@ -254,16 +257,16 @@ const styles = StyleSheet.create({
   },
 
   listCard: {
-    backgroundColor: '#fff', borderRadius: 14,
+    backgroundColor: colors.surface, borderRadius: 14,
     paddingHorizontal: 14,
   },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13 },
-  listRowBorder: { borderBottomWidth: 1, borderBottomColor: '#f0f0ec' },
+  listRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
   listText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13.5, color: colors.ink2, letterSpacing: -0.1 },
 
   blockCard: {
-    backgroundColor: '#FFF8DB', borderRadius: 14,
-    borderWidth: 0.5, borderColor: '#ECE0C2',
+    backgroundColor: colors.amberSub, borderRadius: 14,
+    borderWidth: colors.hairline, borderColor: colors.amberB,
     padding: 14,
   },
   blockText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2, lineHeight: 18, letterSpacing: -0.1 },
@@ -274,7 +277,7 @@ const styles = StyleSheet.create({
   ctaBar: {
     paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16,
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: '#ededed',
+    borderTopWidth: colors.hairline, borderTopColor: colors.border,
   },
   deleteBtn: {
     height: 56, borderRadius: 16,

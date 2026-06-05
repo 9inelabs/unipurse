@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -18,8 +18,8 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import CircleDetailSkeleton from '../components/skeletons/CircleDetailSkeleton';
 import PremiumConfirmModal from '../components/PremiumConfirmModal';
 import ChatPreview from '../components/ChatPreview';
@@ -103,6 +103,8 @@ function formatPaidAt(iso) {
 export default function CircleDetail({ navigation, route }) {
   const { circleId } = route.params || {};
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
   const [circle, setCircle] = useState(null);
@@ -208,7 +210,10 @@ export default function CircleDetail({ navigation, route }) {
 
   const status = deriveStatus(circle, members.length, paidCount);
   const heroDark = isDarkHero(status);
-  const heroText = heroDark ? '#fff' : colors.ink;
+  // Hero is intentionally NOT themed: light gradients (e.g. the green collecting
+  // state) keep BLACK text in both light and dark mode — '#2a2a2a', never
+  // colors.ink (which flips to near-white in dark). Dark gradients use white.
+  const heroText = heroDark ? '#fff' : '#2a2a2a';
   const heroTextMuted = heroDark ? 'rgba(255,255,255,0.78)' : 'rgba(0,0,0,0.6)';
 
   const pricePerMember = Number(circle.contribution_amount) || 0;
@@ -269,7 +274,7 @@ export default function CircleDetail({ navigation, route }) {
   const openContributeModal = () => {
     if (status === 'FORMING') {
       Alert.alert(
-        'Cycle hasn\u2019t started',
+        'Cycle hasn’t started',
         'Contributions open once all members have joined the circle.'
       );
       return;
@@ -389,6 +394,8 @@ export default function CircleDetail({ navigation, route }) {
           onAnalytics={handleViewAnalytics}
           onChat={handleViewChat}
           onSettings={handleSettings}
+          colors={colors}
+          styles={styles}
         />
 
         <ScrollView
@@ -415,6 +422,8 @@ export default function CircleDetail({ navigation, route }) {
             <LeaderRestartCard
               memberCount={members.length}
               onPress={openRestartModal}
+              colors={colors}
+              styles={styles}
             />
           )}
 
@@ -426,11 +435,13 @@ export default function CircleDetail({ navigation, route }) {
                 <LeaderDisburseCard
                   slotNumber={recipientSlot}
                   onPress={openDisburseModal}
+                  colors={colors}
+                  styles={styles}
                 />
               )}
 
               {isLeader && status === 'COLLECTING' && (
-                <SendReminderButton onPress={handleSendReminder} />
+                <SendReminderButton onPress={handleSendReminder} colors={colors} styles={styles} />
               )}
 
               <RecipientCard
@@ -440,13 +451,15 @@ export default function CircleDetail({ navigation, route }) {
                   status === 'READY' ? 'Ready to receive' : 'Is collecting'
                 }
                 dueDate={circle.next_contribution_date}
+                colors={colors}
+                styles={styles}
               />
             </>
           )}
 
           {viewerHasPaid && status === 'COLLECTING' && (
             <View style={styles.paidNotice}>
-              <Feather name="check-circle" size={18} color="#1a7a4f" />
+              <Feather name="check-circle" size={18} color={colors.posText} />
               <Text style={styles.paidNoticeText}>
                 You've paid for Round {recipientSlot}. Waiting for {memberLimit - paidCount} more
                 {memberLimit - paidCount === 1 ? ' member' : ' members'}.
@@ -458,6 +471,8 @@ export default function CircleDetail({ navigation, route }) {
             insurance={insurance}
             netPayout={netPayout}
             slotNumber={recipientSlot}
+            colors={colors}
+            styles={styles}
           />
 
           {/* Circle chat preview — latest message, taps through to full chat */}
@@ -492,13 +507,15 @@ export default function CircleDetail({ navigation, route }) {
                   member={m}
                   isViewer={m.user_id === viewerId}
                   isLast={idx === paidMembers.length - 1}
+                  colors={colors}
+                  styles={styles}
                 />
               ))}
             </View>
           )}
 
           <View style={styles.footnote}>
-            <Feather name="shield" size={16} color="#339dff" />
+            <Feather name="shield" size={16} color={colors.blue} />
             <Text style={styles.footnoteText}>
               If anyone defaults, the{' '}
               <Text style={styles.footnoteBold}>insurance pool</Text> covers the
@@ -539,7 +556,7 @@ export default function CircleDetail({ navigation, route }) {
         onDismiss={() => setModal({ kind: 'none', loading: false })}
         iconName="arrow-up-right"
         iconBg="rgba(116, 255, 94, 0.18)"
-        iconColor="#1a7a4f"
+        iconColor={colors.posText}
         title="Confirm contribution"
         subtitle={`You're paying for Round ${recipientSlot} of ${circle.name}.`}
         rows={[
@@ -580,7 +597,7 @@ export default function CircleDetail({ navigation, route }) {
         onDismiss={() => setModal({ kind: 'none', loading: false })}
         iconName="rotate-cw"
         iconBg="rgba(116, 255, 94, 0.18)"
-        iconColor="#1a7a4f"
+        iconColor={colors.posText}
         title="Restart this circle"
         subtitle={
           members.length >= (circle.member_limit || 1)
@@ -605,7 +622,7 @@ export default function CircleDetail({ navigation, route }) {
 /* Sub-components                                                          */
 /* ====================================================================== */
 
-function Header({ title, isLeader, onBack, onMembers, onAnalytics, onChat, onSettings }) {
+function Header({ title, isLeader, onBack, onMembers, onAnalytics, onChat, onSettings, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
@@ -616,7 +633,7 @@ function Header({ title, isLeader, onBack, onMembers, onAnalytics, onChat, onSet
       </Text>
       <View style={styles.headerActions}>
         <Pressable hitSlop={6} style={styles.headerIconBtn} onPress={onMembers}>
-          <Feather name="users" size={18} color="#1a7a4f" />
+          <Feather name="users" size={18} color={colors.posText} />
         </Pressable>
         <Pressable hitSlop={6} style={styles.headerIconBtn} onPress={onAnalytics}>
           <Feather name="activity" size={18} color={colors.ink2} />
@@ -634,6 +651,9 @@ function Header({ title, isLeader, onBack, onMembers, onAnalytics, onChat, onSet
   );
 }
 
+/* HERO CARD — intentionally NOT themed. The gradient fills keep their exact
+   light-mode values in both light and dark. The faint border distinguishes
+   the card against the dark page background. */
 function HeroCard({
   status,
   collected,
@@ -656,44 +676,44 @@ function HeroCard({
       colors={heroColors(status)}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={styles.hero}
+      style={heroStyles.hero}
     >
-      <View style={styles.heroTopRow}>
-        <Text style={[styles.heroLabel, { color: heroText }]}>{roundText}</Text>
-        <View style={[styles.statusPill, { backgroundColor: pillBg }]}>
-          <View style={[styles.statusDot, { backgroundColor: '#fff' }]} />
-          <Text style={[styles.statusPillText, { color: '#fff' }]}>{status}</Text>
+      <View style={heroStyles.heroTopRow}>
+        <Text style={[heroStyles.heroLabel, { color: heroText }]}>{roundText}</Text>
+        <View style={[heroStyles.statusPill, { backgroundColor: pillBg }]}>
+          <View style={[heroStyles.statusDot, { backgroundColor: '#fff' }]} />
+          <Text style={[heroStyles.statusPillText, { color: '#fff' }]}>{status}</Text>
         </View>
       </View>
 
-      <View style={styles.heroAmountRow}>
-        <Text style={[styles.heroCurrency, { color: heroText }]}>₦</Text>
-        <Text style={[styles.heroAmount, { color: heroText }]}>
+      <View style={heroStyles.heroAmountRow}>
+        <Text style={[heroStyles.heroCurrency, { color: heroText }]}>₦</Text>
+        <Text style={[heroStyles.heroAmount, { color: heroText }]}>
           {Math.round(collected).toLocaleString('en-NG')}
         </Text>
-        <Text style={[styles.heroTotal, { color: heroTextMuted }]}>
+        <Text style={[heroStyles.heroTotal, { color: heroTextMuted }]}>
           /₦{Math.round(total).toLocaleString('en-NG')}
         </Text>
       </View>
 
-      <Text style={[styles.heroSubtext, { color: heroTextMuted }]}>
+      <Text style={[heroStyles.heroSubtext, { color: heroTextMuted }]}>
         {subtext}
       </Text>
 
-      <View style={styles.heroProgressLabelRow}>
-        <Text style={[styles.heroProgressLabel, { color: heroText }]}>
+      <View style={heroStyles.heroProgressLabelRow}>
+        <Text style={[heroStyles.heroProgressLabel, { color: heroText }]}>
           {roundText.replace(' POOL', ' PROGRESS')}
         </Text>
-        <Text style={[styles.heroProgressPct, { color: heroText }]}>
+        <Text style={[heroStyles.heroProgressPct, { color: heroText }]}>
           {Math.round(progressPct)}%
         </Text>
       </View>
       <View
-        style={[styles.heroProgressTrack, { backgroundColor: progressTrackColor }]}
+        style={[heroStyles.heroProgressTrack, { backgroundColor: progressTrackColor }]}
       >
         <View
           style={[
-            styles.heroProgressFill,
+            heroStyles.heroProgressFill,
             {
               width: `${Math.min(100, Math.max(0, progressPct))}%`,
               backgroundColor: progressFillColor,
@@ -705,11 +725,11 @@ function HeroCard({
   );
 }
 
-function LeaderRestartCard({ memberCount, onPress }) {
+function LeaderRestartCard({ memberCount, onPress, colors, styles }) {
   return (
     <View style={styles.restartCard}>
       <View style={styles.restartCardIcon}>
-        <Feather name="rotate-cw" size={18} color="#1a7a4f" />
+        <Feather name="rotate-cw" size={18} color={colors.posText} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.restartCardTitle}>Cycle complete</Text>
@@ -730,7 +750,7 @@ function LeaderRestartCard({ memberCount, onPress }) {
   );
 }
 
-function LeaderDisburseCard({ slotNumber, onPress }) {
+function LeaderDisburseCard({ slotNumber, onPress, colors, styles }) {
   return (
     <View style={styles.leaderCard}>
       <View style={styles.leaderCardIcon}>
@@ -755,7 +775,7 @@ function LeaderDisburseCard({ slotNumber, onPress }) {
   );
 }
 
-function SendReminderButton({ onPress }) {
+function SendReminderButton({ onPress, colors, styles }) {
   return (
     <Pressable
       onPress={onPress}
@@ -770,7 +790,7 @@ function SendReminderButton({ onPress }) {
   );
 }
 
-function RecipientCard({ member, slotNumber, statusLabel, dueDate }) {
+function RecipientCard({ member, slotNumber, statusLabel, dueDate, colors, styles }) {
   const fullName =
     `${member.profile?.first_name || ''} ${member.profile?.last_name || ''}`.trim() ||
     'Member';
@@ -802,18 +822,18 @@ function RecipientCard({ member, slotNumber, statusLabel, dueDate }) {
   );
 }
 
-function StatsRow({ insurance, netPayout, slotNumber }) {
+function StatsRow({ insurance, netPayout, slotNumber, colors, styles }) {
   return (
     <View style={styles.statsRow}>
       <View style={styles.statBox}>
         <Text style={styles.statLabel}>INSURANCE</Text>
-        <Text style={[styles.statValue, { color: '#b45309' }]}>
+        <Text style={[styles.statValue, { color: colors.amberD }]}>
           {formatNaira(insurance)}
         </Text>
       </View>
       <View style={styles.statBox}>
         <Text style={styles.statLabel}>NET TO SLOT #{slotNumber}</Text>
-        <Text style={[styles.statValue, { color: '#1a7a4f' }]}>
+        <Text style={[styles.statValue, { color: colors.posText }]}>
           {formatNaira(netPayout)}
         </Text>
       </View>
@@ -827,7 +847,7 @@ function StatsRow({ insurance, netPayout, slotNumber }) {
   );
 }
 
-function MemberRow({ member, isViewer, isLast }) {
+function MemberRow({ member, isViewer, isLast, colors, styles }) {
   const fullName =
     `${member.profile?.first_name || ''} ${member.profile?.last_name || ''}`.trim() ||
     'Member';
@@ -861,7 +881,7 @@ function MemberRow({ member, isViewer, isLast }) {
       </View>
       <View style={styles.memberRight}>
         <Text style={styles.memberAmount}>{formatNaira(member.amount)}</Text>
-        <Feather name="check-circle" size={16} color="#1a7a4f" style={{ marginTop: 4 }} />
+        <Feather name="check-circle" size={16} color={colors.posText} style={{ marginTop: 4 }} />
       </View>
     </View>
   );
@@ -871,7 +891,7 @@ function MemberRow({ member, isViewer, isLast }) {
 /* Styles                                                                  */
 /* ====================================================================== */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   safeArea: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -884,7 +904,7 @@ const styles = StyleSheet.create({
   headerBackBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: {
@@ -894,14 +914,203 @@ const styles = StyleSheet.create({
   headerIconBtn: {
     width: 32, height: 32, borderRadius: 10,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
 
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 20, paddingTop: 4 },
 
-  hero: { borderRadius: 20, padding: 16 },
+  sectionTitle: {
+    marginTop: 18, fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink,
+  },
+
+  paidNotice: {
+    marginTop: 12, padding: 12, borderRadius: 12,
+    backgroundColor: 'rgba(116,255,94,0.12)',
+    borderWidth: colors.hairline, borderColor: colors.posText,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+  },
+  paidNoticeText: {
+    flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13,
+    color: colors.ink, lineHeight: 18,
+  },
+
+  restartCard: {
+    marginTop: 14, padding: 12, borderRadius: 14,
+    backgroundColor: 'rgba(116, 255, 94, 0.12)',
+    borderWidth: colors.hairline, borderColor: 'rgba(26, 122, 79, 0.30)',
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+  },
+  restartCardIcon: {
+    width: 36, height: 36, borderRadius: 10,
+    backgroundColor: 'rgba(116, 255, 94, 0.30)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  restartCardTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  restartCardSubtitle: {
+    marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
+  },
+  restartCardBtn: {
+    paddingHorizontal: 14, paddingVertical: 10,
+    borderRadius: 12, backgroundColor: colors.posText,
+    minWidth: 80, alignItems: 'center',
+  },
+  restartCardBtnText: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#fff' },
+
+  leaderCard: {
+    marginTop: 12, padding: 12, borderRadius: 14,
+    backgroundColor: 'rgba(252, 211, 77, 0.15)',
+    borderWidth: colors.hairline, borderColor: 'rgba(180, 83, 9, 0.3)',
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+  },
+  leaderCardIcon: {
+    width: 36, height: 36, borderRadius: 10,
+    backgroundColor: 'rgba(252, 211, 77, 0.5)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  leaderCardTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  leaderCardSubtitle: {
+    marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
+  },
+  leaderCardBtn: {
+    paddingHorizontal: 14, paddingVertical: 10,
+    borderRadius: 12, backgroundColor: colors.ink,
+    minWidth: 80, alignItems: 'center',
+  },
+  leaderCardBtnText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.bg },
+
+  reminderBtn: {
+    marginTop: 12, height: 48, borderRadius: 14,
+    backgroundColor: colors.amber,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+  },
+  reminderBtnText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+
+  recipientCard: {
+    marginTop: 12, padding: 12, borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+  },
+  recipientAvatar: {
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: colors.blueSub,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  recipientAvatarImg: { width: 40, height: 40, borderRadius: 20 },
+  recipientAvatarText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.blueD },
+  recipientSlot: {
+    fontFamily: fonts.bodyBold, fontSize: 11,
+    color: colors.ink2, letterSpacing: 0.5,
+  },
+  recipientStatus: {
+    marginTop: 2, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink,
+  },
+  recipientDate: { fontFamily: fonts.monoBold, fontSize: 12, color: colors.posText },
+
+  statsRow: { marginTop: 12, flexDirection: 'row', gap: 8 },
+  statBox: {
+    flex: 1, padding: 10, borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
+  },
+  statLabel: {
+    fontFamily: fonts.bodyBold, fontSize: 9,
+    color: colors.ink2, letterSpacing: 0.5,
+  },
+  statValue: { marginTop: 4, fontFamily: fonts.monoBold, fontSize: 14 },
+
+  membersHeader: {
+    marginTop: 18, flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between',
+  },
+  membersHeaderTitle: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  scheduleLink: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.posText },
+
+  membersList: {
+    marginTop: 10, borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS, overflow: 'hidden',
+  },
+  emptyMembersWrap: {
+    marginTop: 10, padding: 16, borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS, borderStyle: 'dashed',
+  },
+  emptyMembersText: {
+    fontFamily: fonts.bodyMedium, fontSize: 13,
+    color: colors.ink2, textAlign: 'center', lineHeight: 18,
+  },
+  memberRow: {
+    paddingHorizontal: 12, paddingVertical: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+  },
+  memberRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS },
+  memberAvatar: {
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: colors.amberSub,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  memberAvatarImg: { width: 36, height: 36, borderRadius: 18 },
+  memberAvatarText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.amberD },
+  memberNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  youLabel: {
+    fontFamily: fonts.bodyBold, fontSize: 10,
+    color: colors.ink3, letterSpacing: 0.5,
+  },
+  memberName: {
+    flexShrink: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink,
+  },
+  leaderBadge: {
+    paddingHorizontal: 6, paddingVertical: 2,
+    borderRadius: 4, backgroundColor: colors.amberSub,
+  },
+  leaderBadgeText: {
+    fontFamily: fonts.bodyBold, fontSize: 9,
+    color: colors.amberD, letterSpacing: 0.5,
+  },
+  memberSlot: {
+    marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink2,
+  },
+  memberRight: { alignItems: 'flex-end' },
+  memberAmount: { fontFamily: fonts.monoBold, fontSize: 13, color: colors.ink },
+
+  footnote: {
+    marginTop: 14, padding: 12, borderRadius: 12,
+    backgroundColor: 'rgba(51, 157, 255, 0.08)',
+    borderWidth: colors.hairline, borderColor: 'rgba(51, 157, 255, 0.3)',
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+  },
+  footnoteText: {
+    flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12,
+    color: colors.ink2, lineHeight: 16,
+  },
+  footnoteBold: { fontFamily: fonts.bodyBold, color: colors.ink },
+  footnoteHighlight: { fontFamily: fonts.bodyBold, color: colors.blue },
+
+  ctaBar: {
+    paddingHorizontal: 20, paddingTop: 12,
+    backgroundColor: colors.bg,
+    borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
+  },
+  ctaButton: {
+    height: 54, borderRadius: 16,
+    backgroundColor: colors.green,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  ctaButtonText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen },
+});
+
+/* HERO styles — intentionally NOT themed. The hero card (the big round-pool
+   gradient at the top) keeps its exact light-mode gradient in both themes.
+   Hero picked: the prominent LinearGradient collecting/forming/ready/done
+   card showing the round pool balance + progress bar. */
+const heroStyles = StyleSheet.create({
+  hero: {
+    borderRadius: 20, padding: 16,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+  },
   heroTopRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
@@ -925,184 +1134,4 @@ const styles = StyleSheet.create({
   heroProgressPct: { fontFamily: fonts.monoBold, fontSize: 12 },
   heroProgressTrack: { marginTop: 8, height: 6, borderRadius: 3, overflow: 'hidden' },
   heroProgressFill: { height: '100%', borderRadius: 3 },
-
-  sectionTitle: {
-    marginTop: 18, fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink,
-  },
-
-  paidNotice: {
-    marginTop: 12, padding: 12, borderRadius: 12,
-    backgroundColor: 'rgba(116,255,94,0.12)',
-    borderWidth: 0.5, borderColor: '#1a7a4f',
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-  },
-  paidNoticeText: {
-    flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13,
-    color: colors.ink, lineHeight: 18,
-  },
-
-  restartCard: {
-    marginTop: 14, padding: 12, borderRadius: 14,
-    backgroundColor: 'rgba(116, 255, 94, 0.12)',
-    borderWidth: 0.5, borderColor: 'rgba(26, 122, 79, 0.30)',
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-  },
-  restartCardIcon: {
-    width: 36, height: 36, borderRadius: 10,
-    backgroundColor: 'rgba(116, 255, 94, 0.30)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  restartCardTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
-  restartCardSubtitle: {
-    marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
-  },
-  restartCardBtn: {
-    paddingHorizontal: 14, paddingVertical: 10,
-    borderRadius: 12, backgroundColor: '#1a7a4f',
-    minWidth: 80, alignItems: 'center',
-  },
-  restartCardBtnText: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#fff' },
-
-  leaderCard: {
-    marginTop: 12, padding: 12, borderRadius: 14,
-    backgroundColor: 'rgba(252, 211, 77, 0.15)',
-    borderWidth: 0.5, borderColor: 'rgba(180, 83, 9, 0.3)',
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-  },
-  leaderCardIcon: {
-    width: 36, height: 36, borderRadius: 10,
-    backgroundColor: 'rgba(252, 211, 77, 0.5)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  leaderCardTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
-  leaderCardSubtitle: {
-    marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
-  },
-  leaderCardBtn: {
-    paddingHorizontal: 14, paddingVertical: 10,
-    borderRadius: 12, backgroundColor: '#000',
-    minWidth: 80, alignItems: 'center',
-  },
-  leaderCardBtnText: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#fff' },
-
-  reminderBtn: {
-    marginTop: 12, height: 48, borderRadius: 14,
-    backgroundColor: '#f59e0b',
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-  },
-  reminderBtnText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
-
-  recipientCard: {
-    marginTop: 12, padding: 12, borderRadius: 14,
-    backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-  },
-  recipientAvatar: {
-    width: 40, height: 40, borderRadius: 20,
-    backgroundColor: '#bfe0ff',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  recipientAvatarImg: { width: 40, height: 40, borderRadius: 20 },
-  recipientAvatarText: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#1568cc' },
-  recipientSlot: {
-    fontFamily: fonts.bodyBold, fontSize: 11,
-    color: colors.ink2, letterSpacing: 0.5,
-  },
-  recipientStatus: {
-    marginTop: 2, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink,
-  },
-  recipientDate: { fontFamily: fonts.monoBold, fontSize: 12, color: '#1a7a4f' },
-
-  statsRow: { marginTop: 12, flexDirection: 'row', gap: 8 },
-  statBox: {
-    flex: 1, padding: 10, borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
-  },
-  statLabel: {
-    fontFamily: fonts.bodyBold, fontSize: 9,
-    color: colors.ink2, letterSpacing: 0.5,
-  },
-  statValue: { marginTop: 4, fontFamily: fonts.monoBold, fontSize: 14 },
-
-  membersHeader: {
-    marginTop: 18, flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between',
-  },
-  membersHeaderTitle: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
-  scheduleLink: { fontFamily: fonts.bodyBold, fontSize: 12, color: '#1a7a4f' },
-
-  membersList: {
-    marginTop: 10, borderRadius: 16,
-    backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS, overflow: 'hidden',
-  },
-  emptyMembersWrap: {
-    marginTop: 10, padding: 16, borderRadius: 16,
-    backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS, borderStyle: 'dashed',
-  },
-  emptyMembersText: {
-    fontFamily: fonts.bodyMedium, fontSize: 13,
-    color: colors.ink2, textAlign: 'center', lineHeight: 18,
-  },
-  memberRow: {
-    paddingHorizontal: 12, paddingVertical: 12,
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-  },
-  memberRowBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.borderS },
-  memberAvatar: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: '#fcd9b6',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  memberAvatarImg: { width: 36, height: 36, borderRadius: 18 },
-  memberAvatarText: { fontFamily: fonts.bodyBold, fontSize: 12, color: '#b45309' },
-  memberNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  youLabel: {
-    fontFamily: fonts.bodyBold, fontSize: 10,
-    color: colors.ink3, letterSpacing: 0.5,
-  },
-  memberName: {
-    flexShrink: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink,
-  },
-  leaderBadge: {
-    paddingHorizontal: 6, paddingVertical: 2,
-    borderRadius: 4, backgroundColor: '#fef3c7',
-  },
-  leaderBadgeText: {
-    fontFamily: fonts.bodyBold, fontSize: 9,
-    color: '#b45309', letterSpacing: 0.5,
-  },
-  memberSlot: {
-    marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink2,
-  },
-  memberRight: { alignItems: 'flex-end' },
-  memberAmount: { fontFamily: fonts.monoBold, fontSize: 13, color: colors.ink },
-
-  footnote: {
-    marginTop: 14, padding: 12, borderRadius: 12,
-    backgroundColor: 'rgba(51, 157, 255, 0.08)',
-    borderWidth: 0.5, borderColor: 'rgba(51, 157, 255, 0.3)',
-    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-  },
-  footnoteText: {
-    flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12,
-    color: colors.ink2, lineHeight: 16,
-  },
-  footnoteBold: { fontFamily: fonts.bodyBold, color: colors.ink },
-  footnoteHighlight: { fontFamily: fonts.bodyBold, color: '#339dff' },
-
-  ctaBar: {
-    paddingHorizontal: 20, paddingTop: 12,
-    backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: colors.borderS,
-  },
-  ctaButton: {
-    height: 54, borderRadius: 16,
-    backgroundColor: colors.green,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  ctaButtonText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
 });

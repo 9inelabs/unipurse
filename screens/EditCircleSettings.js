@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -19,8 +19,8 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 const DAYS_OF_WEEK = [
   'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
@@ -62,6 +62,8 @@ function nextDateForWeekday(dayName) {
 export default function EditCircleSettings({ navigation, route }) {
   const { circleId } = route.params || {};
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -247,7 +249,7 @@ export default function EditCircleSettings({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading…</Text>
         </View>
@@ -258,7 +260,7 @@ export default function EditCircleSettings({ navigation, route }) {
   if (!circle) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.errorText}>Circle not found.</Text>
         </View>
@@ -288,7 +290,7 @@ export default function EditCircleSettings({ navigation, route }) {
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -346,9 +348,9 @@ export default function EditCircleSettings({ navigation, route }) {
             <Switch
               value={autoDebit}
               onValueChange={setAutoDebit}
-              trackColor={{ false: '#d1d5db', true: '#74ff5e' }}
+              trackColor={{ false: colors.border, true: colors.green }}
               thumbColor="#ffffff"
-              ios_backgroundColor="#d1d5db"
+              ios_backgroundColor={colors.border}
             />
           </View>
 
@@ -400,7 +402,7 @@ export default function EditCircleSettings({ navigation, route }) {
 
               {/* Info Banner */}
               <View style={styles.infoBanner}>
-                <Feather name="info" size={14} color="#1568cc" />
+                <Feather name="info" size={14} color={colors.blue} />
                 <Text style={styles.infoBannerText}>
                   Changes to editable fields take effect{' '}
                   <Text style={styles.infoBannerStrong}>from the next round.</Text>
@@ -410,13 +412,13 @@ export default function EditCircleSettings({ navigation, route }) {
           )}
 
           {/* ── Danger zone ── */}
-          <Text style={[styles.sectionLabel, { marginTop: 24, color: '#dc2626' }]}>DANGER ZONE</Text>
+          <Text style={[styles.sectionLabel, { marginTop: 24, color: colors.red }]}>DANGER ZONE</Text>
           <View style={styles.dangerCard}>
             <View style={styles.dangerTextWrap}>
               <Text style={styles.dangerTitle}>Delete this circle</Text>
               <Text style={styles.dangerSub}>
                 {deletable
-                  ? 'Permanently removes it from everyone’s lists. History is kept for records.'
+                  ? "Permanently removes it from everyone’s lists. History is kept for records."
                   : deleteReason}
               </Text>
             </View>
@@ -429,7 +431,7 @@ export default function EditCircleSettings({ navigation, route }) {
                 pressed && deletable && { opacity: 0.85 },
               ]}
             >
-              <Feather name="trash-2" size={15} color={deletable ? '#dc2626' : colors.ink3} />
+              <Feather name="trash-2" size={15} color={deletable ? colors.red : colors.ink3} />
               <Text style={[styles.deleteBtnText, !deletable && { color: colors.ink3 }]}>
                 Delete circle
               </Text>
@@ -473,6 +475,8 @@ export default function EditCircleSettings({ navigation, route }) {
           setDayPickerOpen(false);
         }}
         onDismiss={() => setDayPickerOpen(false)}
+        colors={colors}
+        styles={styles}
       />
 
       <DeleteConfirmModal
@@ -481,6 +485,8 @@ export default function EditCircleSettings({ navigation, route }) {
         deleting={deleting}
         onConfirm={handleDelete}
         onCancel={() => !deleting && setConfirmOpen(false)}
+        colors={colors}
+        styles={styles}
       />
     </View>
   );
@@ -488,7 +494,7 @@ export default function EditCircleSettings({ navigation, route }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function Header({ onBack }) {
+function Header({ onBack, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
@@ -500,19 +506,19 @@ function Header({ onBack }) {
   );
 }
 
-function DeleteConfirmModal({ visible, circleName, deleting, onConfirm, onCancel }) {
+function DeleteConfirmModal({ visible, circleName, deleting, onConfirm, onCancel, colors, styles }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
       <View style={styles.confirmBackdrop}>
         <View style={[styles.confirmCard, { marginBottom: insets.bottom }]}>
           <View style={styles.confirmIcon}>
-            <Feather name="trash-2" size={24} color="#dc2626" />
+            <Feather name="trash-2" size={24} color={colors.red} />
           </View>
           <Text style={styles.confirmTitle}>Delete this circle?</Text>
           <Text style={styles.confirmBody}>
             <Text style={styles.confirmBodyStrong}>{circleName}</Text> will be removed from every
-            member’s lists, chats, and dashboard. This can’t be undone (records are kept internally).
+            member's lists, chats, and dashboard. This can't be undone (records are kept internally).
           </Text>
 
           <Pressable
@@ -535,7 +541,7 @@ function DeleteConfirmModal({ visible, circleName, deleting, onConfirm, onCancel
   );
 }
 
-function DayPickerModal({ visible, currentDay, onSelect, onDismiss }) {
+function DayPickerModal({ visible, currentDay, onSelect, onDismiss, colors, styles }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal
@@ -562,7 +568,7 @@ function DayPickerModal({ visible, currentDay, onSelect, onDismiss }) {
                 style={({ pressed }) => [
                   styles.dayRow,
                   idx !== DAYS_OF_WEEK.length - 1 && styles.dayRowBorder,
-                  pressed && { backgroundColor: 'rgba(0,0,0,0.04)' },
+                  pressed && { backgroundColor: colors.elev },
                 ]}
               >
                 <Text
@@ -574,7 +580,7 @@ function DayPickerModal({ visible, currentDay, onSelect, onDismiss }) {
                   {day}
                 </Text>
                 {day === currentDay && (
-                  <Feather name="check" size={18} color="#1a7a4f" />
+                  <Feather name="check" size={18} color={colors.posText} />
                 )}
               </Pressable>
             ))}
@@ -587,7 +593,7 @@ function DayPickerModal({ visible, currentDay, onSelect, onDismiss }) {
 
 /* ───────────────────────────── styles ───────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   safeArea: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -601,7 +607,7 @@ const styles = StyleSheet.create({
   headerBackBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
@@ -622,17 +628,17 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3,
   },
   helpLink: {
-    fontFamily: fonts.bodyMedium, fontSize: 12, color: '#339dff',
+    fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.blue,
   },
   payoutHint: {
-    marginTop: 6, fontFamily: fonts.bodyMedium, fontSize: 11.5, color: '#1a7a4f',
+    marginTop: 6, fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.posText,
   },
 
   textInput: {
     height: 50, paddingHorizontal: 14,
     borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink,
   },
 
@@ -640,7 +646,7 @@ const styles = StyleSheet.create({
     height: 50, paddingHorizontal: 14,
     borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   selectButtonText: {
@@ -650,7 +656,7 @@ const styles = StyleSheet.create({
   toggleCard: {
     padding: 14, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     flexDirection: 'row', alignItems: 'center',
     marginBottom: 16,
   },
@@ -668,8 +674,8 @@ const styles = StyleSheet.create({
   lockedInput: {
     height: 50, paddingHorizontal: 14,
     borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.04)',
-    borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.elev,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   lockedInputText: {
@@ -685,7 +691,7 @@ const styles = StyleSheet.create({
   infoBanner: {
     marginTop: 4, padding: 12, borderRadius: 12,
     backgroundColor: 'rgba(51, 157, 255, 0.08)',
-    borderWidth: 0.5, borderColor: 'rgba(51, 157, 255, 0.25)',
+    borderWidth: colors.hairline, borderColor: 'rgba(51, 157, 255, 0.25)',
     flexDirection: 'row', alignItems: 'center', gap: 8,
   },
   infoBannerText: {
@@ -697,29 +703,29 @@ const styles = StyleSheet.create({
   /* danger zone */
   dangerCard: {
     padding: 16, borderRadius: 14,
-    backgroundColor: 'rgba(220,38,38,0.04)',
-    borderWidth: 0.5, borderColor: 'rgba(220,38,38,0.25)',
+    backgroundColor: colors.redSub,
+    borderWidth: colors.hairline, borderColor: colors.redB,
   },
   dangerTextWrap: { marginBottom: 14 },
   dangerTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   dangerSub: { marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, lineHeight: 17 },
   deleteBtn: {
     height: 46, borderRadius: 12,
-    backgroundColor: 'rgba(220,38,38,0.08)',
-    borderWidth: 0.5, borderColor: 'rgba(220,38,38,0.35)',
+    backgroundColor: colors.redSub,
+    borderWidth: colors.hairline, borderColor: colors.redB,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
   deleteBtnDisabled: {
-    backgroundColor: 'rgba(0,0,0,0.04)',
+    backgroundColor: colors.elev,
     borderColor: colors.borderS,
   },
-  deleteBtnText: { fontFamily: fonts.bodyBold, fontSize: 14, color: '#dc2626' },
+  deleteBtnText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.red },
 
   ctaBar: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
     paddingHorizontal: 20, paddingTop: 12,
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+    borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
   },
   ctaButton: {
     height: 54, borderRadius: 16,
@@ -727,9 +733,9 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   ctaButtonDisabled: {
-    backgroundColor: 'rgba(0,0,0,0.08)',
+    backgroundColor: colors.elev,
   },
-  ctaButtonText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  ctaButtonText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen },
   ctaButtonTextDisabled: { color: colors.ink3 },
 
   /* delete confirm modal */
@@ -743,7 +749,7 @@ const styles = StyleSheet.create({
   },
   confirmIcon: {
     width: 56, height: 56, borderRadius: 28, marginBottom: 14,
-    backgroundColor: 'rgba(220,38,38,0.10)',
+    backgroundColor: colors.redSub,
     alignItems: 'center', justifyContent: 'center',
   },
   confirmTitle: { fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink, marginBottom: 8 },
@@ -754,7 +760,7 @@ const styles = StyleSheet.create({
   confirmBodyStrong: { fontFamily: fonts.bodyBold, color: colors.ink },
   confirmDelete: {
     width: '100%', height: 50, borderRadius: 14,
-    backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center',
   },
   confirmDeleteText: { fontFamily: fonts.bodyBold, fontSize: 15, color: '#fff' },
   confirmCancel: { width: '100%', height: 48, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
@@ -773,7 +779,7 @@ const styles = StyleSheet.create({
   modalHandle: {
     alignSelf: 'center',
     width: 36, height: 4, borderRadius: 2,
-    backgroundColor: 'rgba(0,0,0,0.18)',
+    backgroundColor: colors.borderS,
     marginBottom: 12,
   },
   modalTitle: {
@@ -783,7 +789,7 @@ const styles = StyleSheet.create({
   dayList: {
     borderRadius: 14,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     overflow: 'hidden',
     marginTop: 4,
   },
@@ -791,7 +797,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 14,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
-  dayRowBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.borderS },
+  dayRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS },
   dayText: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink },
-  dayTextSelected: { fontFamily: fonts.bodyBold, color: '#1a7a4f' },
+  dayTextSelected: { fontFamily: fonts.bodyBold, color: colors.posText },
 });

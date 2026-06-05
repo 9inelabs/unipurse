@@ -13,8 +13,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import Skeleton from '../components/Skeleton';
 import { formatNaira } from '../data/dashboardMockData';
 
@@ -70,6 +70,8 @@ function formatRelativeDate(iso) {
 
 export default function Activity() {
   const navigation = useNavigation();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState([]);
   const [activeFilter, setActiveFilter] = useState('All');
@@ -373,16 +375,18 @@ export default function Activity() {
 
 /* ─── Summary card ─── */
 function SummaryCard({ summary }) {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <LinearGradient
-      colors={['#e5ffe1', '#ffffff']}
+      colors={isDark ? ['#15231a', colors.surface] : ['#e5ffe1', '#ffffff']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.summaryCard}
     >
       <View style={styles.summaryLeft}>
         <View style={styles.summaryIconBox}>
-          <Feather name="trending-up" size={22} color={colors.ink} />
+          <Feather name="trending-up" size={22} color={colors.onGreen} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.summaryTitle}>
@@ -407,6 +411,8 @@ function SummaryCard({ summary }) {
 
 /* ─── Transaction row ─── */
 function TransactionRow({ tx, isLast }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   // Icon + color per type
   let iconName = 'arrow-down-left';
   let iconBg = colors.greenSub;
@@ -459,6 +465,8 @@ function TransactionRow({ tx, isLast }) {
 
 /* ─── Skeleton ─── */
 function ActivitySkeleton() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
@@ -497,7 +505,7 @@ function ActivitySkeleton() {
 }
 
 /* ─── Styles ─── (matching your existing design) */
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
 
   header: {
@@ -521,7 +529,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     backgroundColor: colors.surface,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.border,
     fontFamily: fonts.bodyMedium,
     fontSize: 13,
@@ -550,7 +558,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.green,
     marginBottom: 14,
   },
@@ -593,8 +601,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: colors.surface,
-    borderWidth: 0.5,
-    borderColor: '#ededed',
+    borderWidth: colors.hairline,
+    borderColor: colors.border,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -609,7 +617,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 9,
-    backgroundColor: '#f1f1ee',
+    backgroundColor: colors.elev,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -634,7 +642,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 11,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
@@ -645,10 +653,10 @@ const styles = StyleSheet.create({
   filterPillText: {
     fontFamily: fonts.bodyMedium,
     fontSize: 12,
-    color: '#747474',
+    color: colors.ink2,
   },
   filterPillTextActive: {
-    color: colors.ink,
+    color: colors.onGreen,
   },
   filterPillCount: {
     fontFamily: fonts.bodyRegular,
@@ -672,7 +680,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   txRowBorder: {
-    borderBottomWidth: 0.5,
+    borderBottomWidth: colors.hairline,
     borderBottomColor: colors.border,
   },
   txIconBox: {
@@ -708,7 +716,7 @@ const styles = StyleSheet.create({
   txDate: {
     fontFamily: fonts.bodyMedium,
     fontSize: 9,
-    color: '#9ca3af',
+    color: colors.ink3,
   },
 
   // Empty state

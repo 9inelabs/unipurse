@@ -1,6 +1,7 @@
+import { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 // A reusable green button.
 // Props:
@@ -8,6 +9,8 @@ import { fonts } from '../theme/fonts';
 //   onPress  - function to run when tapped
 //   disabled - if true, button is faded and not tappable
 export default function PrimaryButton({ label, onPress, disabled }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <TouchableOpacity
       style={[styles.button, disabled && styles.buttonDisabled]}
@@ -22,7 +25,7 @@ export default function PrimaryButton({ label, onPress, disabled }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   button: {
     backgroundColor: colors.green,
     paddingVertical: 16,
@@ -39,7 +42,8 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 16,
     fontFamily: fonts.bodySemiBold,
-    color: colors.ink,
+    // Sits on the bright green accent → dark in both themes.
+    color: colors.onGreen,
   },
   buttonTextDisabled: {
     color: colors.ink3,

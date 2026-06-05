@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator,
 } from 'react-native';
@@ -8,7 +8,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 function formatNaira(n) {
@@ -50,6 +50,8 @@ function estimateCycleEndDate(circle) {
 
 export default function CircleInsuranceDetail({ navigation, route }) {
   const circleId = route.params?.circleId;
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
   const [circle, setCircle] = useState(null);
@@ -109,7 +111,7 @@ export default function CircleInsuranceDetail({ navigation, route }) {
   if (loading && !circle) {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <Header navigation={navigation} title="" />
+        <Header navigation={navigation} title="" colors={colors} styles={styles} />
         <View style={styles.center}><ActivityIndicator color={colors.green} /></View>
       </SafeAreaView>
     );
@@ -117,7 +119,7 @@ export default function CircleInsuranceDetail({ navigation, route }) {
   if (!circle) {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <Header navigation={navigation} title="Insurance pool" />
+        <Header navigation={navigation} title="Insurance pool" colors={colors} styles={styles} />
         <View style={styles.center}>
           <Text style={styles.errorText}>Circle not found.</Text>
         </View>
@@ -148,10 +150,10 @@ export default function CircleInsuranceDetail({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <Header navigation={navigation} title={circle.name} />
+      <Header navigation={navigation} title={circle.name} colors={colors} styles={styles} />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Hero — circle's pool balance */}
+        {/* Hero — circle's pool balance (brand-green gradient stays) */}
         <LinearGradient
           colors={['#74ff5e', '#5be346']}
           start={{ x: 0, y: 0 }}
@@ -187,7 +189,7 @@ export default function CircleInsuranceDetail({ navigation, route }) {
               </Text>
             </View>
             <View style={styles.refundablePill}>
-              <Feather name="shield" size={13} color="#3B6D11" />
+              <Feather name="shield" size={13} color={colors.greenD} />
               <Text style={styles.refundablePillText}>Refundable</Text>
             </View>
           </View>
@@ -221,6 +223,8 @@ export default function CircleInsuranceDetail({ navigation, route }) {
                 key={t.id}
                 txn={t}
                 isLast={idx === transactions.length - 1}
+                colors={colors}
+                styles={styles}
               />
             ))}
           </View>
@@ -228,7 +232,7 @@ export default function CircleInsuranceDetail({ navigation, route }) {
 
         {/* UCR backstop */}
         <View style={styles.ucrCard}>
-          <Feather name="home" size={14} color="#1568cc" style={{ marginTop: 1 }} />
+          <Feather name="home" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
           <Text style={styles.ucrText}>
             Even if a default exceeds this pool, the{' '}
             <Text style={styles.ucrTextBold}>UniPurse Central Reserve</Text>
@@ -240,7 +244,7 @@ export default function CircleInsuranceDetail({ navigation, route }) {
   );
 }
 
-function Header({ navigation, title }) {
+function Header({ navigation, title, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.backBtn}>
@@ -252,29 +256,29 @@ function Header({ navigation, title }) {
   );
 }
 
-function HistoryRow({ txn, isLast }) {
+function HistoryRow({ txn, isLast, colors, styles }) {
   // Anonymize: never show real names in this list. Use generic labels.
   let title, sub, sign, color, bg, icon;
   if (txn.kind === 'credit_contribution') {
     title = txn.round_number ? `Round ${txn.round_number} contribution` : 'Contribution';
     sub = `Insurance held back · ₦${Math.round(Number(txn.amount || 0)).toLocaleString('en-NG')} to pool`;
     sign = '+';
-    color = '#3B6D11';
-    bg = 'rgba(116,255,94,0.18)';
+    color = colors.greenD;
+    bg = colors.greenSub;
     icon = 'arrow-up-right';
   } else if (txn.kind === 'debit_cover_default') {
     title = 'Covered a missed payment';
     sub = txn.round_number ? `A member · round ${txn.round_number}` : 'A member missed their payment';
     sign = '−';
-    color = '#854F0B';
-    bg = 'rgba(245,158,11,0.18)';
+    color = colors.amberD;
+    bg = colors.amberSub;
     icon = 'shield';
   } else if (txn.kind === 'debit_refund_member') {
     title = 'Cycle-end refund';
     sub = 'Refunded to a member';
     sign = '−';
-    color = '#1568cc';
-    bg = 'rgba(51,157,255,0.16)';
+    color = colors.blueD;
+    bg = colors.blueSub;
     icon = 'corner-down-left';
   } else {
     title = txn.kind;
@@ -304,7 +308,7 @@ function HistoryRow({ txn, isLast }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   errorText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink2 },
@@ -315,14 +319,14 @@ const styles = StyleSheet.create({
   },
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, letterSpacing: -0.3 },
 
   scroll: { paddingHorizontal: 20, paddingBottom: 28 },
 
-  /* Hero */
+  /* Hero (brand-green gradient — stays green in both modes) */
   heroCard: { borderRadius: 18, padding: 18, marginBottom: 14 },
   heroTopRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -335,6 +339,7 @@ const styles = StyleSheet.create({
   },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusPillText: { fontFamily: fonts.bodyBold, fontSize: 9, letterSpacing: 0.5 },
+  // Text on the green gradient hero — kept dark (onGreen-like) for both modes
   heroAmount: {
     fontFamily: fonts.heading, fontSize: 36, color: '#0a0c0b',
     letterSpacing: -1.4, lineHeight: 38,
@@ -343,12 +348,12 @@ const styles = StyleSheet.create({
 
   /* Cards */
   card: {
-    backgroundColor: '#fff', borderRadius: 14,
+    backgroundColor: colors.surface, borderRadius: 14,
     paddingHorizontal: 16, paddingVertical: 14,
     marginBottom: 10,
   },
   cardLabel: { fontFamily: fonts.bodyBold, fontSize: 10.5, color: colors.ink3, letterSpacing: 0.6, marginBottom: 8 },
-  cardDivider: { height: 0.5, backgroundColor: 'rgba(0,0,0,0.05)', marginVertical: 11 },
+  cardDivider: { height: colors.hairline, backgroundColor: colors.border, marginVertical: 11 },
 
   /* Your share */
   shareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -357,9 +362,9 @@ const styles = StyleSheet.create({
   refundablePill: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
-    backgroundColor: 'rgba(116,255,94,0.18)',
+    backgroundColor: colors.greenSub,
   },
-  refundablePillText: { fontFamily: fonts.bodyBold, fontSize: 11, color: '#3B6D11', letterSpacing: -0.2 },
+  refundablePillText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.greenD, letterSpacing: -0.2 },
 
   /* Refund expected */
   refundRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -369,27 +374,27 @@ const styles = StyleSheet.create({
 
   /* Pool history */
   sectionTitle: { marginTop: 12, marginBottom: 8, fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.ink, letterSpacing: -0.2 },
-  historyCard: { backgroundColor: '#fff', borderRadius: 14, paddingVertical: 4, marginBottom: 14 },
+  historyCard: { backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 4, marginBottom: 14 },
   historyRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: 16, paddingVertical: 11,
   },
-  historyRowBorder: { borderBottomWidth: 0.5, borderBottomColor: 'rgba(0,0,0,0.05)' },
+  historyRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.border },
   historyIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   historyTitle: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.ink, letterSpacing: -0.2 },
   historySub: { marginTop: 1, fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
   historyRight: { alignItems: 'flex-end' },
   historyAmount: { fontFamily: fonts.bodyBold, fontSize: 13.5, letterSpacing: -0.2 },
   historyDate: { marginTop: 1, fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink3 },
-  historyEmpty: { backgroundColor: '#fff', borderRadius: 14, padding: 18, marginBottom: 14 },
+  historyEmpty: { backgroundColor: colors.surface, borderRadius: 14, padding: 18, marginBottom: 14 },
   historyEmptyText: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.ink3, textAlign: 'center', lineHeight: 18 },
 
   /* UCR */
   ucrCard: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
     padding: 12, borderRadius: 12,
-    backgroundColor: 'rgba(51,157,255,0.10)',
-    borderWidth: 0.5, borderColor: 'rgba(51,157,255,0.30)',
+    backgroundColor: colors.blueSub,
+    borderWidth: colors.hairline, borderColor: colors.blue,
   },
   ucrText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.ink2, lineHeight: 17 },
   ucrTextBold: { fontFamily: fonts.bodyBold, color: colors.ink },

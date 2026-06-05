@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { View, StyleSheet, StatusBar } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -11,10 +11,13 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 export default function Splash({ navigation }) {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const logoScale = useSharedValue(0.6);
   const logoOpacity = useSharedValue(0);
   const wordmarkOpacity = useSharedValue(0);
@@ -101,7 +104,7 @@ export default function Splash({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.bg} />
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />
       <View style={styles.center}>
         <Animated.View style={[styles.ring, ringStyle]} />
         <Animated.View style={[styles.glow, glowStyle]} />
@@ -117,7 +120,7 @@ export default function Splash({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -136,7 +139,7 @@ const styles = StyleSheet.create({
     height: 220,
     borderRadius: 110,
     borderWidth: 1.5,
-    borderColor: colors.green || '#74ff5e',
+    borderColor: colors.green,
     borderStyle: 'dashed',
     opacity: 0.4,
   },
@@ -145,7 +148,7 @@ const styles = StyleSheet.create({
     width: 180,
     height: 180,
     borderRadius: 90,
-    backgroundColor: colors.green || '#74ff5e',
+    backgroundColor: colors.green,
   },
   logo: {
     width: 96,

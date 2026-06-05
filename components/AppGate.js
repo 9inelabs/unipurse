@@ -8,12 +8,13 @@
 // Fail-safe: while config is still loading, or if it failed to load, children
 // render normally. We only ever block on a positive, successfully-read signal.
 
+import { useMemo } from 'react';
 import { View, Text, StyleSheet, Image, Pressable, Linking, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 
 import appJson from '../app.json';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { useAppConfig } from './AppConfig';
 
@@ -39,6 +40,9 @@ const STORE_URL = Platform.select({
 });
 
 function BlockScreen({ icon, title, message, cta, onPress }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.center}>
@@ -108,20 +112,22 @@ export default function AppGate({ children }) {
   return children;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
 
   logoTile: {
     width: 64, height: 64, borderRadius: 18,
-    backgroundColor: colors.greenSub, borderWidth: 0.5, borderColor: colors.greenB,
+    backgroundColor: colors.greenSub,
+    borderWidth: colors.hairline, borderColor: colors.greenB,
     alignItems: 'center', justifyContent: 'center', marginBottom: 28,
   },
   logoMark: { width: 40, height: 40 },
 
   iconCircle: {
     width: 56, height: 56, borderRadius: 28,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center', marginBottom: 18,
   },
 
@@ -138,7 +144,8 @@ const styles = StyleSheet.create({
     marginTop: 28, height: 52, borderRadius: 16, alignSelf: 'stretch',
     backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center',
   },
-  buttonText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
+  // "Update now" sits on the bright green accent → use onGreen (not ink)
+  buttonText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.onGreen },
 
   brandFoot: {
     fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.ink3,

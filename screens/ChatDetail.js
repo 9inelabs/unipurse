@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, Image, ScrollView,
   TextInput, Platform, Alert, Keyboard, Modal, ActivityIndicator, Animated,
@@ -11,7 +11,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { decode } from 'base64-arraybuffer';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
@@ -71,6 +71,8 @@ export default function ChatDetail({ navigation, route }) {
   const { circleId, circleName, avatarUrl } = route.params || {};
   const insets = useSafeAreaInsets();
   const scrollRef = useRef(null);
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [viewerId, setViewerId] = useState(null);
   const [circle, setCircle] = useState(null);
@@ -550,7 +552,7 @@ export default function ChatDetail({ navigation, route }) {
             }
             const m = it.msg;
             if (m.kind === 'system') {
-              return <SystemPill key={m.id} body={m.body} overdue={/overdue/i.test(m.body || '')} />;
+              return <SystemPill key={m.id} body={m.body} overdue={/overdue/i.test(m.body || '')} colors={colors} styles={styles} />;
             }
             const mine = m.user_id === viewerId;
             return mine ? (
@@ -561,6 +563,8 @@ export default function ChatDetail({ navigation, route }) {
                 time={formatTime(m.created_at)}
                 onPressImage={setViewerImage}
                 mentionNames={allMemberNames}
+                colors={colors}
+                styles={styles}
               />
             ) : (
               <TheirBubble
@@ -574,6 +578,8 @@ export default function ChatDetail({ navigation, route }) {
                 isLeader={m.user_id === leaderUserId}
                 onPressImage={setViewerImage}
                 mentionNames={allMemberNames}
+                colors={colors}
+                styles={styles}
               />
             );
           })}
@@ -590,7 +596,7 @@ export default function ChatDetail({ navigation, route }) {
         {/* Uploading banner */}
         {uploadingImage && (
           <View style={styles.uploadBanner}>
-            <ActivityIndicator size="small" color="#1a7a4f" />
+            <ActivityIndicator size="small" color={colors.posText} />
             <Text style={styles.uploadBannerText}>Sending photo…</Text>
           </View>
         )}
@@ -611,7 +617,7 @@ export default function ChatDetail({ navigation, route }) {
                   >
                     {isEveryone ? (
                       <View style={[styles.mentionAvatar, { backgroundColor: 'rgba(116,255,94,0.18)' }]}>
-                        <Feather name="users" size={16} color="#1a7a4f" />
+                        <Feather name="users" size={16} color={colors.posText} />
                       </View>
                     ) : photo ? (
                       <Image source={{ uri: photo }} style={styles.mentionAvatarImg} />
@@ -666,7 +672,7 @@ export default function ChatDetail({ navigation, route }) {
               pressed && draft.trim() && { opacity: 0.85 },
             ]}
           >
-            <Feather name="send" size={16} color={colors.ink} />
+            <Feather name="send" size={16} color={colors.onGreen} />
           </Pressable>
         </View>
 
@@ -701,7 +707,7 @@ export default function ChatDetail({ navigation, route }) {
               style={({ pressed }) => [styles.sheetRow, pressed && styles.sheetRowPressed]}
             >
               <View style={styles.sheetIcon}>
-                <Feather name="camera" size={18} color="#1a7a4f" />
+                <Feather name="camera" size={18} color={colors.posText} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sheetRowTitle}>Take photo</Text>
@@ -715,7 +721,7 @@ export default function ChatDetail({ navigation, route }) {
               style={({ pressed }) => [styles.sheetRow, pressed && styles.sheetRowPressed]}
             >
               <View style={styles.sheetIcon}>
-                <Feather name="image" size={18} color="#1a7a4f" />
+                <Feather name="image" size={18} color={colors.posText} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sheetRowTitle}>Choose from library</Text>
@@ -764,7 +770,7 @@ function Avatar({ uri, size }) {
   );
 }
 
-function SystemPill({ body, overdue }) {
+function SystemPill({ body, overdue, colors, styles }) {
   return (
     <View style={styles.systemRow}>
       <View style={[styles.systemPill, overdue && styles.systemPillOverdue]}>
@@ -776,7 +782,7 @@ function SystemPill({ body, overdue }) {
 
 // Renders message body, highlighting any "@Full Name" (or "@everyone") that
 // matches a known member name. Longest names first to avoid partial matches.
-function MessageText({ body, mentionNames, baseStyle, mineStyle }) {
+function MessageText({ body, mentionNames, baseStyle, mineStyle, styles }) {
   if (!body) return null;
   const names = [...(mentionNames || []), 'everyone'].sort((a, b) => b.length - a.length);
   if (names.length === 0) return <Text style={baseStyle}>{body}</Text>;
@@ -807,7 +813,7 @@ function MessageText({ body, mentionNames, baseStyle, mineStyle }) {
   );
 }
 
-function MineBubble({ body, imageUrl, time, onPressImage, mentionNames }) {
+function MineBubble({ body, imageUrl, time, onPressImage, mentionNames, colors, styles }) {
   const hasText = !!(body && body.trim());
   return (
     <View style={styles.mineWrap}>
@@ -818,7 +824,7 @@ function MineBubble({ body, imageUrl, time, onPressImage, mentionNames }) {
       ) : null}
       {hasText ? (
         <View style={[styles.mineBubble, imageUrl && { marginTop: 4 }]}>
-          <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.mineText} mineStyle />
+          <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.mineText} mineStyle styles={styles} />
         </View>
       ) : null}
       <Text style={styles.timeRight}>{time}</Text>
@@ -826,7 +832,7 @@ function MineBubble({ body, imageUrl, time, onPressImage, mentionNames }) {
   );
 }
 
-function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPressImage, mentionNames }) {
+function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPressImage, mentionNames, colors, styles }) {
   const palette = colorForUser(userId);
   const hasText = !!(body && body.trim());
   return (
@@ -854,7 +860,7 @@ function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPr
         ) : null}
         {hasText ? (
           <View style={[styles.theirBubble, imageUrl && { marginTop: 4 }]}>
-            <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.theirText} />
+            <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.theirText} styles={styles} />
           </View>
         ) : null}
         <Text style={styles.timeLeft}>{time}</Text>
@@ -865,19 +871,19 @@ function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPr
 
 /* ───────────────────────────── styles ───────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   content: { flex: 1 },
 
   header: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12,
-    borderBottomWidth: 0.5, borderBottomColor: colors.borderS,
+    borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS,
   },
   iconBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerName: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
@@ -892,13 +898,13 @@ const styles = StyleSheet.create({
   dateText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink3, letterSpacing: 0.5 },
 
   newRow: { alignItems: 'center', marginVertical: 8 },
-  newText: { fontFamily: fonts.bodyBold, fontSize: 11, color: '#1a7a4f', letterSpacing: 0.5 },
+  newText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.posText, letterSpacing: 0.5 },
 
   systemRow: { alignItems: 'center', marginVertical: 6 },
   systemPill: {
     paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     maxWidth: '85%',
   },
   systemPillOverdue: {
@@ -912,11 +918,12 @@ const styles = StyleSheet.create({
   mineWrap: { alignItems: 'flex-end', marginTop: 8, marginBottom: 2 },
   mineBubble: {
     maxWidth: '78%',
-    backgroundColor: '#74ff5e',
+    backgroundColor: colors.green,
     borderRadius: 16, borderBottomRightRadius: 4,
     paddingHorizontal: 14, paddingVertical: 10,
   },
-  mineText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, lineHeight: 19 },
+  // Text inside green (mine) bubble — must use onGreen so it's always readable
+  mineText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.onGreen, lineHeight: 19 },
   timeRight: { marginTop: 3, marginRight: 4, fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink3 },
 
   /* theirs (left) */
@@ -933,9 +940,10 @@ const styles = StyleSheet.create({
     maxWidth: '90%',
     backgroundColor: colors.surface,
     borderRadius: 16, borderTopLeftRadius: 4,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     paddingHorizontal: 14, paddingVertical: 10,
   },
+  // Text inside incoming bubble on surface — uses ink (readable on surface in both themes)
   theirText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, lineHeight: 19 },
   timeLeft: { marginTop: 3, marginLeft: 4, fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink3 },
 
@@ -949,15 +957,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingHorizontal: 16, paddingVertical: 8,
     backgroundColor: 'rgba(116,255,94,0.10)',
-    borderTopWidth: 0.5, borderTopColor: 'rgba(116,255,94,0.25)',
+    borderTopWidth: colors.hairline, borderTopColor: 'rgba(116,255,94,0.25)',
   },
-  uploadBannerText: { fontFamily: fonts.bodySemiBold, fontSize: 12, color: '#1a7a4f' },
+  uploadBannerText: { fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.posText },
 
   /* composer */
   composer: {
     flexDirection: 'row', alignItems: 'flex-end', gap: 8,
     paddingHorizontal: 14, paddingTop: 10,
-    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+    borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
     backgroundColor: colors.bg,
   },
   composerCircleBtn: {
@@ -970,12 +978,12 @@ const styles = StyleSheet.create({
     flex: 1, maxHeight: 110, minHeight: 38,
     borderRadius: 19, paddingHorizontal: 16, paddingTop: 9, paddingBottom: 9,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink,
   },
   sendBtn: {
     width: 38, height: 38, borderRadius: 19,
-    backgroundColor: '#74ff5e',
+    backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center', marginBottom: 2,
   },
   sendBtnDisabled: { backgroundColor: 'rgba(116,255,94,0.4)' },
@@ -983,12 +991,12 @@ const styles = StyleSheet.create({
   /* @mention picker */
   mentionPanel: {
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+    borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
   },
   mentionRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: 16, paddingVertical: 10,
-    borderBottomWidth: 0.5, borderBottomColor: colors.borderS,
+    borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS,
   },
   mentionAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   mentionAvatarImg: { width: 36, height: 36, borderRadius: 18 },
@@ -998,14 +1006,15 @@ const styles = StyleSheet.create({
   mentionAt: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink3 },
 
   /* @mention token inside a bubble */
-  mentionToken: { fontFamily: fonts.bodyBold, color: '#1568cc' },
+  mentionToken: { fontFamily: fonts.bodyBold, color: colors.blueD },
+  // In mine (green) bubble the mention token needs to be dark enough to read on green
   mentionTokenMine: { color: '#0d5a37' },
 
   /* emoji panel */
   emojiPanel: {
     height: 250,
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+    borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
   },
   emojiGrid: {
     flexDirection: 'row', flexWrap: 'wrap',
@@ -1019,7 +1028,7 @@ const styles = StyleSheet.create({
   typingBubble: {
     backgroundColor: colors.surface,
     borderRadius: 16, borderTopLeftRadius: 4,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     paddingHorizontal: 14, paddingVertical: 9,
   },
   typingText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, fontStyle: 'italic' },
@@ -1045,7 +1054,7 @@ const styles = StyleSheet.create({
   },
   sheetRowTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   sheetRowSub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2 },
-  sheetCancel: { marginTop: 6, height: 50, borderRadius: 14, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: colors.borderS },
+  sheetCancel: { marginTop: 6, height: 50, borderRadius: 14, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', borderWidth: colors.hairline, borderColor: colors.borderS },
   sheetCancelText: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink2 },
 
   /* full-screen image viewer */

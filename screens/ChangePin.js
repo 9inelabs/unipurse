@@ -7,8 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import PrimaryButton from '../components/PrimaryButton';
 import { useToast } from '../components/Toast';
 
@@ -70,6 +70,8 @@ const STEP_COPY = {
 };
 
 export default function ChangePin({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { show: showToast } = useToast();
   const inputRef = useRef(null);
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -310,7 +312,7 @@ export default function ChangePin({ navigation }) {
         {step === STEP.DONE && (
           <Animated.View style={[styles.doneBlock, { opacity: fadeAnim }]}>
             <View style={styles.doneIcon}>
-              <Feather name="check" size={36} color="#0a2a05" />
+              <Feather name="check" size={36} color={colors.onGreen} />
             </View>
             <Text style={styles.title}>{copy.title}</Text>
             <Text style={styles.subtitle}>{copy.subtitle}</Text>
@@ -426,7 +428,7 @@ export default function ChangePin({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
 
@@ -434,7 +436,7 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   headerLabel: {
@@ -478,8 +480,8 @@ const styles = StyleSheet.create({
 
   errorBox: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#FDEAEA',
-    borderWidth: 0.5, borderColor: '#F5BFBF',
+    backgroundColor: colors.redSub,
+    borderWidth: colors.hairline, borderColor: colors.redB,
     borderRadius: 10,
     paddingHorizontal: 12, paddingVertical: 10,
     marginBottom: 12,

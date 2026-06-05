@@ -1,17 +1,19 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import { useToast } from '../components/Toast';
 
 /* ─────────────────────────── screen ─────────────────────────── */
 
 export default function SecuritySettings({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { show: showToast } = useToast();
 
   // Local toggle state — real persistence comes in Tier 2/3.
@@ -139,7 +141,7 @@ export default function SecuritySettings({ navigation }) {
 
 /* ─────────────────────────── styles ─────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
 
   header: {
@@ -149,7 +151,7 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink, letterSpacing: -0.3 },
@@ -162,7 +164,7 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    backgroundColor: '#fff', borderRadius: 14,
+    backgroundColor: colors.surface, borderRadius: 14,
     overflow: 'hidden',
   },
 
@@ -171,12 +173,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 14,
   },
   rowBorder: {
-    borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
+    borderBottomWidth: colors.hairline,
+    borderBottomColor: colors.border,
   },
   rowIconBox: {
     width: 32, height: 32, borderRadius: 9,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.elev,
     alignItems: 'center', justifyContent: 'center',
   },
   rowTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink, letterSpacing: -0.2 },
@@ -185,9 +187,9 @@ const styles = StyleSheet.create({
 
   changePinPill: {
     paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6,
-    backgroundColor: 'rgba(26,122,79,0.14)',
+    backgroundColor: colors.greenSub,
   },
   changePinPillText: {
-    fontFamily: fonts.bodyBold, fontSize: 10, color: '#1a7a4f', letterSpacing: 0.6,
+    fontFamily: fonts.bodyBold, fontSize: 10, color: colors.posText, letterSpacing: 0.6,
   },
 });

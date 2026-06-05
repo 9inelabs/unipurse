@@ -8,8 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import Skeleton from '../components/Skeleton';
 import { formatNaira } from '../data/dashboardMockData';
 
@@ -59,6 +59,9 @@ function sectionFor(iso) {
 }
 
 export default function TransactionHistory({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState([]);
   const [activeTab, setActiveTab] = useState('All');
@@ -253,35 +256,35 @@ export default function TransactionHistory({ navigation }) {
           <Feather name="chevron-down" size={18} color={colors.ink3} />
         </Pressable>
 
-        {/* Money in / out hero */}
+        {/* Money in / out hero — HERO: kept hardcoded in both themes */}
         <LinearGradient
           colors={['#17160f', '#16361f']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={styles.hero}
+          style={heroStyles.hero}
         >
-          <View style={styles.heroCol}>
-            <View style={styles.heroLabelRow}>
-              <View style={styles.heroDotIn}>
+          <View style={heroStyles.heroCol}>
+            <View style={heroStyles.heroLabelRow}>
+              <View style={heroStyles.heroDotIn}>
                 <Feather name="arrow-down" size={11} color="#0a2a05" />
               </View>
-              <Text style={styles.heroLabel}>MONEY IN</Text>
+              <Text style={heroStyles.heroLabel}>MONEY IN</Text>
             </View>
-            <Text style={styles.heroAmount}>₦{formatNaira(hero.moneyIn)}</Text>
-            <Text style={styles.heroSub}>
+            <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyIn)}</Text>
+            <Text style={heroStyles.heroSub}>
               {hero.payoutCount} {hero.payoutCount === 1 ? 'payout' : 'payouts'} · {hero.refundCount} {hero.refundCount === 1 ? 'refund' : 'refunds'}
             </Text>
           </View>
 
-          <View style={styles.heroDivider} />
+          <View style={heroStyles.heroDivider} />
 
-          <View style={[styles.heroCol, { alignItems: 'flex-end' }]}>
-            <View style={styles.heroLabelRow}>
+          <View style={[heroStyles.heroCol, { alignItems: 'flex-end' }]}>
+            <View style={heroStyles.heroLabelRow}>
               <Feather name="arrow-up" size={11} color="rgba(255,255,255,0.7)" />
-              <Text style={[styles.heroLabel, styles.heroLabelOut]}>MONEY OUT</Text>
+              <Text style={[heroStyles.heroLabel, heroStyles.heroLabelOut]}>MONEY OUT</Text>
             </View>
-            <Text style={styles.heroAmount}>₦{formatNaira(hero.moneyOut)}</Text>
-            <Text style={styles.heroSub}>
+            <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyOut)}</Text>
+            <Text style={heroStyles.heroSub}>
               {hero.contribCount} {hero.contribCount === 1 ? 'contribution' : 'contributions'}
             </Text>
           </View>
@@ -316,7 +319,7 @@ export default function TransactionHistory({ navigation }) {
               <Text style={styles.sectionLabel}>{section.key}</Text>
               <View style={styles.txCard}>
                 {section.items.map((tx, i) => (
-                  <TxRow key={tx.id} tx={tx} isLast={i === section.items.length - 1} />
+                  <TxRow key={tx.id} tx={tx} isLast={i === section.items.length - 1} colors={colors} styles={styles} />
                 ))}
               </View>
             </View>
@@ -341,7 +344,7 @@ export default function TransactionHistory({ navigation }) {
 }
 
 /* ─── Transaction row ─── */
-function TxRow({ tx, isLast }) {
+function TxRow({ tx, isLast, colors, styles }) {
   let iconName = 'arrow-down-left', iconBg = colors.greenSub, iconColor = colors.greenD;
   if (tx.type === 'contribution') { iconName = 'arrow-up-right'; iconBg = colors.amberSub; iconColor = colors.amberD; }
   else if (tx.type === 'refund') { iconName = 'gift'; iconBg = colors.blueSub; iconColor = colors.blueD; }
@@ -374,6 +377,10 @@ function TxRow({ tx, isLast }) {
 
 /* ─── Filter sheet ─── */
 function FilterSheet({ visible, onClose, range, circleFilter, circleNames, onApply }) {
+  const { colors } = useTheme();
+  const sheetStyles = useMemo(() => makeSheetStyles(colors), [colors]);
+  const calStyles = useMemo(() => makeCalStyles(colors), [colors]);
+
   const [pendingKey, setPendingKey] = useState(range.key);
   const [customStart, setCustomStart] = useState(range.key === 'custom' ? range.startMs : null);
   const [customEnd, setCustomEnd] = useState(range.key === 'custom' ? range.endMs : null);
@@ -416,30 +423,30 @@ function FilterSheet({ visible, onClose, range, circleFilter, circleNames, onApp
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={sheet.backdrop}>
+      <View style={sheetStyles.backdrop}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
-        <SafeAreaView style={sheet.sheet} edges={['bottom']}>
-          <View style={sheet.handle} />
-          <View style={sheet.header}>
-            <Text style={sheet.title}>Filter</Text>
+        <SafeAreaView style={sheetStyles.sheet} edges={['bottom']}>
+          <View style={sheetStyles.handle} />
+          <View style={sheetStyles.header}>
+            <Text style={sheetStyles.title}>Filter</Text>
             <Pressable onPress={onClose} hitSlop={10}>
               <Feather name="x" size={22} color={colors.ink} />
             </Pressable>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 520 }}>
-            <Text style={sheet.sectionLabel}>DATE RANGE</Text>
-            <View style={sheet.chips}>
+            <Text style={sheetStyles.sectionLabel}>DATE RANGE</Text>
+            <View style={sheetStyles.chips}>
               {presets.map((p) => {
                 const active = pendingKey === p.key;
                 return (
-                  <Pressable key={p.key} onPress={() => setPendingKey(p.key)} style={[sheet.chip, active && sheet.chipActive]}>
-                    <Text style={[sheet.chipText, active && sheet.chipTextActive]}>{p.label}</Text>
+                  <Pressable key={p.key} onPress={() => setPendingKey(p.key)} style={[sheetStyles.chip, active && sheetStyles.chipActive]}>
+                    <Text style={[sheetStyles.chipText, active && sheetStyles.chipTextActive]}>{p.label}</Text>
                   </Pressable>
                 );
               })}
-              <Pressable onPress={() => setPendingKey('custom')} style={[sheet.chip, pendingKey === 'custom' && sheet.chipActive]}>
-                <Text style={[sheet.chipText, pendingKey === 'custom' && sheet.chipTextActive]}>Custom range</Text>
+              <Pressable onPress={() => setPendingKey('custom')} style={[sheetStyles.chip, pendingKey === 'custom' && sheetStyles.chipActive]}>
+                <Text style={[sheetStyles.chipText, pendingKey === 'custom' && sheetStyles.chipTextActive]}>Custom range</Text>
               </Pressable>
             </View>
 
@@ -448,21 +455,23 @@ function FilterSheet({ visible, onClose, range, circleFilter, circleNames, onApp
                 start={customStart}
                 end={customEnd}
                 onChange={(s, e) => { setCustomStart(s); setCustomEnd(e); }}
+                colors={colors}
+                calStyles={calStyles}
               />
             )}
 
             {circleNames.length > 0 && (
               <>
-                <Text style={sheet.sectionLabel}>CIRCLE</Text>
-                <View style={sheet.chips}>
-                  <Pressable onPress={() => setPendingCircle(null)} style={[sheet.chip, !pendingCircle && sheet.chipActive]}>
-                    <Text style={[sheet.chipText, !pendingCircle && sheet.chipTextActive]}>All circles</Text>
+                <Text style={sheetStyles.sectionLabel}>CIRCLE</Text>
+                <View style={sheetStyles.chips}>
+                  <Pressable onPress={() => setPendingCircle(null)} style={[sheetStyles.chip, !pendingCircle && sheetStyles.chipActive]}>
+                    <Text style={[sheetStyles.chipText, !pendingCircle && sheetStyles.chipTextActive]}>All circles</Text>
                   </Pressable>
                   {circleNames.map((name) => {
                     const active = pendingCircle === name;
                     return (
-                      <Pressable key={name} onPress={() => setPendingCircle(name)} style={[sheet.chip, active && sheet.chipActive]}>
-                        <Text style={[sheet.chipText, active && sheet.chipTextActive]} numberOfLines={1}>{name}</Text>
+                      <Pressable key={name} onPress={() => setPendingCircle(name)} style={[sheetStyles.chip, active && sheetStyles.chipActive]}>
+                        <Text style={[sheetStyles.chipText, active && sheetStyles.chipTextActive]} numberOfLines={1}>{name}</Text>
                       </Pressable>
                     );
                   })}
@@ -471,8 +480,8 @@ function FilterSheet({ visible, onClose, range, circleFilter, circleNames, onApp
             )}
           </ScrollView>
 
-          <Pressable style={sheet.applyBtn} onPress={apply}>
-            <Text style={sheet.applyText}>Apply filter</Text>
+          <Pressable style={sheetStyles.applyBtn} onPress={apply}>
+            <Text style={sheetStyles.applyText}>Apply filter</Text>
           </Pressable>
         </SafeAreaView>
       </View>
@@ -483,7 +492,7 @@ function FilterSheet({ visible, onClose, range, circleFilter, circleNames, onApp
 /* ─── Pure-JS range calendar (no native dependency) ─── */
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-function RangeCalendar({ start, end, onChange }) {
+function RangeCalendar({ start, end, onChange, colors, calStyles }) {
   const [view, setView] = useState(() => {
     const base = start ? new Date(start) : new Date();
     return new Date(base.getFullYear(), base.getMonth(), 1);
@@ -527,43 +536,45 @@ function RangeCalendar({ start, end, onChange }) {
   const monthLabel = view.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   return (
-    <View style={cal.wrap}>
-      <View style={cal.head}>
+    <View style={calStyles.wrap}>
+      <View style={calStyles.head}>
         <Pressable hitSlop={8} onPress={() => setView(new Date(year, month - 1, 1))}>
           <Feather name="chevron-left" size={18} color={colors.ink} />
         </Pressable>
-        <Text style={cal.month}>{monthLabel}</Text>
+        <Text style={calStyles.month}>{monthLabel}</Text>
         <Pressable hitSlop={8} onPress={() => setView(new Date(year, month + 1, 1))}>
           <Feather name="chevron-right" size={18} color={colors.ink} />
         </Pressable>
       </View>
 
-      <View style={cal.weekRow}>
-        {WEEKDAYS.map((w, i) => <Text key={i} style={cal.weekday}>{w}</Text>)}
+      <View style={calStyles.weekRow}>
+        {WEEKDAYS.map((w, i) => <Text key={i} style={calStyles.weekday}>{w}</Text>)}
       </View>
 
-      <View style={cal.grid}>
+      <View style={calStyles.grid}>
         {cells.map((day, i) => {
-          if (day === null) return <View key={'b' + i} style={cal.cell} />;
+          if (day === null) return <View key={'b' + i} style={calStyles.cell} />;
           const selected = inSel(day);
           const endpoint = isEndpoint(day);
           return (
-            <Pressable key={day} style={cal.cell} onPress={() => onTapDay(day)}>
-              <View style={[cal.dayWrap, selected && cal.daySelected, endpoint && cal.dayEndpoint]}>
-                <Text style={[cal.dayText, endpoint && cal.dayTextEndpoint]}>{day}</Text>
+            <Pressable key={day} style={calStyles.cell} onPress={() => onTapDay(day)}>
+              <View style={[calStyles.dayWrap, selected && calStyles.daySelected, endpoint && calStyles.dayEndpoint]}>
+                <Text style={[calStyles.dayText, endpoint && calStyles.dayTextEndpoint]}>{day}</Text>
               </View>
             </Pressable>
           );
         })}
       </View>
 
-      <Text style={cal.hint}>Tap one day for a single date, or a start and end day for a range.</Text>
+      <Text style={calStyles.hint}>Tap one day for a single date, or a start and end day for a range.</Text>
     </View>
   );
 }
 
 /* ─── Skeleton ─── */
 function HistorySkeleton({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
@@ -601,8 +612,8 @@ function HistorySkeleton({ navigation }) {
   );
 }
 
-/* ─── Styles ─── */
-const styles = StyleSheet.create({
+/* ─── Themed styles ─── */
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
 
   header: {
@@ -611,13 +622,13 @@ const styles = StyleSheet.create({
   },
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: '#ededed',
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.heading, fontSize: 18, color: colors.ink, letterSpacing: -0.5 },
   searchInput: {
     flex: 1, height: 36, paddingHorizontal: 12, borderRadius: 10,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.border,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.border,
     fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink,
   },
   iconBtn: {
@@ -630,41 +641,24 @@ const styles = StyleSheet.create({
   /* Filter pill */
   filterPill: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: '#ededed',
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.border,
     borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 14,
   },
   filterPillLabel: { fontFamily: fonts.bodyMedium, fontSize: 10.5, color: colors.ink3, letterSpacing: 0.3 },
   filterPillValue: { marginTop: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink, letterSpacing: -0.2 },
-
-  /* Money in / out hero */
-  hero: {
-    borderRadius: 18, padding: 16, marginBottom: 16,
-    flexDirection: 'row', alignItems: 'center',
-  },
-  heroCol: { flex: 1 },
-  heroLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-  heroDotIn: {
-    width: 18, height: 18, borderRadius: 9, backgroundColor: '#74ff5e',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  heroLabel: { fontFamily: fonts.bodyBold, fontSize: 10, color: 'rgba(255,255,255,0.65)', letterSpacing: 1 },
-  heroLabelOut: { color: 'rgba(255,255,255,0.55)' },
-  heroAmount: { fontFamily: fonts.heading, fontSize: 24, color: '#fff', letterSpacing: -0.8 },
-  heroSub: { marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: 11, color: 'rgba(255,255,255,0.55)' },
-  heroDivider: { width: 1, alignSelf: 'stretch', backgroundColor: 'rgba(255,255,255,0.12)', marginHorizontal: 16 },
 
   /* Tabs */
   tabRow: { flexDirection: 'row', gap: 8, paddingRight: 20, marginBottom: 14 },
   tab: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 14, paddingVertical: 8, borderRadius: 11,
-    borderWidth: 0.5, borderColor: colors.border, backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.border, backgroundColor: colors.surface,
   },
   tabActive: { backgroundColor: colors.green, borderColor: colors.green },
-  tabText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: '#747474' },
-  tabTextActive: { color: colors.ink },
+  tabText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3 },
+  tabTextActive: { color: colors.onGreen },
   tabCount: { fontFamily: fonts.bodyRegular, fontSize: 10, color: colors.ink3 },
-  tabCountActive: { color: '#5a7d50' },
+  tabCountActive: { color: 'rgba(42,42,42,0.55)' },
 
   /* Section + list */
   sectionLabel: {
@@ -673,7 +667,7 @@ const styles = StyleSheet.create({
   },
   txCard: { backgroundColor: colors.surface, borderRadius: 18, paddingHorizontal: 12 },
   txRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  txRowBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.border },
+  txRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.border },
   txIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   txTitle: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink, marginBottom: 3 },
   txMeta: { fontFamily: fonts.bodyRegular, fontSize: 11, color: colors.ink3 },
@@ -681,14 +675,14 @@ const styles = StyleSheet.create({
   txAmount: { fontFamily: fonts.heading, fontSize: 14, marginBottom: 4 },
   txStampRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   txDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.greenD },
-  txStamp: { fontFamily: fonts.bodyMedium, fontSize: 9, color: '#9ca3af' },
+  txStamp: { fontFamily: fonts.bodyMedium, fontSize: 9, color: colors.ink3 },
 
   /* Empty */
   emptyState: { paddingVertical: 50, alignItems: 'center', gap: 10 },
   emptyText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink3, textAlign: 'center', paddingHorizontal: 20 },
 });
 
-const sheet = StyleSheet.create({
+const makeSheetStyles = (colors) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24,
@@ -705,23 +699,23 @@ const sheet = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingHorizontal: 14, paddingVertical: 9, borderRadius: 11,
-    borderWidth: 0.5, borderColor: colors.border, backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.border, backgroundColor: colors.surface,
   },
   chipActive: { backgroundColor: colors.green, borderColor: colors.green },
   chipText: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.ink2, maxWidth: 200 },
-  chipTextActive: { color: colors.ink, fontFamily: fonts.bodyBold },
+  chipTextActive: { color: colors.onGreen, fontFamily: fonts.bodyBold },
 
   applyBtn: {
     height: 54, borderRadius: 16, backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center', marginTop: 16, marginBottom: 8,
   },
-  applyText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, letterSpacing: -0.3 },
+  applyText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen, letterSpacing: -0.3 },
 });
 
-const cal = StyleSheet.create({
+const makeCalStyles = (colors) => StyleSheet.create({
   wrap: {
     backgroundColor: colors.surface, borderRadius: 16,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
     padding: 12, marginTop: 12,
   },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
@@ -734,6 +728,28 @@ const cal = StyleSheet.create({
   daySelected: { backgroundColor: 'rgba(116,255,94,0.25)', borderRadius: 0, width: '100%' },
   dayEndpoint: { backgroundColor: colors.green, borderRadius: 17, width: 34 },
   dayText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink },
-  dayTextEndpoint: { fontFamily: fonts.bodyBold, color: colors.ink },
+  dayTextEndpoint: { fontFamily: fonts.bodyBold, color: colors.onGreen },
   hint: { marginTop: 10, fontFamily: fonts.bodyRegular, fontSize: 11, color: colors.ink3, lineHeight: 15 },
+});
+
+/* HERO styles — intentionally NOT themed. The dark gradient money-in/out
+   summary card keeps its exact look in both light and dark. The faint border
+   keeps it reading as a distinct block once the page background goes dark. */
+const heroStyles = StyleSheet.create({
+  hero: {
+    borderRadius: 18, padding: 16, marginBottom: 16,
+    flexDirection: 'row', alignItems: 'center',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+  },
+  heroCol: { flex: 1 },
+  heroLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  heroDotIn: {
+    width: 18, height: 18, borderRadius: 9, backgroundColor: '#74ff5e',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  heroLabel: { fontFamily: fonts.bodyBold, fontSize: 10, color: 'rgba(255,255,255,0.65)', letterSpacing: 1 },
+  heroLabelOut: { color: 'rgba(255,255,255,0.55)' },
+  heroAmount: { fontFamily: fonts.heading, fontSize: 24, color: '#fff', letterSpacing: -0.8 },
+  heroSub: { marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: 11, color: 'rgba(255,255,255,0.55)' },
+  heroDivider: { width: 1, alignSelf: 'stretch', backgroundColor: 'rgba(255,255,255,0.12)', marginHorizontal: 16 },
 });

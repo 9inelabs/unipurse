@@ -3,12 +3,12 @@ import {
   View, Text, TextInput, StyleSheet, Pressable, TouchableOpacity,
   Animated, Easing, KeyboardAvoidingView, Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import { useProfile } from '../lib/useProfile';
 import PrimaryButton from '../components/PrimaryButton';
 import CelebrationSuccess from '../components/CelebrationSuccess';
@@ -63,6 +63,9 @@ function maskPhone(phone) {
 const STEP = { PHONE: 'PHONE', OTP: 'OTP', NEW: 'NEW', CONFIRM: 'CONFIRM', DONE: 'DONE' };
 
 export default function ForgotPinScreen({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const { profile } = useProfile();
 
   const [step, setStep] = useState(STEP.PHONE);
@@ -111,7 +114,7 @@ export default function ForgotPinScreen({ navigation }) {
 
   /* ── send OTP ── */
   const sendCode = async () => {
-    if (!e164) { setError('We couldn’t read your registered number. Please sign in again.'); return; }
+    if (!e164) { setError("We couldn't read your registered number. Please sign in again."); return; }
     setBusy(true); setError(null);
     const { error: otpErr } = await supabase.auth.signInWithOtp({ phone: e164 });
     setBusy(false);
@@ -260,9 +263,9 @@ export default function ForgotPinScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.content}>
+        <View style={[styles.content, { paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.topBar}>
             <Pressable onPress={onBack} hitSlop={8} style={styles.backBtn} disabled={busy}>
               <Feather name="chevron-left" size={20} color={colors.ink} />
@@ -283,7 +286,7 @@ export default function ForgotPinScreen({ navigation }) {
                   <Feather name="smartphone" size={16} color={colors.ink3} />
                   <Text style={styles.phoneText}>{masked || '—'}</Text>
                 </View>
-                {error && <ErrorRow text={error} />}
+                {error && <ErrorRow text={error} colors={colors} styles={styles} />}
                 <View style={{ flex: 1 }} />
                 <PrimaryButton
                   label={busy ? 'Sending…' : 'Send code'}
@@ -315,7 +318,7 @@ export default function ForgotPinScreen({ navigation }) {
                     />
                   ))}
                 </View>
-                {error && <ErrorRow text={error} />}
+                {error && <ErrorRow text={error} colors={colors} styles={styles} />}
                 <View style={styles.resendRow}>
                   {secondsLeft > 0 ? (
                     <Text style={styles.resendText}>
@@ -343,7 +346,7 @@ export default function ForgotPinScreen({ navigation }) {
                 </Text>
                 <Text style={styles.subtitle}>
                   {step === STEP.NEW
-                    ? 'Pick a 4-digit PIN you’ll remember but others can’t guess.'
+                    ? "Pick a 4-digit PIN you'll remember but others can't guess."
                     : 'Re-enter the same 4 digits.'}
                 </Text>
 
@@ -411,7 +414,7 @@ export default function ForgotPinScreen({ navigation }) {
                   </View>
                 )}
 
-                {error && <ErrorRow text={error} />}
+                {error && <ErrorRow text={error} colors={colors} styles={styles} />}
 
                 {step === STEP.NEW && (
                   <View style={styles.callout}>
@@ -439,7 +442,7 @@ export default function ForgotPinScreen({ navigation }) {
   );
 }
 
-function ErrorRow({ text }) {
+function ErrorRow({ text, colors, styles }) {
   return (
     <View style={styles.errorBox}>
       <Feather name="alert-circle" size={14} color={colors.red} />
@@ -448,20 +451,20 @@ function ErrorRow({ text }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
 
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
   backBtn: {
     width: 36, height: 36, borderRadius: 12, backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed', alignItems: 'center', justifyContent: 'center',
+    borderWidth: colors.hairline, borderColor: colors.border, alignItems: 'center', justifyContent: 'center',
   },
   headerLabel: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink3, letterSpacing: 0.8 },
 
   iconWrap: {
     alignSelf: 'center', width: 56, height: 56, borderRadius: 28,
-    backgroundColor: colors.greenSub, borderWidth: 0.5, borderColor: colors.greenB,
+    backgroundColor: colors.greenSub, borderWidth: colors.hairline, borderColor: colors.greenB,
     alignItems: 'center', justifyContent: 'center', marginTop: 8, marginBottom: 18,
   },
 
@@ -471,7 +474,7 @@ const styles = StyleSheet.create({
 
   phoneCard: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
     borderRadius: 14, paddingVertical: 16, paddingHorizontal: 18,
   },
   phoneText: { fontFamily: fonts.monoBold, fontSize: 16, color: colors.ink, letterSpacing: 0.5 },
@@ -508,8 +511,8 @@ const styles = StyleSheet.create({
   strengthLabelRight: { fontFamily: fonts.bodySemiBold, fontSize: 11, color: colors.ink3 },
 
   errorBox: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FDEAEA',
-    borderWidth: 0.5, borderColor: '#F5BFBF', borderRadius: 10,
+    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.redSub,
+    borderWidth: colors.hairline, borderColor: colors.redB, borderRadius: 10,
     paddingHorizontal: 12, paddingVertical: 10, marginTop: 4, marginBottom: 4,
   },
   errorText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.red },

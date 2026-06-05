@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,8 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -64,7 +64,7 @@ function reliabilityColor(pct) {
   if (pct >= 70) return '#b45309';
   return '#dc2626';
 }
-function defaultsColor(count) {
+function defaultsColor(count, colors) {
   if (count === 0) return colors.ink;
   if (count <= 2) return '#b45309';
   return '#dc2626';
@@ -77,6 +77,8 @@ const BAR_MIN_PX = 14;
 
 export default function CircleAnalytics({ navigation, route }) {
   const { circleId } = route.params || {};
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
   const [circle, setCircle] = useState(null);
@@ -140,7 +142,7 @@ export default function CircleAnalytics({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} onExport={handleExport} />
+        <Header onBack={() => navigation.goBack()} onExport={handleExport} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading analytics…</Text>
         </View>
@@ -151,7 +153,7 @@ export default function CircleAnalytics({ navigation, route }) {
   if (!circle) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} onExport={handleExport} />
+        <Header onBack={() => navigation.goBack()} onExport={handleExport} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.errorText}>Circle not found.</Text>
         </View>
@@ -187,7 +189,7 @@ export default function CircleAnalytics({ navigation, route }) {
   if (!hasData) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} onExport={handleExport} />
+        <Header onBack={() => navigation.goBack()} onExport={handleExport} colors={colors} styles={styles} />
         <View style={styles.emptyWrap}>
           <View style={styles.emptyIconWrap}>
             <Feather name="bar-chart-2" size={32} color={colors.ink3} />
@@ -252,7 +254,7 @@ export default function CircleAnalytics({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <Header onBack={() => navigation.goBack()} onExport={handleExport} />
+      <Header onBack={() => navigation.goBack()} onExport={handleExport} colors={colors} styles={styles} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Top stats strip */}
@@ -271,7 +273,7 @@ export default function CircleAnalytics({ navigation, route }) {
           </View>
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>DEFAULTS</Text>
-            <Text style={[styles.statValue, { color: defaultsColor(defaultsCount) }]}>
+            <Text style={[styles.statValue, { color: defaultsColor(defaultsCount, colors) }]}>
               {defaultsCount}
             </Text>
           </View>
@@ -305,7 +307,7 @@ export default function CircleAnalytics({ navigation, route }) {
                         styles.barFill,
                         {
                           height: heightPx,
-                          backgroundColor: isCurrent ? '#74ff5e' : '#e5e7eb',
+                          backgroundColor: isCurrent ? colors.green : colors.border,
                         },
                       ]}
                     />
@@ -344,6 +346,8 @@ export default function CircleAnalytics({ navigation, route }) {
                   rank={idx + 1}
                   member={m}
                   isLast={idx === memberStats.length - 1}
+                  colors={colors}
+                  styles={styles}
                 />
               ))}
             </View>
@@ -356,7 +360,7 @@ export default function CircleAnalytics({ navigation, route }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function Header({ onBack, onExport }) {
+function Header({ onBack, onExport, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
@@ -370,7 +374,7 @@ function Header({ onBack, onExport }) {
   );
 }
 
-function ReliabilityRow({ rank, member, isLast }) {
+function ReliabilityRow({ rank, member, isLast, colors, styles }) {
   const fullName =
     `${member.profile?.first_name || ''} ${member.profile?.last_name || ''}`.trim() ||
     'Member';
@@ -403,7 +407,7 @@ function ReliabilityRow({ rank, member, isLast }) {
 
 /* ───────────────────────────── styles ───────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
@@ -413,7 +417,7 @@ const styles = StyleSheet.create({
   emptyIconWrap: {
     width: 72, height: 72, borderRadius: 36,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 16,
   },
@@ -430,14 +434,14 @@ const styles = StyleSheet.create({
   headerBackBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
   headerIconBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
 
@@ -447,7 +451,7 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1, padding: 12, borderRadius: 14,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   statLabel: {
     fontFamily: fonts.bodyBold, fontSize: 10,
@@ -462,12 +466,12 @@ const styles = StyleSheet.create({
     alignItems: 'baseline', justifyContent: 'space-between',
   },
   sectionTitle: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
-  sectionLink: { fontFamily: fonts.bodyBold, fontSize: 12, color: '#1a7a4f' },
+  sectionLink: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.posText },
 
   chartCard: {
     marginTop: 10, padding: 14, borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   chartWrap: {
     flexDirection: 'row',
@@ -495,7 +499,7 @@ const styles = StyleSheet.create({
   },
   chartFooter: {
     marginTop: 14, paddingTop: 12,
-    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+    borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -508,13 +512,13 @@ const styles = StyleSheet.create({
   reliabilityCard: {
     marginTop: 10, borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS, overflow: 'hidden',
+    borderWidth: colors.hairline, borderColor: colors.borderS, overflow: 'hidden',
   },
   reliabilityRow: {
     paddingHorizontal: 14, paddingVertical: 12,
     flexDirection: 'row', alignItems: 'center', gap: 10,
   },
-  reliabilityRowBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.borderS },
+  reliabilityRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS },
   rankText: {
     width: 16, fontFamily: fonts.bodyBold, fontSize: 13,
     color: colors.ink3, textAlign: 'center',

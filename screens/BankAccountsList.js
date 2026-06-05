@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator,
   Modal, Animated, Easing, Platform,
@@ -8,7 +8,7 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { useToast } from '../components/Toast';
 import PremiumConfirmModal from '../components/PremiumConfirmModal';
@@ -44,6 +44,9 @@ const MAX_ACCOUNTS = 5;
 /* ─────────────────────────── screen ─────────────────────────── */
 
 export default function BankAccountsList({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const { show: showToast } = useToast();
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -220,7 +223,7 @@ export default function BankAccountsList({ navigation }) {
             ]}
           >
             <View style={styles.addInlinePlus}>
-              <Feather name="plus" size={16} color="#1a7a4f" />
+              <Feather name="plus" size={16} color={colors.posText} />
             </View>
             <Text style={styles.addInlineText}>Add new bank account</Text>
             <Feather name="chevron-right" size={18} color={colors.ink3} />
@@ -229,7 +232,7 @@ export default function BankAccountsList({ navigation }) {
 
         {/* Info card */}
         <View style={styles.infoCard}>
-          <MaterialCommunityIcons name="bank-outline" size={14} color="#1568cc" style={{ marginTop: 1 }} />
+          <MaterialCommunityIcons name="bank-outline" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
           <Text style={styles.infoText}>
             You can link up to <Text style={{ fontFamily: fonts.bodyBold }}>{MAX_ACCOUNTS} accounts</Text>.
             Only the primary is used for automatic transactions.
@@ -291,6 +294,8 @@ export default function BankAccountsList({ navigation }) {
 
 /* ─────────────────────────── card ─────────────────────────── */
 function AccountCard({ account, primary, onMenuPress }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const color = bankColor(account.bank_name);
   return (
     <View style={[styles.card, primary && styles.cardPrimary]}>
@@ -311,7 +316,7 @@ function AccountCard({ account, primary, onMenuPress }) {
 
       {primary && (
         <View style={styles.primaryPill}>
-          <Feather name="check" size={10} color="#0a2a05" />
+          <Feather name="check" size={10} color={colors.onGreen} />
           <Text style={styles.primaryPillText}>PRIMARY · auto-debit & payouts</Text>
         </View>
       )}
@@ -321,6 +326,9 @@ function AccountCard({ account, primary, onMenuPress }) {
 
 /* ─────────────────────────── menu sheet ─────────────────────────── */
 function AccountMenuSheet({ account, onDismiss, onSetPrimary, onRemove }) {
+  const { colors } = useTheme();
+  const menuStyles = useMemo(() => makeMenuStyles(colors), [colors]);
+
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
   const slide = useRef(new Animated.Value(60)).current;
@@ -397,7 +405,7 @@ function AccountMenuSheet({ account, onDismiss, onSetPrimary, onRemove }) {
 
 /* ─────────────────────────── styles ─────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
@@ -408,7 +416,7 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink, letterSpacing: -0.3 },
@@ -419,11 +427,11 @@ const styles = StyleSheet.create({
   emptyCard: {
     alignItems: 'center',
     paddingHorizontal: 24, paddingVertical: 28,
-    backgroundColor: '#fff', borderRadius: 14, marginBottom: 18,
+    backgroundColor: colors.surface, borderRadius: 14, marginBottom: 18,
   },
   emptyIcon: {
     width: 56, height: 56, borderRadius: 14,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.elev,
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 10,
   },
@@ -438,13 +446,13 @@ const styles = StyleSheet.create({
 
   /* Account card */
   card: {
-    backgroundColor: '#fff', borderRadius: 14,
+    backgroundColor: colors.surface, borderRadius: 14,
     paddingHorizontal: 14, paddingVertical: 12,
     marginBottom: 8,
   },
   cardPrimary: {
-    backgroundColor: '#E7F8EE',
-    borderWidth: 0.5, borderColor: '#C5E8D2',
+    backgroundColor: colors.greenSub,
+    borderWidth: colors.hairline, borderColor: colors.greenB,
   },
   cardTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   bankTile: {
@@ -465,18 +473,18 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8,
-    backgroundColor: '#74ff5e',
+    backgroundColor: colors.green,
     marginTop: 8,
   },
-  primaryPillText: { fontFamily: fonts.bodyBold, fontSize: 10, color: '#0a2a05', letterSpacing: 0.3 },
+  primaryPillText: { fontFamily: fonts.bodyBold, fontSize: 10, color: colors.onGreen, letterSpacing: 0.3 },
 
   /* Add inline */
   addInline: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: 14, paddingVertical: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 14,
-    borderWidth: 1, borderStyle: 'dashed', borderColor: '#d1d1c9',
+    borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderS,
     marginTop: 4, marginBottom: 14,
   },
   addInlinePlus: {
@@ -492,9 +500,9 @@ const styles = StyleSheet.create({
   infoCard: {
     marginTop: 0,
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    backgroundColor: '#E7F0FF',
+    backgroundColor: colors.blueSub,
     borderRadius: 12, padding: 12,
-    borderWidth: 0.5, borderColor: '#D2E4FF',
+    borderWidth: colors.hairline, borderColor: colors.border,
   },
   infoText: {
     flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
@@ -505,18 +513,18 @@ const styles = StyleSheet.create({
   ctaBar: {
     paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16,
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: '#ededed',
+    borderTopWidth: colors.hairline, borderTopColor: colors.border,
   },
   ctaBtn: {
     height: 56, borderRadius: 16,
     backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center',
   },
-  ctaBtnDisabled: { backgroundColor: '#e0e0d8' },
-  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, letterSpacing: -0.3 },
+  ctaBtnDisabled: { backgroundColor: colors.elev },
+  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen, letterSpacing: -0.3 },
 });
 
-const menuStyles = StyleSheet.create({
+const makeMenuStyles = (colors) => StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -526,14 +534,10 @@ const menuStyles = StyleSheet.create({
     backgroundColor: colors.bg,
     borderTopLeftRadius: 22, borderTopRightRadius: 22,
     paddingTop: 8, paddingHorizontal: 14,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.10, shadowRadius: 16 },
-      android: { elevation: 10 },
-    }),
   },
   handle: {
     alignSelf: 'center', width: 36, height: 4, borderRadius: 2,
-    backgroundColor: '#d9d9d9', marginBottom: 12,
+    backgroundColor: colors.borderS, marginBottom: 12,
   },
   title: {
     fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink3,
@@ -554,7 +558,7 @@ const menuStyles = StyleSheet.create({
   cancelBtn: {
     marginTop: 6, height: 52, borderRadius: 14,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   cancelText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink, letterSpacing: -0.2 },

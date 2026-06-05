@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking,
 } from 'react-native';
@@ -8,8 +8,8 @@ import Svg, { Circle } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import { useProfile } from '../lib/useProfile';
 import { useToast } from '../components/Toast';
 
@@ -45,7 +45,7 @@ function monthsSince(iso) {
 
 /* ─────────────────────────── circular ring ─────────────────────────── */
 
-function ScoreRing({ score }) {
+function ScoreRing({ score, colors, styles }) {
   const size = 168;
   const strokeWidth = 12;
   const radius = (size - strokeWidth) / 2;
@@ -62,7 +62,7 @@ function ScoreRing({ score }) {
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke="#ECECEC"
+          stroke={colors.border}
           strokeWidth={strokeWidth}
           fill="none"
         />
@@ -82,7 +82,7 @@ function ScoreRing({ score }) {
       </Svg>
       <View style={styles.ringCenter}>
         <Text style={styles.ringScore}>{Math.round(clamped)}</Text>
-        <Text style={[styles.ringLabel, { color: ringColor === '#74ff5e' ? '#1a7a4f' : ringColor }]}>
+        <Text style={[styles.ringLabel, { color: ringColor === '#74ff5e' ? colors.posText : ringColor }]}>
           {getTrustLabel(clamped)}
         </Text>
       </View>
@@ -92,7 +92,7 @@ function ScoreRing({ score }) {
 
 /* ─────────────────────────── breakdown bar ─────────────────────────── */
 
-function BreakdownRow({ label, value, fillPct, displayValue, color = '#74ff5e' }) {
+function BreakdownRow({ label, value, fillPct, displayValue, color = '#74ff5e', styles }) {
   return (
     <View style={styles.breakRow}>
       <View style={styles.breakLabelRow}>
@@ -116,6 +116,8 @@ const BENEFITS = [
 ];
 
 export default function TrustScoreDetail({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { profile, isLoading } = useProfile();
   const { show: showToast } = useToast();
 
@@ -257,7 +259,7 @@ export default function TrustScoreDetail({ navigation }) {
       >
         {/* Hero ring */}
         <View style={styles.heroBlock}>
-          <ScoreRing score={score} />
+          <ScoreRing score={score} colors={colors} styles={styles} />
           {lastUpdated ? (
             <Text style={styles.lastUpdated}>Last updated {lastUpdated}</Text>
           ) : null}
@@ -274,27 +276,32 @@ export default function TrustScoreDetail({ navigation }) {
                 label="On-time payments"
                 displayValue={breakdown.onTimePct == null ? '—' : `${breakdown.onTimePct}%`}
                 fillPct={onTimeFill}
+                styles={styles}
               />
               <BreakdownRow
                 label="Cycles completed"
                 displayValue={String(breakdown.cyclesDone)}
                 fillPct={cyclesFill}
+                styles={styles}
               />
               <BreakdownRow
                 label="Circles led"
                 displayValue={String(breakdown.circlesLed)}
                 fillPct={ledFill}
                 color="#3b82f6"
+                styles={styles}
               />
               <BreakdownRow
                 label="Disputes"
                 displayValue={String(breakdown.disputes)}
                 fillPct={disputesFill}
+                styles={styles}
               />
               <BreakdownRow
                 label="Tenure"
                 displayValue={`${breakdown.tenureMonths} month${breakdown.tenureMonths === 1 ? '' : 's'}`}
                 fillPct={tenureFill}
+                styles={styles}
               />
             </>
           )}
@@ -346,7 +353,7 @@ export default function TrustScoreDetail({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
@@ -358,7 +365,7 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink, letterSpacing: -0.3 },
@@ -392,7 +399,7 @@ const styles = StyleSheet.create({
 
   /* Breakdown */
   breakdownCard: {
-    backgroundColor: '#fff', borderRadius: 14,
+    backgroundColor: colors.surface, borderRadius: 14,
     paddingHorizontal: 14, paddingVertical: 12, marginBottom: 18,
   },
   breakRow: { paddingVertical: 8 },
@@ -404,27 +411,27 @@ const styles = StyleSheet.create({
   breakValue: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink, letterSpacing: -0.2 },
   breakBarTrack: {
     height: 5, borderRadius: 3,
-    backgroundColor: 'rgba(0,0,0,0.06)',
+    backgroundColor: colors.elev,
     overflow: 'hidden',
   },
   breakBarFill: { height: '100%', borderRadius: 3 },
 
   /* Benefits */
   benefitsCard: {
-    backgroundColor: '#fff', borderRadius: 14,
+    backgroundColor: colors.surface, borderRadius: 14,
     paddingHorizontal: 14, paddingVertical: 4, marginBottom: 18,
   },
   benefitRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingVertical: 13,
   },
-  benefitRowBorder: { borderBottomWidth: 0.5, borderBottomColor: 'rgba(0,0,0,0.06)' },
+  benefitRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.border },
   benefitIcon: {
     width: 24, height: 24, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center',
   },
-  benefitIconUnlocked: { backgroundColor: '#1a7a4f' },
-  benefitIconLocked: { backgroundColor: '#f1f1ee' },
+  benefitIconUnlocked: { backgroundColor: colors.posText },
+  benefitIconLocked: { backgroundColor: colors.elev },
   benefitLabel: {
     flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, letterSpacing: -0.2,
   },
@@ -435,10 +442,10 @@ const styles = StyleSheet.create({
   /* Export */
   exportBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 16,
     paddingVertical: 16,
-    borderWidth: 0.5, borderColor: '#ededed',
+    borderWidth: colors.hairline, borderColor: colors.border,
   },
   exportText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink, letterSpacing: -0.2 },
 });

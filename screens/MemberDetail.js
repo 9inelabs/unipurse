@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,8 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -87,6 +87,8 @@ function computeTrustScore(contributions) {
 
 export default function MemberDetail({ navigation, route }) {
   const { userId, memberId, circleId } = route.params || {};
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
@@ -171,7 +173,7 @@ export default function MemberDetail({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} showRemove={false} />
+        <Header onBack={() => navigation.goBack()} showRemove={false} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading…</Text>
         </View>
@@ -182,7 +184,7 @@ export default function MemberDetail({ navigation, route }) {
   if (!profile) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} showRemove={false} />
+        <Header onBack={() => navigation.goBack()} showRemove={false} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.errorText}>Member not found.</Text>
         </View>
@@ -232,8 +234,8 @@ export default function MemberDetail({ navigation, route }) {
   const canRemove = viewerIsLeader && viewerId !== userId;
 
   const handleRemove = () => {
-  navigation.navigate('RemoveMember', { memberId, userId, circleId });
-};
+    navigation.navigate('RemoveMember', { memberId, userId, circleId });
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -241,6 +243,8 @@ export default function MemberDetail({ navigation, route }) {
         onBack={() => navigation.goBack()}
         showRemove={canRemove}
         onRemove={handleRemove}
+        colors={colors}
+        styles={styles}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -274,7 +278,7 @@ export default function MemberDetail({ navigation, route }) {
                   key={i}
                   name="star"
                   size={14}
-                  color={i <= starCount ? '#f59e0b' : '#e5e7eb'}
+                  color={i <= starCount ? colors.amber : colors.border}
                   style={{ marginLeft: 2 }}
                 />
               ))}
@@ -308,6 +312,8 @@ export default function MemberDetail({ navigation, route }) {
                 key={`${c.member_id}-${c.round_number}-${idx}`}
                 contrib={c}
                 isLast={idx === recentContribs.length - 1}
+                colors={colors}
+                styles={styles}
               />
             ))}
           </View>
@@ -319,7 +325,7 @@ export default function MemberDetail({ navigation, route }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function Header({ onBack, showRemove, onRemove }) {
+function Header({ onBack, showRemove, onRemove, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
@@ -328,7 +334,7 @@ function Header({ onBack, showRemove, onRemove }) {
       <Text style={styles.headerTitle}>Member details</Text>
       {showRemove ? (
         <Pressable onPress={onRemove} hitSlop={8} style={styles.trashBtn}>
-          <Feather name="trash-2" size={18} color="#dc2626" />
+          <Feather name="trash-2" size={18} color={colors.red} />
         </Pressable>
       ) : (
         <View style={{ width: 36 }} />
@@ -337,11 +343,11 @@ function Header({ onBack, showRemove, onRemove }) {
   );
 }
 
-function ContributionRow({ contrib, isLast }) {
+function ContributionRow({ contrib, isLast, colors, styles }) {
   return (
     <View style={[styles.contribRow, !isLast && styles.contribRowBorder]}>
       <View style={styles.contribIcon}>
-        <Feather name="arrow-up-right" size={16} color="#1a7a4f" />
+        <Feather name="arrow-up-right" size={16} color={colors.posText} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.contribTitle}>
@@ -356,7 +362,7 @@ function ContributionRow({ contrib, isLast }) {
 
 /* ───────────────────────────── styles ───────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
@@ -369,14 +375,14 @@ const styles = StyleSheet.create({
   headerBackBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
   trashBtn: {
     width: 36, height: 36, borderRadius: 12,
-    backgroundColor: 'rgba(220, 38, 38, 0.10)',
-    borderWidth: 0.5, borderColor: 'rgba(220, 38, 38, 0.25)',
+    backgroundColor: colors.redSub,
+    borderWidth: colors.hairline, borderColor: colors.redB,
     alignItems: 'center', justifyContent: 'center',
   },
 
@@ -385,7 +391,7 @@ const styles = StyleSheet.create({
   profileBlock: { alignItems: 'center', paddingVertical: 14, marginBottom: 14 },
   avatarRing: {
     width: 110, height: 110, borderRadius: 55,
-    borderWidth: 2, borderColor: '#74ff5e', borderStyle: 'dashed',
+    borderWidth: 2, borderColor: colors.green, borderStyle: 'dashed',
     alignItems: 'center', justifyContent: 'center',
     padding: 7,
   },
@@ -405,8 +411,8 @@ const styles = StyleSheet.create({
 
   trustCard: {
     padding: 16, borderRadius: 16,
-    backgroundColor: 'rgba(116, 255, 94, 0.10)',
-    borderWidth: 0.5, borderColor: 'rgba(26, 122, 79, 0.20)',
+    backgroundColor: colors.greenSub,
+    borderWidth: colors.hairline, borderColor: colors.greenB,
     marginBottom: 22,
   },
   trustTopRow: {
@@ -438,16 +444,16 @@ const styles = StyleSheet.create({
   contribList: {
     borderRadius: 16, overflow: 'hidden',
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   contribRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingVertical: 14, paddingHorizontal: 12,
   },
-  contribRowBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.borderS },
+  contribRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS },
   contribIcon: {
     width: 36, height: 36, borderRadius: 10,
-    backgroundColor: 'rgba(116, 255, 94, 0.22)',
+    backgroundColor: colors.greenSub,
     alignItems: 'center', justifyContent: 'center',
   },
   contribTitle: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
@@ -459,7 +465,7 @@ const styles = StyleSheet.create({
   emptyCard: {
     padding: 20, borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS, borderStyle: 'dashed',
+    borderWidth: colors.hairline, borderColor: colors.borderS, borderStyle: 'dashed',
     alignItems: 'center',
   },
   emptyText: {

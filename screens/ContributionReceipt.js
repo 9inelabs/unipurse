@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, Share, ActivityIndicator,
 } from 'react-native';
@@ -7,8 +7,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 const INSURANCE_RATE = 0.10;
 
@@ -22,7 +22,7 @@ function fmtDateTime(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
-    + ' \u00B7 ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    + ' · ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 function fmtDay(iso) {
   if (!iso) return '';
@@ -36,6 +36,9 @@ function maskAcct(n) {
 export default function ContributionReceipt({ navigation, route }) {
   const { contributionId, circleId } = route.params || {};
   const insets = useSafeAreaInsets();
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
 
@@ -85,7 +88,7 @@ export default function ContributionReceipt({ navigation, route }) {
     if (!data) return;
     try {
       await Share.share({
-        message: `UniPurse contribution receipt\n\u20A6${naira(data.amount)} \u2014 ${data.circleName}\nRound ${data.round} \u00B7 Ref ${data.reference}`,
+        message: `UniPurse contribution receipt\n₦${naira(data.amount)} — ${data.circleName}\nRound ${data.round} · Ref ${data.reference}`,
       });
     } catch {}
   };
@@ -93,7 +96,7 @@ export default function ContributionReceipt({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.center}><ActivityIndicator color={colors.green} /></View>
       </SafeAreaView>
     );
@@ -101,7 +104,7 @@ export default function ContributionReceipt({ navigation, route }) {
   if (!data) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.center}><Text style={styles.muted}>Receipt not found.</Text></View>
       </SafeAreaView>
     );
@@ -124,12 +127,12 @@ export default function ContributionReceipt({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <Header onBack={() => navigation.goBack()} onShare={onShare} />
+      <Header onBack={() => navigation.goBack()} onShare={onShare} colors={colors} styles={styles} />
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         {/* Hero (amber, outgoing) */}
         <LinearGradient
-          colors={['#fff6e0', '#ffeccb']}
+          colors={isDark ? ['#231a00', colors.surface] : ['#fff6e0', '#ffeccb']}
           start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
           style={styles.hero}
         >
@@ -138,7 +141,7 @@ export default function ContributionReceipt({ navigation, route }) {
             <Text style={styles.amount}>{naira(data.amount)}</Text>
           </View>
           <View style={styles.sentPill}>
-            <Feather name="check" size={12} color={colors.ink} />
+            <Feather name="check" size={12} color={colors.onGreen} />
             <Text style={styles.sentText}>CONTRIBUTION SENT</Text>
           </View>
           <Text style={styles.dateText}>{fmtDateTime(data.paidAt)}</Text>
@@ -147,13 +150,13 @@ export default function ContributionReceipt({ navigation, route }) {
         {/* Flow bank -> circle */}
         <View style={styles.flowCard}>
           <View style={styles.flowEnd}>
-            <View style={styles.flowIconBlue}><Feather name="home" size={16} color="#1568cc" /></View>
+            <View style={styles.flowIconBlue}><Feather name="home" size={16} color={colors.blueD} /></View>
             <Text style={styles.flowName}>{data.bankName || 'Your bank'}</Text>
             <Text style={styles.flowSub}>{maskAcct(data.acct)}</Text>
           </View>
           <Text style={styles.flowDashes}>– – – – – –</Text>
           <View style={styles.flowEnd}>
-            <View style={styles.flowIconGreen}><Feather name="users" size={16} color="#1a7a4f" /></View>
+            <View style={styles.flowIconGreen}><Feather name="users" size={16} color={colors.posText} /></View>
             <Text style={styles.flowName}>{data.circleName}</Text>
             <Text style={styles.flowSub}>Circle</Text>
           </View>
@@ -161,10 +164,10 @@ export default function ContributionReceipt({ navigation, route }) {
 
         {/* Detail rows */}
         <View style={styles.detailCard}>
-          <Row label="Your Payout slot" value={`SLOT #${data.slot || '—'}${data.payoutDate ? ` \u00B7 ${fmtDay(data.payoutDate)}` : ''}`} green />
-          <Row label="From" value={`${data.bankName || 'Bank'} ${maskAcct(data.acct)}`} bold />
-          <Row label="Insurance Held" value={`₦${nairaPlain(data.insuranceHeld)}`} bold />
-          <Row label="Reference" value={data.reference} muted last />
+          <Row label="Your Payout slot" value={`SLOT #${data.slot || '—'}${data.payoutDate ? ` · ${fmtDay(data.payoutDate)}` : ''}`} green colors={colors} styles={styles} />
+          <Row label="From" value={`${data.bankName || 'Bank'} ${maskAcct(data.acct)}`} bold colors={colors} styles={styles} />
+          <Row label="Insurance Held" value={`₦${nairaPlain(data.insuranceHeld)}`} bold colors={colors} styles={styles} />
+          <Row label="Reference" value={data.reference} muted last colors={colors} styles={styles} />
         </View>
 
         <Pressable onPress={backToCircle} style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}>
@@ -178,7 +181,7 @@ export default function ContributionReceipt({ navigation, route }) {
   );
 }
 
-function Header({ onBack, onShare }) {
+function Header({ onBack, onShare, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.hBtn}>
@@ -194,27 +197,27 @@ function Header({ onBack, onShare }) {
   );
 }
 
-function Row({ label, value, bold, green, muted, last }) {
+function Row({ label, value, bold, green, muted, last, colors, styles }) {
   return (
     <View style={[styles.row, !last && styles.rowBorder]}>
       <Text style={styles.rowLabel}>{label}</Text>
       <Text style={[
         styles.rowValue,
         bold && { fontFamily: fonts.bodyBold },
-        green && { color: '#1a7a4f', fontFamily: fonts.bodyBold },
+        green && { color: colors.posText, fontFamily: fonts.bodyBold },
         muted && { color: colors.ink3, fontFamily: fonts.monoMedium },
       ]}>{value}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   muted: { fontFamily: fonts.bodyMedium, color: colors.ink2 },
 
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12 },
-  hBtn: { width: 35, height: 35, borderRadius: 11, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS, alignItems: 'center', justifyContent: 'center' },
+  hBtn: { width: 35, height: 35, borderRadius: 11, backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS, alignItems: 'center', justifyContent: 'center' },
   hTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
 
   content: { paddingHorizontal: 20 },
@@ -224,10 +227,10 @@ const styles = StyleSheet.create({
   currency: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink2, marginTop: 6, marginRight: 2 },
   amount: { fontFamily: fonts.heading, fontSize: 40, color: colors.ink, letterSpacing: -1.5 },
   sentPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.amber, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 18, marginTop: 10 },
-  sentText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink, letterSpacing: 0.5 },
+  sentText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.onGreen, letterSpacing: 0.5 },
   dateText: { marginTop: 12, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2 },
 
-  flowCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: 16, borderWidth: 0.5, borderColor: colors.borderS, padding: 16, marginBottom: 12 },
+  flowCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: 16, borderWidth: colors.hairline, borderColor: colors.borderS, padding: 16, marginBottom: 12 },
   flowEnd: { alignItems: 'center', width: 90 },
   flowIconGreen: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(116,255,94,0.18)', alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   flowIconBlue: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(51,157,255,0.14)', alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
@@ -235,14 +238,14 @@ const styles = StyleSheet.create({
   flowSub: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.ink3, marginTop: 1 },
   flowDashes: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink3, letterSpacing: 1 },
 
-  detailCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 0.5, borderColor: colors.borderS, paddingHorizontal: 14, marginBottom: 24 },
+  detailCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: colors.hairline, borderColor: colors.borderS, paddingHorizontal: 14, marginBottom: 24 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 13 },
-  rowBorder: { borderBottomWidth: 0.5, borderBottomColor: colors.borderS },
+  rowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS },
   rowLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
   rowValue: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink },
 
   primaryBtn: { height: 54, borderRadius: 16, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  primaryBtnText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  primaryBtnText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen },
   secondaryBtn: { height: 50, borderRadius: 16, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   secondaryBtnText: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink2 },
 });

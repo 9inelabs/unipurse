@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -12,17 +13,19 @@ import { Feather } from '@expo/vector-icons';
 import WizardHeader from '../../components/WizardHeader';
 import PrimaryButton from '../../components/PrimaryButton';
 import { useNewCircle, formatNaira } from './NewCircleContext';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeProvider';
 import { fonts } from '../../theme/fonts';
 
 const RECOVERY_STEPS = [
   'Auto-cover the shortfall period from the pool',
   'Contact defaulter by SMS & phone',
   'Report BVN to credit bureaus after 14 days',
-  'Pursue legal recovery above \u20A650,000',
+  'Pursue legal recovery above ₦50,000',
 ];
 
 export default function ProtectionPolicyScreen({ navigation }) {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { draft, calc } = useNewCircle();
   const insurancePct = Math.round(draft.insuranceRate * 100);
   const periodWord =
@@ -41,7 +44,7 @@ export default function ProtectionPolicyScreen({ navigation }) {
       >
         {/* Hero: Protected by the UniPurse Pool */}
         <LinearGradient
-          colors={[colors.amberSub, colors.surface]}
+          colors={isDark ? ['#15231a', colors.surface] : [colors.amberSub, colors.surface]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroCard}
@@ -81,7 +84,7 @@ export default function ProtectionPolicyScreen({ navigation }) {
           {RECOVERY_STEPS.map((step) => (
             <View key={step} style={styles.rowCard}>
               <View style={[styles.rowIcon, { backgroundColor: colors.green }]}>
-                <Feather name="check" size={14} color={colors.ink} />
+                <Feather name="check" size={14} color={colors.onGreen} />
               </View>
               <Text style={styles.rowText}>{step}</Text>
             </View>
@@ -155,7 +158,7 @@ export default function ProtectionPolicyScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   headerWrap: { paddingHorizontal: 20, paddingTop: 8 },
   scrollContent: { paddingHorizontal: 20, paddingBottom: 24, paddingTop: 14 },
@@ -164,7 +167,7 @@ const styles = StyleSheet.create({
   heroCard: {
     padding: 20,
     borderRadius: 16,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.amber,
   },
   heroHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
@@ -212,7 +215,7 @@ const styles = StyleSheet.create({
   rowCard: {
     backgroundColor: colors.surface,
     borderRadius: 12,
-    borderWidth: 0.4,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
     paddingHorizontal: 15,
     paddingVertical: 12,
@@ -240,7 +243,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     backgroundColor: colors.blueSub,
     borderWidth: 1,
-    borderColor: '#d0e0f5',
+    borderColor: colors.border,
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -263,7 +266,7 @@ const styles = StyleSheet.create({
   ucrBadge: {
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#d0e0f5',
+    borderColor: colors.border,
     borderRadius: 5,
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -297,9 +300,9 @@ const styles = StyleSheet.create({
   /* Notice card */
   noticeCard: {
     marginTop: 10,
-    backgroundColor: '#f3f8ff',
-    borderWidth: 0.7,
-    borderColor: '#c5deff',
+    backgroundColor: colors.blueSub,
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: 15,
     paddingHorizontal: 14,
     paddingVertical: 15,

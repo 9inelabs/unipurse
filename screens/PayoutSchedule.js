@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,8 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 const SERVICE_FEE_RATE = 0.02;
 
@@ -69,6 +69,8 @@ const FREQUENCY_MS = {
 
 export default function PayoutSchedule({ navigation, route }) {
   const { circleId } = route.params || {};
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
   const [circle, setCircle] = useState(null);
@@ -141,7 +143,7 @@ export default function PayoutSchedule({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} onEditOrder={null} />
+        <Header onBack={() => navigation.goBack()} onEditOrder={null} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading schedule…</Text>
         </View>
@@ -152,7 +154,7 @@ export default function PayoutSchedule({ navigation, route }) {
   if (!circle) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <Header onBack={() => navigation.goBack()} onEditOrder={null} />
+        <Header onBack={() => navigation.goBack()} onEditOrder={null} colors={colors} styles={styles} />
         <View style={styles.loadingWrap}>
           <Text style={styles.errorText}>Circle not found.</Text>
         </View>
@@ -213,6 +215,8 @@ export default function PayoutSchedule({ navigation, route }) {
       <Header
         onBack={() => navigation.goBack()}
         onEditOrder={isLeader ? handleEditOrder : null}
+        colors={colors}
+        styles={styles}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -226,12 +230,14 @@ export default function PayoutSchedule({ navigation, route }) {
             dateIso={r.dateIso}
             amount={netPayoutPerRound}
             isViewer={r.recipient?.user_id === viewerId}
+            colors={colors}
+            styles={styles}
           />
         ))}
 
         <View style={styles.bonusCard}>
           <View style={styles.bonusIcon}>
-            <Feather name="shield" size={14} color="#1568cc" />
+            <Feather name="shield" size={14} color={colors.blue} />
           </View>
           <Text style={styles.bonusText}>
             <Text style={styles.bonusBold}>Clean cycle bonus:</Text>{' '}
@@ -245,7 +251,7 @@ export default function PayoutSchedule({ navigation, route }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function Header({ onBack, onEditOrder }) {
+function Header({ onBack, onEditOrder, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
@@ -263,14 +269,14 @@ function Header({ onBack, onEditOrder }) {
   );
 }
 
-function ScheduleRow({ round, recipient, status, dateLabel, dateIso, amount, isViewer }) {
+function ScheduleRow({ round, recipient, status, dateLabel, dateIso, amount, isViewer, colors, styles }) {
   const fullName = recipient
     ? `${recipient.profile?.first_name || ''} ${recipient.profile?.last_name || ''}`.trim() || 'Member'
     : 'Unassigned slot';
   const photoUrl = recipient?.profile?.profile_photo_url;
   const palette = recipient
     ? colorForUser(recipient.user_id)
-    : { bg: '#e5e7eb', text: '#9ca3af' };
+    : { bg: colors.border, text: colors.ink3 };
 
   const config = {
     paid: {
@@ -288,7 +294,7 @@ function ScheduleRow({ round, recipient, status, dateLabel, dateIso, amount, isV
       ringColor: 'rgba(252, 211, 77, 0.70)',
     },
     upcoming: {
-      slotBg: 'rgba(0, 0, 0, 0.05)',
+      slotBg: colors.elev,
       slotText: colors.ink2,
       pillText: colors.ink2,
       pillLabel: 'UPCOMING',
@@ -305,7 +311,7 @@ function ScheduleRow({ round, recipient, status, dateLabel, dateIso, amount, isV
         styles.row,
         config.ringColor
           ? { borderColor: config.ringColor, borderWidth: 1 }
-          : { borderColor: colors.borderS, borderWidth: 0.5 },
+          : { borderColor: colors.borderS, borderWidth: colors.hairline },
       ]}
     >
       <View style={[styles.slotBadge, { backgroundColor: config.slotBg }]}>
@@ -342,7 +348,7 @@ function ScheduleRow({ round, recipient, status, dateLabel, dateIso, amount, isV
 
 /* ───────────────────────────── styles ───────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
@@ -355,11 +361,11 @@ const styles = StyleSheet.create({
   headerBackBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
-  editOrderLink: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#1a7a4f' },
+  editOrderLink: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.posText },
 
   scrollContent: { paddingHorizontal: 20, paddingBottom: 24, gap: 10 },
 
@@ -395,7 +401,7 @@ const styles = StyleSheet.create({
   bonusCard: {
     marginTop: 6, padding: 14, borderRadius: 14,
     backgroundColor: 'rgba(51, 157, 255, 0.08)',
-    borderWidth: 0.5, borderColor: 'rgba(51, 157, 255, 0.25)',
+    borderWidth: colors.hairline, borderColor: 'rgba(51, 157, 255, 0.25)',
     flexDirection: 'row', alignItems: 'center', gap: 10,
   },
   bonusIcon: {

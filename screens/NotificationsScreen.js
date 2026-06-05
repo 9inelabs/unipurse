@@ -7,36 +7,43 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
-/* ───────────── per-type icon + tint ───────────── */
-function visualFor(type) {
+/* ───────────── per-type icon + tint ─────────────
+   The translucent tile backgrounds (rgba) read correctly over both the light
+   and dark surface, so they stay as-is. Only the saturated icon foreground is
+   brightened on dark for contrast. */
+function visualFor(type, colors, isDark) {
+  const G = isDark ? colors.posText : '#1a7a4f';   // success green
+  const R = isDark ? '#ff6b6b' : '#dc2626';        // danger red
+  const A = isDark ? colors.amberD : '#b45309';    // warning amber
+  const B = isDark ? colors.blueD : '#1568cc';     // info blue
   switch (type) {
     case 'payout_received':
-      return { icon: 'shopping-bag', bg: 'rgba(116,255,94,0.18)', color: '#1a7a4f' };
+      return { icon: 'shopping-bag', bg: 'rgba(116,255,94,0.18)', color: G };
     case 'contribution_confirmed':
-      return { icon: 'check', bg: 'rgba(116,255,94,0.18)', color: '#1a7a4f' };
+      return { icon: 'check', bg: 'rgba(116,255,94,0.18)', color: G };
     case 'you_missed':
-      return { icon: 'alert-triangle', bg: 'rgba(220,38,38,0.12)', color: '#dc2626' };
+      return { icon: 'alert-triangle', bg: 'rgba(220,38,38,0.12)', color: R };
     case 'member_missed':
-      return { icon: 'alert-triangle', bg: 'rgba(245,158,11,0.15)', color: '#b45309' };
+      return { icon: 'alert-triangle', bg: 'rgba(245,158,11,0.15)', color: A };
     case 'insurance_protected':
     case 'insurance_restored':
-      return { icon: 'shield', bg: 'rgba(116,255,94,0.18)', color: '#1a7a4f' };
+      return { icon: 'shield', bg: 'rgba(116,255,94,0.18)', color: G };
     case 'member_joined':
     case 'invite':
-      return { icon: 'users', bg: 'rgba(51,157,255,0.14)', color: '#1568cc' };
+      return { icon: 'users', bg: 'rgba(51,157,255,0.14)', color: B };
     case 'chat':
-      return { icon: 'message-circle', bg: 'rgba(51,157,255,0.14)', color: '#1568cc' };
+      return { icon: 'message-circle', bg: 'rgba(51,157,255,0.14)', color: B };
     case 'mention':
-      return { icon: 'at-sign', bg: 'rgba(51,157,255,0.14)', color: '#1568cc' };
+      return { icon: 'at-sign', bg: 'rgba(51,157,255,0.14)', color: B };
     case 'trust_score':
-      return { icon: 'star', bg: 'rgba(245,158,11,0.18)', color: '#b45309' };
+      return { icon: 'star', bg: 'rgba(245,158,11,0.18)', color: A };
     case 'reminder':
-      return { icon: 'clock', bg: 'rgba(245,158,11,0.15)', color: '#b45309' };
+      return { icon: 'clock', bg: 'rgba(245,158,11,0.15)', color: A };
     default:
-      return { icon: 'bell', bg: colors.surface, color: colors.ink2 };
+      return { icon: 'bell', bg: isDark ? colors.elev : colors.surface, color: colors.ink2 };
   }
 }
 
@@ -95,6 +102,8 @@ const FILTERS = [
 ];
 
 export default function NotificationsScreen({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -254,8 +263,10 @@ export default function NotificationsScreen({ navigation }) {
 }
 
 function NotificationRow({ n, onPress }) {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const announcement = isAnnouncement(n);
-  const v = visualFor(n.type);
+  const v = visualFor(n.type, colors, isDark);
   const unread = !n.read_at;
   return (
     <Pressable
@@ -293,7 +304,7 @@ function NotificationRow({ n, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
 
   header: {
@@ -302,29 +313,29 @@ const styles = StyleSheet.create({
   },
   iconBtn: {
     width: 36, height: 36, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
-  markRead: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: '#1a7a4f' },
+  markRead: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.posText },
 
   filterBar: { maxHeight: 52 },
   filterRow: { paddingHorizontal: 20, paddingVertical: 8, gap: 8, alignItems: 'center' },
   pill: {
     flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center',
     paddingHorizontal: 14, height: 36, borderRadius: 18,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   pillActive: { backgroundColor: colors.green, borderColor: colors.green },
   pillText: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink2 },
-  pillTextActive: { color: colors.ink },
+  pillTextActive: { color: colors.onGreen },
   pillCount: {
     minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9,
-    backgroundColor: '#e3e3e3', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.elev, alignItems: 'center', justifyContent: 'center',
   },
   pillCountActive: { backgroundColor: 'rgba(0,0,0,0.18)' },
   pillCountText: { fontFamily: fonts.bodyBold, fontSize: 10, color: colors.ink2 },
-  pillCountTextActive: { color: colors.ink },
+  pillCountTextActive: { color: colors.onGreen },
 
   listContent: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 30 },
   centerPad: { paddingTop: 50, alignItems: 'center' },
@@ -339,12 +350,12 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row', gap: 12, padding: 14, marginBottom: 8,
     borderRadius: 16, backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   rowUnread: { backgroundColor: 'rgba(116,255,94,0.08)', borderColor: 'rgba(116,255,94,0.25)' },
 
   iconTile: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  logoTile: { backgroundColor: colors.greenSub, borderWidth: 0.5, borderColor: colors.greenB },
+  logoTile: { backgroundColor: colors.greenSub, borderWidth: colors.hairline, borderColor: colors.greenB },
   logoMark: { width: 24, height: 24 },
 
   title: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },

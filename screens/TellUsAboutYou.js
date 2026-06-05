@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { supabase } from '../lib/supabase';
@@ -22,6 +22,9 @@ function isoToDdmmyyyy(iso) {
 }
 
 export default function TellUsAboutYouScreen({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   // Profile data loaded from Supabase (populated by BVN verification step)
   const [profile, setProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -149,14 +152,14 @@ export default function TellUsAboutYouScreen({ navigation }) {
 
         <View style={styles.nameRow}>
           <View style={styles.halfField}>
-            <LabelWithLock text="First Name" locked />
+            <LabelWithLock text="First Name" locked colors={colors} styles={styles} />
             <View style={styles.lockedInput}>
               <Text style={styles.lockedText}>{firstName}</Text>
             </View>
           </View>
 
           <View style={styles.halfField}>
-            <LabelWithLock text="Last Name" locked />
+            <LabelWithLock text="Last Name" locked colors={colors} styles={styles} />
             <View style={styles.lockedInput}>
               <Text style={styles.lockedText}>{lastName}</Text>
             </View>
@@ -164,14 +167,14 @@ export default function TellUsAboutYouScreen({ navigation }) {
         </View>
 
         <View style={styles.field}>
-          <LabelWithLock text="Date of Birth" locked />
+          <LabelWithLock text="Date of Birth" locked colors={colors} styles={styles} />
           <View style={styles.lockedInput}>
             <Text style={styles.lockedText}>{dob}</Text>
           </View>
         </View>
 
         <View style={styles.field}>
-          <LabelWithLock text="Gender" />
+          <LabelWithLock text="Gender" colors={colors} styles={styles} />
           <View style={styles.genderRow}>
             {['Male', 'Female', 'Other'].map((g) => {
               const value = g.toLowerCase();
@@ -189,7 +192,7 @@ export default function TellUsAboutYouScreen({ navigation }) {
                     selected && styles.genderPillActive,
                   ]}
                 >
-                  <Text style={styles.genderText}>{g}</Text>
+                  <Text style={[styles.genderText, selected && styles.genderTextActive]}>{g}</Text>
                 </Pressable>
               );
             })}
@@ -210,7 +213,7 @@ export default function TellUsAboutYouScreen({ navigation }) {
   );
 }
 
-function LabelWithLock({ text, locked = false }) {
+function LabelWithLock({ text, locked = false, colors, styles }) {
   return (
     <View style={styles.labelRow}>
       <Text style={styles.label}>{text}</Text>
@@ -221,7 +224,7 @@ function LabelWithLock({ text, locked = false }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   centerFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
@@ -247,5 +250,6 @@ const styles = StyleSheet.create({
   genderPill: { flex: 1, paddingVertical: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   genderPillActive: { backgroundColor: colors.green },
   genderText: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink },
+  genderTextActive: { color: colors.onGreen },
   errorText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.red, marginTop: -8, marginBottom: 12, textAlign: 'center' },
 });

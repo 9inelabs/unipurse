@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,12 +13,15 @@ import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { supabase } from '../lib/supabase';
 
 export default function AddProfilePictureScreen({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [photoUri, setPhotoUri] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState(null);
@@ -184,7 +187,7 @@ export default function AddProfilePictureScreen({ navigation }) {
             hitSlop={8}
             disabled={isUploading}
           >
-            <Feather name="camera" size={18} color={colors.ink} />
+            <Feather name="camera" size={18} color={colors.onGreen} />
           </Pressable>
         </View>
 
@@ -231,7 +234,7 @@ export default function AddProfilePictureScreen({ navigation }) {
 const AVATAR_OUTER = 150;
 const AVATAR_INNER = 130;
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },

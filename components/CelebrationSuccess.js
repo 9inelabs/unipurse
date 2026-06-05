@@ -16,19 +16,21 @@
 //     {/* optional extra content (e.g. a stats card) */}
 //   </CelebrationSuccess>
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from './PrimaryButton';
 
 // Brand-led palette: greens + neon accent, with a few amber/blue sprinkles.
+// Confetti colors are intentionally literal — they are decorative and stay
+// fixed across both themes.
 const CONFETTI_COLORS = [
-  colors.green, colors.green, '#74ff5e', '#1fbf75', colors.greenD,
-  colors.amber, colors.blue,
+  '#74ff5e', '#74ff5e', '#74ff5e', '#1fbf75', '#3aa82a',
+  '#ffb423', '#339dff',
 ];
 const PIECE_COUNT = 26;
 
@@ -114,6 +116,41 @@ function ConfettiBurst() {
   );
 }
 
+// styles is a module-level constant for layout-only values that don't
+// reference colors — avoids re-creating it on every render.
+const styles = StyleSheet.create({
+  confettiOrigin: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    width: 0,
+    height: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroBlock: {
+    width: 180,
+    height: 180,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 26,
+  },
+  ringOuter: { width: 180, height: 180, borderRadius: 90 },
+  ringMid: { width: 150, height: 150, borderRadius: 75 },
+  checkCircle: {
+    width: 116,
+    height: 116,
+    borderRadius: 58,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  childrenWrap: { width: '100%', marginTop: 22 },
+  buttonWrap: {
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+  },
+});
+
 export default function CelebrationSuccess({
   title,
   accent,
@@ -122,6 +159,9 @@ export default function CelebrationSuccess({
   onPress,
   children,
 }) {
+  const { colors } = useTheme();
+  const dynStyles = useMemo(() => makeStyles(colors), [colors]);
+
   // Check springs in with a subtle overshoot; rings fade/scale in behind it.
   const scale = useRef(new Animated.Value(0)).current;
   const ringOpacity = useRef(new Animated.Value(0)).current;
@@ -144,23 +184,23 @@ export default function CelebrationSuccess({
   }, [scale, ringOpacity]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.content}>
+    <SafeAreaView style={dynStyles.container} edges={['top', 'bottom']}>
+      <View style={dynStyles.content}>
         <View style={styles.heroBlock}>
           {/* Confetti bursts from behind the check */}
           <ConfettiBurst />
 
           {/* Concentric rings + animated check */}
-          <Animated.View style={[styles.ring, styles.ringOuter, { opacity: Animated.multiply(ringOpacity, 0.25) }]} />
-          <Animated.View style={[styles.ring, styles.ringMid, { opacity: Animated.multiply(ringOpacity, 0.5) }]} />
-          <Animated.View style={[styles.checkCircle, { transform: [{ scale }] }]}>
-            <Feather name="check" size={52} color={colors.ink} />
+          <Animated.View style={[dynStyles.ring, styles.ringOuter, { opacity: Animated.multiply(ringOpacity, 0.25) }]} />
+          <Animated.View style={[dynStyles.ring, styles.ringMid, { opacity: Animated.multiply(ringOpacity, 0.5) }]} />
+          <Animated.View style={[dynStyles.checkCircle, styles.checkCircle, { transform: [{ scale }] }]}>
+            <Feather name="check" size={52} color={colors.onGreen} />
           </Animated.View>
         </View>
 
-        <Text style={styles.title}>{title}</Text>
-        {accent ? <Text style={styles.accent}>{accent}</Text> : null}
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        <Text style={dynStyles.title}>{title}</Text>
+        {accent ? <Text style={dynStyles.accent}>{accent}</Text> : null}
+        {subtitle ? <Text style={dynStyles.subtitle}>{subtitle}</Text> : null}
 
         {children ? <View style={styles.childrenWrap}>{children}</View> : null}
       </View>
@@ -172,7 +212,7 @@ export default function CelebrationSuccess({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: {
     flex: 1,
@@ -180,45 +220,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 28,
   },
-
-  heroBlock: {
-    width: 180,
-    height: 180,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 26,
-  },
-  // Confetti originates from the centre of the hero block.
-  confettiOrigin: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    width: 0,
-    height: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   ring: {
     position: 'absolute',
     borderColor: colors.greenD,
     borderWidth: 1,
   },
-  ringOuter: { width: 180, height: 180, borderRadius: 90 },
-  ringMid: { width: 150, height: 150, borderRadius: 75 },
   checkCircle: {
-    width: 116,
-    height: 116,
-    borderRadius: 58,
     backgroundColor: colors.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.green,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 14,
-    elevation: 8,
   },
-
   title: {
     fontFamily: fonts.heading,
     fontSize: 27,
@@ -243,11 +252,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     paddingHorizontal: 8,
-  },
-  childrenWrap: { width: '100%', marginTop: 22 },
-
-  buttonWrap: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
   },
 });

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator,
 } from 'react-native';
@@ -7,7 +7,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 function formatNaira(n) {
@@ -48,13 +48,16 @@ function estimateCycleEndDate(circle) {
   return start.toISOString();
 }
 
-function poolStatusLabel(used, balance) {
-  if (used === 0) return { text: 'ACTIVE · UNUSED', color: '#3B6D11' };
+function poolStatusLabel(used, balance, colors) {
+  if (used === 0) return { text: 'ACTIVE · UNUSED', color: colors.greenD };
   if (balance === 0) return { text: 'FULLY USED', color: colors.red };
-  return { text: 'PARTIALLY USED', color: '#854F0B' };
+  return { text: 'PARTIALLY USED', color: colors.amberD };
 }
 
 export default function InsurancePool({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState([]); // [{ circle, myShare, used, refundDate }]
 
@@ -143,7 +146,7 @@ export default function InsurancePool({ navigation }) {
         >
           {/* How your pool works */}
           <View style={[styles.banner, styles.bannerAmber]}>
-            <View style={[styles.bannerIcon, { backgroundColor: '#f59e0b' }]}>
+            <View style={[styles.bannerIcon, { backgroundColor: colors.amber }]}>
               <Feather name="shield" size={18} color="#fff" />
             </View>
             <View style={{ flex: 1 }}>
@@ -156,7 +159,7 @@ export default function InsurancePool({ navigation }) {
 
           {/* UCR explainer */}
           <View style={[styles.banner, styles.bannerBlue]}>
-            <View style={[styles.bannerIcon, { backgroundColor: '#339dff' }]}>
+            <View style={[styles.bannerIcon, { backgroundColor: colors.blue }]}>
               <Feather name="home" size={18} color="#fff" />
             </View>
             <View style={{ flex: 1 }}>
@@ -186,7 +189,7 @@ export default function InsurancePool({ navigation }) {
               <View style={styles.listCard}>
                 {rows.map((row, idx) => {
                   const tint = deterministicTint(row.circle.id);
-                  const status = poolStatusLabel(row.used, row.circle.insurance_pool_balance);
+                  const status = poolStatusLabel(row.used, row.circle.insurance_pool_balance, colors);
                   return (
                     <Pressable
                       key={row.circle.id}
@@ -246,7 +249,7 @@ export default function InsurancePool({ navigation }) {
 
               {/* Footnote */}
               <View style={styles.footnote}>
-                <Feather name="info" size={14} color="#1568cc" />
+                <Feather name="info" size={14} color={colors.blueD} />
                 <Text style={styles.footnoteText}>
                   Refunds are sent straight to your linked bank account — no action needed from you.
                 </Text>
@@ -259,7 +262,7 @@ export default function InsurancePool({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
@@ -269,7 +272,7 @@ const styles = StyleSheet.create({
   },
   backBtn: {
     width: 36, height: 36, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink },
@@ -280,10 +283,10 @@ const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 12,
     padding: 14, borderRadius: 16, marginBottom: 10,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
   },
-  bannerAmber: { backgroundColor: '#FFF6E7', borderColor: '#FAEEDA' },
-  bannerBlue: { backgroundColor: '#E7F0FF', borderColor: '#D2E4FF' },
+  bannerAmber: { backgroundColor: colors.amberSub, borderColor: colors.amberB },
+  bannerBlue: { backgroundColor: colors.blueSub, borderColor: colors.blue },
   bannerIcon: {
     width: 36, height: 36, borderRadius: 11,
     alignItems: 'center', justifyContent: 'center',
@@ -293,7 +296,7 @@ const styles = StyleSheet.create({
   bannerBody: { marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.ink2, lineHeight: 18, letterSpacing: -0.1 },
   ucrPill: {
     paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5,
-    backgroundColor: '#339dff',
+    backgroundColor: colors.blue,
   },
   ucrPillText: { fontFamily: fonts.bodyBold, fontSize: 9, color: '#fff', letterSpacing: 0.5 },
 
@@ -305,14 +308,14 @@ const styles = StyleSheet.create({
 
   /* Held-per-circle list */
   listCard: {
-    backgroundColor: '#fff', borderRadius: 14,
+    backgroundColor: colors.surface, borderRadius: 14,
     paddingTop: 4, paddingBottom: 0,
   },
   listRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: 14, paddingVertical: 12,
   },
-  listRowBorder: { borderBottomWidth: 0.5, borderBottomColor: 'rgba(0,0,0,0.05)' },
+  listRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.border },
   tintAvatar: {
     width: 32, height: 32, borderRadius: 16,
     alignItems: 'center', justifyContent: 'center',
@@ -329,14 +332,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 13,
     backgroundColor: 'rgba(116,255,94,0.16)',
     borderBottomLeftRadius: 14, borderBottomRightRadius: 14,
-    borderTopWidth: 0.5, borderTopColor: 'rgba(116,255,94,0.32)',
+    borderTopWidth: colors.hairline, borderTopColor: 'rgba(116,255,94,0.32)',
   },
-  totalLabel: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#3B6D11', letterSpacing: -0.2 },
-  totalAmount: { fontFamily: fonts.bodyBold, fontSize: 16, color: '#3B6D11', letterSpacing: -0.4 },
+  totalLabel: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.greenD, letterSpacing: -0.2 },
+  totalAmount: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.greenD, letterSpacing: -0.4 },
 
   /* Projected refund card */
   refundCard: {
-    backgroundColor: '#fff', borderRadius: 14,
+    backgroundColor: colors.surface, borderRadius: 14,
     paddingHorizontal: 14, paddingTop: 14, paddingBottom: 4,
   },
   refundSummary: {
@@ -344,12 +347,12 @@ const styles = StyleSheet.create({
     lineHeight: 18, letterSpacing: -0.1,
   },
   refundSummaryBold: { fontFamily: fonts.bodyBold, color: colors.ink },
-  refundDivider: { height: 0.5, backgroundColor: 'rgba(0,0,0,0.06)', marginVertical: 10 },
+  refundDivider: { height: colors.hairline, backgroundColor: colors.border, marginVertical: 10 },
   refundRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: 10,
   },
-  refundRowBorder: { borderBottomWidth: 0.5, borderBottomColor: 'rgba(0,0,0,0.05)' },
+  refundRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.border },
   refundCircleName: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink, letterSpacing: -0.2 },
   refundDate: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.ink, letterSpacing: -0.2 },
 
@@ -357,7 +360,7 @@ const styles = StyleSheet.create({
   footnote: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
     marginTop: 16, padding: 12, borderRadius: 12,
-    backgroundColor: '#E7F0FF', borderWidth: 0.5, borderColor: '#D2E4FF',
+    backgroundColor: colors.blueSub, borderWidth: colors.hairline, borderColor: colors.blue,
   },
   footnoteText: {
     flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12.5,

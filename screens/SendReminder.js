@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, TextInput,
   ActivityIndicator, Alert, Image, Modal, Animated, Easing,
@@ -7,7 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Feather } from '@expo/vector-icons';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 const MSG_MAX = 160;
@@ -44,6 +44,8 @@ function dueLabel(dueDate) {
 export default function SendReminder({ navigation, route }) {
   const { circleId } = route.params || {};
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -148,7 +150,7 @@ export default function SendReminder({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.center}><ActivityIndicator color={colors.green} /></View>
       </SafeAreaView>
     );
@@ -156,7 +158,7 @@ export default function SendReminder({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <Header onBack={() => navigation.goBack()} />
+      <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: 120 }]}
@@ -165,7 +167,7 @@ export default function SendReminder({ navigation, route }) {
       >
         {unpaid.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <Feather name="check-circle" size={28} color="#1a7a4f" />
+            <Feather name="check-circle" size={28} color={colors.posText} />
             <Text style={styles.emptyText}>Everyone has paid this round. Nothing to remind.</Text>
           </View>
         ) : (
@@ -176,7 +178,7 @@ export default function SendReminder({ navigation, route }) {
               onPress={toggleAll}
               style={[styles.row, styles.rowAll, allSelected && styles.rowSelected]}
             >
-              <Check checked={allSelected} />
+              <Check checked={allSelected} styles={styles} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle}>All unpaid members</Text>
                 <Text style={styles.rowSub}>
@@ -195,7 +197,7 @@ export default function SendReminder({ navigation, route }) {
                   onPress={() => toggleOne(m.userId)}
                   style={[styles.row, checked && styles.rowSelected]}
                 >
-                  <Check checked={checked} />
+                  <Check checked={checked} styles={styles} />
                   {m.photo ? (
                     <Image source={{ uri: m.photo }} style={styles.avatarImg} />
                   ) : (
@@ -215,7 +217,7 @@ export default function SendReminder({ navigation, route }) {
                   ]}>
                     <Text style={[
                       styles.statusTagText,
-                      due.tone === 'late' ? { color: '#dc2626' } : { color: '#b45309' },
+                      due.tone === 'late' ? { color: colors.redD } : { color: colors.amberD },
                     ]}>{due.text}</Text>
                   </View>
                 </Pressable>
@@ -263,10 +265,10 @@ export default function SendReminder({ navigation, route }) {
             ]}
           >
             {sending ? (
-              <ActivityIndicator color={colors.ink} />
+              <ActivityIndicator color={colors.onGreen} />
             ) : (
               <>
-                <Feather name="bell" size={16} color={colors.ink} />
+                <Feather name="bell" size={16} color={colors.onGreen} />
                 <Text style={styles.ctaText}>
                   Send reminder to {selected.size} member{selected.size === 1 ? '' : 's'}
                 </Text>
@@ -280,6 +282,7 @@ export default function SendReminder({ navigation, route }) {
         visible={success.visible}
         count={success.count}
         circleName={circle?.name}
+        colors={colors}
         onDone={() => {
           setSuccess({ visible: false, count: 0 });
           navigation.goBack();
@@ -291,13 +294,16 @@ export default function SendReminder({ navigation, route }) {
 
 /* ───────────── premium success overlay ───────────── */
 
-function ReminderSentOverlay({ visible, count, circleName, onDone }) {
+function ReminderSentOverlay({ visible, count, circleName, colors, onDone }) {
   const backdrop = useRef(new Animated.Value(0)).current;
   const cardScale = useRef(new Animated.Value(0.9)).current;
   const cardOpacity = useRef(new Animated.Value(0)).current;
   const checkScale = useRef(new Animated.Value(0)).current;
   const ring1 = useRef(new Animated.Value(0)).current;
   const ring2 = useRef(new Animated.Value(0)).current;
+
+  // Derive overlay styles inside the component so they respond to colors
+  const overlayStyles = useMemo(() => makeOverlayStyles(colors), [colors]);
 
   useEffect(() => {
     if (visible) {
@@ -342,43 +348,43 @@ function ReminderSentOverlay({ visible, count, circleName, onDone }) {
 
   return (
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onDone}>
-      <Animated.View style={[styles.overlayBackdrop, { opacity: backdrop }]}>
+      <Animated.View style={[overlayStyles.overlayBackdrop, { opacity: backdrop }]}>
         <Animated.View
           style={[
-            styles.overlayCard,
+            overlayStyles.overlayCard,
             { opacity: cardOpacity, transform: [{ scale: cardScale }] },
           ]}
         >
           {/* check with rings */}
-          <View style={styles.checkZone}>
-            <Animated.View style={[styles.ring, ringStyle(ring1)]} />
-            <Animated.View style={[styles.ring, ringStyle(ring2)]} />
-            <View style={styles.checkOuter}>
-              <Animated.View style={[styles.checkInner, { transform: [{ scale: checkScale }] }]}>
+          <View style={overlayStyles.checkZone}>
+            <Animated.View style={[overlayStyles.ring, ringStyle(ring1)]} />
+            <Animated.View style={[overlayStyles.ring, ringStyle(ring2)]} />
+            <View style={overlayStyles.checkOuter}>
+              <Animated.View style={[overlayStyles.checkInner, { transform: [{ scale: checkScale }] }]}>
                 <Feather name="check" size={34} color="#fff" />
               </Animated.View>
             </View>
           </View>
 
-          <Text style={styles.overlayTitle}>Reminder sent</Text>
-          <Text style={styles.overlayBody}>
+          <Text style={overlayStyles.overlayTitle}>Reminder sent</Text>
+          <Text style={overlayStyles.overlayBody}>
             We've nudged{' '}
-            <Text style={styles.overlayBodyBold}>
+            <Text style={overlayStyles.overlayBodyBold}>
               {count} member{count === 1 ? '' : 's'}
             </Text>
             {circleName ? <> in {circleName}</> : null}. They'll see it in their notifications right away.
           </Text>
 
-          <View style={styles.overlayPill}>
-            <Feather name="bell" size={12} color="#1a7a4f" />
-            <Text style={styles.overlayPillText}>Delivered via in-app push</Text>
+          <View style={overlayStyles.overlayPill}>
+            <Feather name="bell" size={12} color={colors.posText} />
+            <Text style={overlayStyles.overlayPillText}>Delivered via in-app push</Text>
           </View>
 
           <Pressable
             onPress={onDone}
-            style={({ pressed }) => [styles.overlayBtn, pressed && { opacity: 0.9 }]}
+            style={({ pressed }) => [overlayStyles.overlayBtn, pressed && { opacity: 0.9 }]}
           >
-            <Text style={styles.overlayBtnText}>Done</Text>
+            <Text style={overlayStyles.overlayBtnText}>Done</Text>
           </Pressable>
         </Animated.View>
       </Animated.View>
@@ -386,7 +392,7 @@ function ReminderSentOverlay({ visible, count, circleName, onDone }) {
   );
 }
 
-function Header({ onBack }) {
+function Header({ onBack, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.hBtn}>
@@ -398,7 +404,7 @@ function Header({ onBack }) {
   );
 }
 
-function Check({ checked }) {
+function Check({ checked, styles }) {
   return (
     <View style={[styles.check, checked && styles.checkOn]}>
       {checked && <Feather name="check" size={13} color="#fff" />}
@@ -406,12 +412,12 @@ function Check({ checked }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12 },
-  hBtn: { width: 35, height: 35, borderRadius: 11, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS, alignItems: 'center', justifyContent: 'center' },
+  hBtn: { width: 35, height: 35, borderRadius: 11, backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS, alignItems: 'center', justifyContent: 'center' },
   hTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 18, color: colors.ink },
 
   content: { paddingHorizontal: 20, paddingTop: 4 },
@@ -424,7 +430,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     padding: 12, borderRadius: 14, marginBottom: 8,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   rowAll: {},
   rowSelected: { backgroundColor: 'rgba(116,255,94,0.08)', borderColor: 'rgba(116,255,94,0.30)' },
@@ -439,15 +445,15 @@ const styles = StyleSheet.create({
   avatarText: { fontFamily: fonts.bodyBold, fontSize: 12 },
 
   statusTag: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8 },
-  statusPending: { backgroundColor: '#fff3d6' },
-  statusLate: { backgroundColor: 'rgba(220,38,38,0.10)' },
+  statusPending: { backgroundColor: colors.amberSub },
+  statusLate: { backgroundColor: colors.redSub },
   statusTagText: { fontFamily: fonts.bodyBold, fontSize: 9, letterSpacing: 0.5 },
 
   msgHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
   counter: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
   msgInput: {
     minHeight: 92, borderRadius: 14, padding: 14, textAlignVertical: 'top',
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
     fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, lineHeight: 20,
   },
   hint: { marginTop: 6, fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
@@ -455,36 +461,39 @@ const styles = StyleSheet.create({
   channelRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     padding: 14, borderRadius: 14,
-    backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   channelTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   channelSub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2 },
   toggleOn: { width: 44, height: 26, borderRadius: 13, backgroundColor: '#22c55e', padding: 3, alignItems: 'flex-end', justifyContent: 'center' },
   toggleKnob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' },
 
-  ctaBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.bg, borderTopWidth: 0.5, borderTopColor: colors.borderS },
+  ctaBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.bg, borderTopWidth: colors.hairline, borderTopColor: colors.borderS },
   ctaBtn: { height: 54, borderRadius: 16, backgroundColor: colors.green, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  // Text/icon on green CTA — must use onGreen
+  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen },
+});
 
-  /* success overlay */
+// Overlay has its own style factory so the card can react to dark bg correctly
+const makeOverlayStyles = (colors) => StyleSheet.create({
   overlayBackdrop: { flex: 1, backgroundColor: 'rgba(10,12,11,0.55)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   overlayCard: {
     width: '100%', maxWidth: 360, borderRadius: 26, paddingTop: 30, paddingBottom: 20, paddingHorizontal: 24,
     backgroundColor: colors.surface, alignItems: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 18 }, shadowOpacity: 0.28, shadowRadius: 36, elevation: 16,
   },
   checkZone: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
-  ring: { position: 'absolute', width: 96, height: 96, borderRadius: 48, backgroundColor: '#74ff5e' },
+  ring: { position: 'absolute', width: 96, height: 96, borderRadius: 48, backgroundColor: colors.green },
   checkOuter: { width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(116,255,94,0.18)', alignItems: 'center', justifyContent: 'center' },
-  checkInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#1fbf75', alignItems: 'center', justifyContent: 'center', shadowColor: '#1fbf75', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.4, shadowRadius: 12, elevation: 6 },
+  checkInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#1fbf75', alignItems: 'center', justifyContent: 'center' },
 
   overlayTitle: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink, marginBottom: 8 },
   overlayBody: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink2, textAlign: 'center', lineHeight: 21, marginBottom: 16 },
   overlayBodyBold: { fontFamily: fonts.bodyBold, color: colors.ink },
 
   overlayPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(116,255,94,0.12)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, marginBottom: 22 },
-  overlayPillText: { fontFamily: fonts.bodySemiBold, fontSize: 11, color: '#1a7a4f', letterSpacing: 0.3 },
+  overlayPillText: { fontFamily: fonts.bodySemiBold, fontSize: 11, color: colors.posText, letterSpacing: 0.3 },
 
   overlayBtn: { width: '100%', height: 52, borderRadius: 16, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
-  overlayBtnText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  // Text on green overlay button — must use onGreen
+  overlayBtnText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen },
 });

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { supabase } from '../lib/supabase';
 import Skeleton from '../components/Skeleton';
@@ -48,6 +48,9 @@ function formatNaira(n) {
 }
 
 export default function JoinCircle({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   // Read device safe-area insets so the absolute-positioned safety note
   // sits above the gesture bar / nav buttons on any device.
   const insets = useSafeAreaInsets();
@@ -156,7 +159,7 @@ export default function JoinCircle({ navigation }) {
             value={query}
             onChangeText={setQuery}
             placeholder="Enter circle code or invite link"
-            placeholderTextColor="#9b9b9b"
+            placeholderTextColor={colors.ink3}
             style={styles.searchInput}
             autoCorrect={false}
             autoCapitalize="none"
@@ -191,9 +194,9 @@ export default function JoinCircle({ navigation }) {
         {/* Loading: three skeleton result cards that mirror the real card shape */}
         {isLoadingList && (
           <>
-            <SkeletonResultCard />
-            <SkeletonResultCard />
-            <SkeletonResultCard />
+            <SkeletonResultCard styles={styles} />
+            <SkeletonResultCard styles={styles} />
+            <SkeletonResultCard styles={styles} />
           </>
         )}
 
@@ -213,13 +216,14 @@ export default function JoinCircle({ navigation }) {
               key={circle.id}
               circle={circle}
               onPress={() => handleSelectCircle(circle)}
+              styles={styles}
             />
           ))}
       </ScrollView>
 
       {/* Bottom safety note — pushed above the device gesture bar / nav buttons */}
       <View style={[styles.safetyNote, { bottom: insets.bottom + 16 }]}>
-        <Feather name="shield" size={16} color={colors.greenD || '#1fbf75'} />
+        <Feather name="shield" size={16} color={colors.posText} />
         <Text style={styles.safetyText}>
           Only join circles led by people you trust. UniPurse insures every cycle.
         </Text>
@@ -228,7 +232,9 @@ export default function JoinCircle({ navigation }) {
   );
 }
 
-function CircleResultCard({ circle, onPress }) {
+/* ─── HERO: The summary card at top keeps its current colors in BOTH themes ─── */
+/* CircleResultCard uses a blue gradient avatar (brand blue, not accent) — stays as-is */
+function CircleResultCard({ circle, onPress, styles }) {
   return (
     <Pressable onPress={onPress} style={styles.resultCard}>
       <View style={styles.resultTopRow}>
@@ -272,7 +278,7 @@ function CircleResultCard({ circle, onPress }) {
 
 // Skeleton placeholder that mirrors CircleResultCard's structure precisely
 // so the layout doesn't shift when real data lands.
-function SkeletonResultCard() {
+function SkeletonResultCard({ styles }) {
   return (
     <View style={styles.resultCard}>
       <View style={styles.resultTopRow}>
@@ -316,7 +322,11 @@ function SkeletonResultCard() {
   );
 }
 
-const styles = StyleSheet.create({
+/* ─── HERO styles — intentionally NOT themed ───────────────────────────────── */
+/* JoinCircle has no single big hero banner (the list cards are uniform).       */
+/* The safety note at the bottom uses greenSub/greenB tokens for correct dark.  */
+
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
 
   header: {
@@ -331,9 +341,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ededed',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -341,7 +351,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.heading,
     fontSize: 18,
-    color: '#2a2a2a',
+    color: colors.ink,
     letterSpacing: -0.18,
   },
 
@@ -351,10 +361,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 8,
-    borderWidth: 0.5,
-    borderColor: '#d9d9d9',
+    borderWidth: colors.hairline,
+    borderColor: colors.borderS,
     paddingHorizontal: 16,
     height: 42,
     marginBottom: 8,
@@ -368,7 +378,7 @@ const styles = StyleSheet.create({
   },
 
   tipBox: {
-    backgroundColor: '#eaf3ff',
+    backgroundColor: colors.blueSub,
     borderRadius: 11,
     paddingHorizontal: 12,
     paddingVertical: 12,
@@ -377,7 +387,7 @@ const styles = StyleSheet.create({
   tipText: {
     fontFamily: fonts.bodyMedium,
     fontSize: 11,
-    color: '#6c6c6c',
+    color: colors.ink2,
     lineHeight: 16,
   },
 
@@ -391,13 +401,13 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontFamily: fonts.bodySemiBold,
     fontSize: 10,
-    color: '#9b9b9b',
+    color: colors.ink3,
     letterSpacing: 1.2,
   },
   sectionSubLabel: {
     fontFamily: fonts.bodySemiBold,
     fontSize: 10,
-    color: '#9b9b9b',
+    color: colors.ink3,
     letterSpacing: 0.6,
   },
 
@@ -415,10 +425,10 @@ const styles = StyleSheet.create({
   },
 
   resultCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#ededed',
+    borderColor: colors.border,
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 10,
@@ -444,14 +454,14 @@ const styles = StyleSheet.create({
   resultName: {
     fontFamily: fonts.heading,
     fontSize: 14,
-    color: '#2a2a2a',
+    color: colors.ink,
     letterSpacing: -0.14,
     marginBottom: 2,
   },
   resultMeta: {
     fontFamily: fonts.bodyMedium,
     fontSize: 11,
-    color: '#6c6c6c',
+    color: colors.ink2,
   },
   resultStatsRow: {
     flexDirection: 'row',
@@ -463,13 +473,13 @@ const styles = StyleSheet.create({
   statValue: {
     fontFamily: fonts.bodySemiBold,
     fontSize: 12,
-    color: '#2a2a2a',
+    color: colors.ink,
     marginBottom: 2,
   },
   statLabel: {
     fontFamily: fonts.bodySemiBold,
     fontSize: 9,
-    color: '#9b9b9b',
+    color: colors.ink3,
     letterSpacing: 0.54,
   },
 
@@ -481,10 +491,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: '#e9fff4',
+    backgroundColor: colors.greenSub,
     borderRadius: 11,
     borderWidth: 1,
-    borderColor: '#c9e6c4',
+    borderColor: colors.greenB,
     paddingHorizontal: 12,
     paddingVertical: 11,
   },
@@ -492,7 +502,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.bodyMedium,
     fontSize: 11,
-    color: '#2a2a2a',
+    color: colors.ink,
     lineHeight: 16,
   },
 });

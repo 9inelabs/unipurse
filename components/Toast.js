@@ -10,11 +10,16 @@
 //
 // Mount the provider once near the root of the app:
 //   <ToastProvider>{...app...}</ToastProvider>
+//
+// DARK-MODE NOTE: The toast card is an intentional dark pill
+// (rgba(20,20,20,0.95)) with white text in BOTH light and dark themes.
+// This is a deliberate design choice — the dark floating pill reads well
+// as an overlay in any context. Only the shadow (removed per pattern) was
+// changed; the pill literal and white text are preserved as-is.
 
 import { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
 import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 
 const ToastContext = createContext({ show: () => {} });
@@ -74,23 +79,20 @@ export function ToastProvider({ children }) {
   );
 }
 
+// Static styles — the dark pill is intentional in both themes; no color
+// tokens needed here. Shadow removed per dark-mode pattern.
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
     left: 20,
     right: 20,
     zIndex: 9999,
-    elevation: 10,
   },
   card: {
     backgroundColor: 'rgba(20, 20, 20, 0.95)',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
   },
   title: {
     fontFamily: fonts.bodyBold,

@@ -8,6 +8,7 @@
 
 import { View, Image, Pressable, StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '../theme/ThemeProvider';
 
 // Tab icons — one PNG per state, named consistently.
 // Active PNGs include the label baked in; inactive are icon-only.
@@ -20,13 +21,14 @@ const ICONS = {
 
 export default function FloatingTabBar({ state, descriptors, navigation, position }) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   // Bottom safe-area inset is absorbed as internal padding so the bar bleeds
   // to the screen edge but content stays clear of the home indicator.
   const bottomPadding = Math.max(insets.bottom, 8);
 
   return (
     <View pointerEvents="box-none" style={styles.wrapper}>
-      <View style={[styles.pill, { paddingBottom: 8 + bottomPadding }]}>
+      <View style={[styles.pill, { paddingBottom: 8 + bottomPadding, backgroundColor: colors.surface }]}>
           {state.routes.map((route, index) => {
             const { options } = descriptors[route.key];
             const isActive = state.index === index;

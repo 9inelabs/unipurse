@@ -1,13 +1,17 @@
+import { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Skeleton from '../Skeleton';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeProvider';
 
 /**
  * Skeleton for the Dashboard / Home tab. Top greeting row, hero card,
  * quick actions, then a list of recent activity rows.
  */
 export default function DashboardSkeleton() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.body}>
@@ -60,7 +64,7 @@ export default function DashboardSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: 20, paddingTop: 10 },
 
@@ -81,7 +85,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
     overflow: 'hidden',
   },
@@ -93,7 +97,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   rowBorder: {
-    borderBottomWidth: 0.5,
+    borderBottomWidth: colors.hairline,
     borderBottomColor: colors.borderS,
   },
 });

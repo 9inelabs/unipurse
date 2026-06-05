@@ -1,15 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { lightColors } from '../theme/palettes';
 
 const INTRO_DURATION_MS = 4000;
 const INTRO_SOURCE = require('../assets/intro.mp4');
 
 export default function IntroAnimation({ navigation }) {
+  // Intro is intentionally LIGHT-ONLY — never themed to dark.
+  const colors = lightColors;
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const timerRef = useRef(null);
 
   // expo-video uses a player hook; configure it to autoplay, muted, no controls.
@@ -72,6 +77,8 @@ export default function IntroAnimation({ navigation }) {
 
   return (
     <View style={styles.root}>
+      {/* Force dark status-bar icons — this screen is always light. */}
+      <StatusBar style="dark" />
       <VideoView
         style={styles.video}
         player={player}
@@ -82,7 +89,7 @@ export default function IntroAnimation({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.surface,

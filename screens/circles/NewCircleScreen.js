@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -19,7 +19,7 @@ import WizardHeader from '../../components/WizardHeader';
 import PrimaryButton from '../../components/PrimaryButton';
 import { useNewCircle } from './NewCircleContext';
 import { supabase } from '../../lib/supabase';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeProvider';
 import { fonts } from '../../theme/fonts';
 
 const MAX_NAME = 30;
@@ -59,6 +59,8 @@ async function uploadCircleAvatar(localUri, userId) {
 }
 
 export default function NewCircleScreen({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { draft, update } = useNewCircle();
   const [name, setName] = useState(draft.name);
   const [uploading, setUploading] = useState(false);
@@ -147,7 +149,7 @@ export default function NewCircleScreen({ navigation }) {
               </View>
             )}
             <View style={styles.avatarBadge}>
-              <Feather name="camera" size={14} color={colors.ink} />
+              <Feather name="camera" size={14} color={colors.onGreen} />
             </View>
           </TouchableOpacity>
 
@@ -185,7 +187,7 @@ export default function NewCircleScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   container: { flex: 1, paddingHorizontal: 20, paddingTop: 8 },
 
@@ -215,7 +217,7 @@ const styles = StyleSheet.create({
     height: 101,
     borderRadius: 16,
     backgroundColor: colors.elev,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.borderS,
     alignItems: 'center',
     justifyContent: 'center',
@@ -266,14 +268,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: colors.green,
     justifyContent: 'center',
-    shadowColor: colors.green,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.49,
-    shadowRadius: 5.4,
-    elevation: Platform.OS === 'android' ? 4 : 0,
   },
   input: {
     fontFamily: fonts.bodyMedium,

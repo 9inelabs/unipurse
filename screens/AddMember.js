@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect, useRef } from 'react';
+import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -17,8 +17,8 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 
 const TABS = [
   { key: 'phone', label: 'By Phone' },
@@ -122,6 +122,8 @@ function relativeTime(iso) {
 export default function AddMember({ navigation, route }) {
   const { circleId } = route.params || {};
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [activeTab, setActiveTab] = useState('phone');
   const [query, setQuery] = useState('');
@@ -264,7 +266,7 @@ export default function AddMember({ navigation, route }) {
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <Header onBack={() => navigation.goBack()} />
+        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
 
         <View style={styles.tabBar}>
           {TABS.map((tab) => (
@@ -347,6 +349,8 @@ export default function AddMember({ navigation, route }) {
                           profile={profile}
                           status={status}
                           onInvite={() => handleInvite(profile)}
+                          colors={colors}
+                          styles={styles}
                         />
                       );
                     })}
@@ -354,6 +358,8 @@ export default function AddMember({ navigation, route }) {
                       <SMSInviteRow
                         phone={formatPhoneAsTyped(query)}
                         onInvite={() => handleSMSInvite(query)}
+                        colors={colors}
+                        styles={styles}
                       />
                     )}
                   </View>
@@ -369,14 +375,14 @@ export default function AddMember({ navigation, route }) {
                 </View>
                 <View style={{ gap: 8 }}>
                   {pendingInvites.map((invite) => (
-                    <PendingInviteRow key={invite.id} invite={invite} />
+                    <PendingInviteRow key={invite.id} invite={invite} colors={colors} styles={styles} />
                   ))}
                 </View>
               </>
             )}
           </ScrollView>
         ) : (
-          <ComingSoonTab tab={activeTab} />
+          <ComingSoonTab tab={activeTab} colors={colors} styles={styles} />
         )}
       </SafeAreaView>
 
@@ -402,7 +408,7 @@ export default function AddMember({ navigation, route }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function Header({ onBack }) {
+function Header({ onBack, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
@@ -414,7 +420,7 @@ function Header({ onBack }) {
   );
 }
 
-function ResultRow({ profile, status, onInvite }) {
+function ResultRow({ profile, status, onInvite, colors, styles }) {
   const fullName =
     `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || 'Member';
   const palette = colorForUser(profile.id);
@@ -461,10 +467,10 @@ function ResultRow({ profile, status, onInvite }) {
   );
 }
 
-function SMSInviteRow({ phone, onInvite }) {
+function SMSInviteRow({ phone, onInvite, colors, styles }) {
   return (
     <View style={styles.resultCard}>
-      <View style={[styles.avatar, { backgroundColor: '#e5e7eb' }]}>
+      <View style={[styles.avatar, { backgroundColor: colors.elev }]}>
         <Text style={[styles.avatarText, { color: colors.ink3 }]}>?</Text>
       </View>
       <View style={{ flex: 1 }}>
@@ -484,7 +490,7 @@ function SMSInviteRow({ phone, onInvite }) {
   );
 }
 
-function PendingInviteRow({ invite }) {
+function PendingInviteRow({ invite, colors, styles }) {
   const profile = invite.profile;
   const fullName = profile
     ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || 'Member'
@@ -515,7 +521,7 @@ function PendingInviteRow({ invite }) {
   );
 }
 
-function ComingSoonTab({ tab }) {
+function ComingSoonTab({ tab, colors, styles }) {
   const config = {
     link: {
       icon: 'share-2',
@@ -532,7 +538,7 @@ function ComingSoonTab({ tab }) {
   return (
     <View style={styles.comingSoonWrap}>
       <View style={styles.comingSoonIcon}>
-        <Feather name={config.icon} size={30} color="#1a7a4f" />
+        <Feather name={config.icon} size={30} color={colors.posText} />
       </View>
       <Text style={styles.comingSoonTitle}>{config.title} · coming soon</Text>
       <Text style={styles.comingSoonBody}>{config.body}</Text>
@@ -542,7 +548,7 @@ function ComingSoonTab({ tab }) {
 
 /* ───────────────────────────── styles ───────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   safeArea: { flex: 1, backgroundColor: colors.bg },
 
@@ -553,7 +559,7 @@ const styles = StyleSheet.create({
   headerBackBtn: {
     width: 36, height: 36, borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
@@ -561,7 +567,7 @@ const styles = StyleSheet.create({
   tabBar: {
     marginHorizontal: 20, marginBottom: 14,
     flexDirection: 'row',
-    backgroundColor: 'rgba(0,0,0,0.05)',
+    backgroundColor: colors.elev,
     borderRadius: 12, padding: 4, gap: 4,
   },
   tab: {
@@ -569,7 +575,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     borderRadius: 9,
   },
-  tabActive: { backgroundColor: '#ffffff' },
+  tabActive: { backgroundColor: colors.surface },
   tabText: {
     fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2,
   },
@@ -603,7 +609,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14, paddingHorizontal: 14,
     borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS, borderStyle: 'dashed',
+    borderWidth: colors.hairline, borderColor: colors.borderS, borderStyle: 'dashed',
     alignItems: 'center',
   },
   helperText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
@@ -613,7 +619,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 10,
     borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: colors.borderS,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   avatar: {
     width: 38, height: 38, borderRadius: 19,
@@ -628,31 +634,31 @@ const styles = StyleSheet.create({
 
   inviteBtn: {
     paddingHorizontal: 14, paddingVertical: 7,
-    borderRadius: 10, backgroundColor: '#74ff5e',
+    borderRadius: 10, backgroundColor: colors.green,
   },
-  inviteBtnText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
+  inviteBtnText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.onGreen },
 
   smsBtn: {
     paddingHorizontal: 12, paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: '#fff',
-    borderWidth: 0.5, borderColor: colors.borderS,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
   },
   smsBtnText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
 
   statusPillAdded: {
     paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10,
-    backgroundColor: 'rgba(0,0,0,0.05)',
+    backgroundColor: colors.elev,
   },
   statusPillAddedText: {
     fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink3,
   },
   statusPillPending: {
     paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10,
-    backgroundColor: 'rgba(253,224,71,0.40)',
+    backgroundColor: colors.amberSub,
   },
   statusPillPendingText: {
-    fontFamily: fonts.bodyBold, fontSize: 11, color: '#a16207',
+    fontFamily: fonts.bodyBold, fontSize: 11, color: colors.amberD,
   },
 
   pendingHeaderRow: {
@@ -660,14 +666,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between', marginBottom: 10,
   },
   pendingTitle: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
-  pendingCount: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#1a7a4f' },
+  pendingCount: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.posText },
 
   awaitingPill: {
     paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10,
-    backgroundColor: 'rgba(253,224,71,0.40)',
+    backgroundColor: colors.amberSub,
   },
   awaitingPillText: {
-    fontFamily: fonts.bodyBold, fontSize: 10, color: '#a16207', letterSpacing: 0.5,
+    fontFamily: fonts.bodyBold, fontSize: 10, color: colors.amberD, letterSpacing: 0.5,
   },
 
   comingSoonWrap: {
@@ -675,8 +681,8 @@ const styles = StyleSheet.create({
   },
   comingSoonIcon: {
     width: 72, height: 72, borderRadius: 36,
-    backgroundColor: 'rgba(116, 255, 94, 0.15)',
-    borderWidth: 0.5, borderColor: 'rgba(26, 122, 79, 0.3)',
+    backgroundColor: colors.greenSub,
+    borderWidth: colors.hairline, borderColor: colors.greenB,
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 16,
   },
@@ -692,11 +698,11 @@ const styles = StyleSheet.create({
   ctaBar: {
     paddingHorizontal: 20, paddingTop: 12,
     backgroundColor: colors.bg,
-    borderTopWidth: 0.5, borderTopColor: colors.borderS,
+    borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
   },
   ctaButton: {
     height: 54, borderRadius: 16,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderWidth: 1, borderColor: colors.borderS,
     alignItems: 'center', justifyContent: 'center',
   },

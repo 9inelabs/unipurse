@@ -3,13 +3,13 @@
 // Bottom-sheet picker for "Take photo / Choose from library / Remove photo".
 // Premium feel — slides up with a backdrop fade, no OS Alert.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useMemo } from 'react';
 import {
   View, Text, Modal, Pressable, StyleSheet, Animated, Easing, Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 export default function AvatarActionSheet({
@@ -20,6 +20,9 @@ export default function AvatarActionSheet({
   onRemovePhoto,
   onDismiss,
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
   const slide = useRef(new Animated.Value(60)).current;
@@ -65,11 +68,15 @@ export default function AvatarActionSheet({
           icon="camera"
           label="Take photo"
           onPress={() => handleClose(onTakePhoto)}
+          colors={colors}
+          styles={styles}
         />
         <SheetRow
           icon="image"
           label="Choose from library"
           onPress={() => handleClose(onPickFromLibrary)}
+          colors={colors}
+          styles={styles}
         />
         {hasPhoto && (
           <SheetRow
@@ -77,6 +84,8 @@ export default function AvatarActionSheet({
             label="Remove photo"
             destructive
             onPress={() => handleClose(onRemovePhoto)}
+            colors={colors}
+            styles={styles}
           />
         )}
 
@@ -91,7 +100,8 @@ export default function AvatarActionSheet({
   );
 }
 
-function SheetRow({ icon, label, onPress, destructive }) {
+// Pure helper — receives colors/styles as props from the themed parent.
+function SheetRow({ icon, label, onPress, destructive, colors, styles }) {
   return (
     <Pressable
       onPress={onPress}
@@ -107,7 +117,7 @@ function SheetRow({ icon, label, onPress, destructive }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -117,21 +127,17 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     paddingTop: 8,
     paddingHorizontal: 14,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.10, shadowRadius: 16 },
-      android: { elevation: 10 },
-    }),
   },
   handle: {
     alignSelf: 'center',
     width: 36, height: 4,
     borderRadius: 2,
-    backgroundColor: '#d9d9d9',
+    backgroundColor: colors.borderS,
     marginBottom: 12,
   },
   title: {
@@ -150,7 +156,7 @@ const styles = StyleSheet.create({
   },
   rowIcon: {
     width: 32, height: 32, borderRadius: 10,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.elev,
     alignItems: 'center', justifyContent: 'center',
   },
   rowLabel: {
@@ -163,9 +169,9 @@ const styles = StyleSheet.create({
     marginTop: 6,
     height: 52,
     borderRadius: 14,
-    backgroundColor: colors.surface,
-    borderWidth: 0.5,
-    borderColor: '#ededed',
+    backgroundColor: colors.elev,
+    borderWidth: colors.hairline,
+    borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   cancelText: {

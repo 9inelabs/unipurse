@@ -3,13 +3,13 @@
 // Reusable bottom-sheet picker. Slides up with backdrop fade, lists options,
 // taps return the selected value. Used for gender + state pickers.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useMemo } from 'react';
 import {
   View, Text, Modal, Pressable, StyleSheet, Animated, Easing, Platform, ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 export default function SelectSheet({
@@ -21,6 +21,9 @@ export default function SelectSheet({
   onDismiss,
   maxHeight = '70%',
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
   const slide = useRef(new Animated.Value(60)).current;
@@ -88,7 +91,7 @@ export default function SelectSheet({
                   {opt.label}
                 </Text>
                 {isSelected && (
-                  <Feather name="check" size={18} color={'#3aa82a'} />
+                  <Feather name="check" size={18} color={colors.greenD} />
                 )}
               </Pressable>
             );
@@ -106,7 +109,7 @@ export default function SelectSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -116,19 +119,15 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     paddingTop: 8,
     paddingHorizontal: 14,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.10, shadowRadius: 16 },
-      android: { elevation: 10 },
-    }),
   },
   handle: {
     alignSelf: 'center', width: 36, height: 4, borderRadius: 2,
-    backgroundColor: '#d9d9d9', marginBottom: 12,
+    backgroundColor: colors.borderS, marginBottom: 12,
   },
   title: {
     fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink3,
@@ -144,12 +143,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink, letterSpacing: -0.2,
   },
   rowLabelSelected: {
-    fontFamily: fonts.bodyBold, color: '#3aa82a',
+    fontFamily: fonts.bodyBold, color: colors.greenD,
   },
   cancelBtn: {
     marginTop: 10, height: 50, borderRadius: 14,
-    backgroundColor: colors.surface,
-    borderWidth: 0.5, borderColor: '#ededed',
+    backgroundColor: colors.elev,
+    borderWidth: colors.hairline, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   cancelText: {

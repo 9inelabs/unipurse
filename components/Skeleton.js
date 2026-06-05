@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { View, Animated, StyleSheet, Easing } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../theme/ThemeProvider';
 
 /**
  * Shimmer placeholder. Renders a rounded gray rectangle with a soft white
@@ -18,6 +19,7 @@ export default function Skeleton({
   borderRadius = 8,
   style,
 }) {
+  const { isDark } = useTheme();
   // Single shared Animated.Value so the sweep loops smoothly.
   const shimmer = useRef(new Animated.Value(0)).current;
 
@@ -40,11 +42,18 @@ export default function Skeleton({
     outputRange: [-200, 400],
   });
 
+  // Dark mode loads in a darker grey; the sweep is a subtle light glint
+  // instead of the bright white used on the light theme.
+  const baseColor = isDark ? '#26261f' : '#e5e7eb';
+  const sweep = isDark
+    ? ['rgba(255,255,255,0)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']
+    : ['rgba(255,255,255,0)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0)'];
+
   return (
     <View
       style={[
         styles.base,
-        { width, height, borderRadius },
+        { width, height, borderRadius, backgroundColor: baseColor },
         style,
       ]}
     >
@@ -55,11 +64,7 @@ export default function Skeleton({
         ]}
       >
         <LinearGradient
-          colors={[
-            'rgba(255,255,255,0)',
-            'rgba(255,255,255,0.55)',
-            'rgba(255,255,255,0)',
-          ]}
+          colors={sweep}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
           style={StyleSheet.absoluteFill}
@@ -71,7 +76,6 @@ export default function Skeleton({
 
 const styles = StyleSheet.create({
   base: {
-    backgroundColor: '#e5e7eb',
     overflow: 'hidden',
   },
 });

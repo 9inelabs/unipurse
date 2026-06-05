@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,10 +9,10 @@ import {
   Animated,
   Easing,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { useProfile } from '../lib/useProfile';
@@ -63,6 +63,10 @@ function relativeLastSignIn(iso) {
 }
 
 export default function PinLoginScreen({ navigation }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
+
   const [pin, setPin] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -212,8 +216,8 @@ export default function PinLoginScreen({ navigation }) {
   const keypadTranslate = reveal.interpolate({ inputRange: [0, 1], outputRange: [22, 0] });
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.content}>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={[styles.content, { paddingBottom: insets.bottom + 12 }]}>
 
         {/* Top spacer — flex when resting (centers content), fixed small gap when active
             (so top block isn't glued to the safe area, but sits comfortably below it) */}
@@ -246,6 +250,7 @@ export default function PinLoginScreen({ navigation }) {
               hitSlop={12}
               style={styles.statusDotWrap}
             >
+              {/* Amber '#f59e0b' brand accent dot — intentionally not themed */}
               <View style={styles.statusDot} />
             </Pressable>
 
@@ -293,6 +298,7 @@ export default function PinLoginScreen({ navigation }) {
                 onPress={handleOpenKeypad}
                 style={({ pressed }) => [styles.ctaPill, pressed && { opacity: 0.9 }]}
               >
+                {/* Text on green CTA → onGreen */}
                 <Text style={styles.ctaText}>Enter Your Pin</Text>
               </Pressable>
             </Animated.View>
@@ -322,7 +328,7 @@ export default function PinLoginScreen({ navigation }) {
               transform: [{ translateY: keypadTranslate }],
             }}
           >
-            {/* Green slot pill */}
+            {/* Green slot pill — rgba kept as-is per spec */}
             <Pressable
               onPress={handleOpenKeypad}
               style={[styles.slotPill, error && styles.slotPillError]}
@@ -368,24 +374,24 @@ export default function PinLoginScreen({ navigation }) {
             {/* Keypad — 3 columns × 4 rows */}
             <View style={styles.keypadGrid}>
               <View style={styles.keypadRow}>
-                <KeyTile value="1" onPress={() => handleNumberPress('1')} />
-                <KeyTile value="2" onPress={() => handleNumberPress('2')} />
-                <KeyTile value="3" onPress={() => handleNumberPress('3')} />
+                <KeyTile value="1" onPress={() => handleNumberPress('1')} colors={colors} styles={styles} />
+                <KeyTile value="2" onPress={() => handleNumberPress('2')} colors={colors} styles={styles} />
+                <KeyTile value="3" onPress={() => handleNumberPress('3')} colors={colors} styles={styles} />
               </View>
               <View style={styles.keypadRow}>
-                <KeyTile value="4" onPress={() => handleNumberPress('4')} />
-                <KeyTile value="5" onPress={() => handleNumberPress('5')} />
-                <KeyTile value="6" onPress={() => handleNumberPress('6')} />
+                <KeyTile value="4" onPress={() => handleNumberPress('4')} colors={colors} styles={styles} />
+                <KeyTile value="5" onPress={() => handleNumberPress('5')} colors={colors} styles={styles} />
+                <KeyTile value="6" onPress={() => handleNumberPress('6')} colors={colors} styles={styles} />
               </View>
               <View style={styles.keypadRow}>
-                <KeyTile value="7" onPress={() => handleNumberPress('7')} />
-                <KeyTile value="8" onPress={() => handleNumberPress('8')} />
-                <KeyTile value="9" onPress={() => handleNumberPress('9')} />
+                <KeyTile value="7" onPress={() => handleNumberPress('7')} colors={colors} styles={styles} />
+                <KeyTile value="8" onPress={() => handleNumberPress('8')} colors={colors} styles={styles} />
+                <KeyTile value="9" onPress={() => handleNumberPress('9')} colors={colors} styles={styles} />
               </View>
               <View style={styles.keypadRow}>
                 <View style={styles.keyEmpty} />
-                <KeyTile value="0" onPress={() => handleNumberPress('0')} />
-                <KeyBackspace onPress={handleBackspace} />
+                <KeyTile value="0" onPress={() => handleNumberPress('0')} colors={colors} styles={styles} />
+                <KeyBackspace onPress={handleBackspace} colors={colors} styles={styles} />
               </View>
             </View>
           </Animated.View>
@@ -422,19 +428,20 @@ export default function PinLoginScreen({ navigation }) {
   );
 }
 
-function KeyTile({ value, onPress }) {
+function KeyTile({ value, onPress, colors, styles }) {
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.keyTile, pressed && styles.keyTilePressed]}
       android_ripple={{ color: 'rgba(116,255,94,0.22)', borderless: false }}
     >
+      {/* Number on surface tile → ink */}
       <Text style={styles.keyNumber}>{value}</Text>
     </Pressable>
   );
 }
 
-function KeyBackspace({ onPress }) {
+function KeyBackspace({ onPress, colors, styles }) {
   return (
     <Pressable
       onPress={onPress}
@@ -446,7 +453,7 @@ function KeyBackspace({ onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { flex: 1, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 12 },
 
@@ -473,7 +480,7 @@ const styles = StyleSheet.create({
   subtext: {
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
-    color: '#a8a8a3',
+    color: colors.ink3,
     textAlign: 'center',
     lineHeight: 19,
     letterSpacing: -0.4,
@@ -483,7 +490,7 @@ const styles = StyleSheet.create({
 
   /* Identity card */
   identityCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -501,14 +508,14 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#f59e0b',
+    backgroundColor: '#f59e0b', // amber brand accent dot — kept as-is per spec
   },
   identityRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatarPlaceholder: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#d3d1c7',
+    backgroundColor: colors.borderS,
   },
   avatarImg: { width: 42, height: 42, borderRadius: 21 },
   identityText: { flex: 1, minWidth: 0 },
@@ -522,7 +529,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
     fontFamily: fonts.bodyMedium,
     fontSize: 13,
-    color: '#a8a8a3',
+    color: colors.ink3,
     letterSpacing: -0.3,
   },
   lastSignInRow: {
@@ -531,7 +538,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   amberPill: {
-    backgroundColor: '#FAEEDA',
+    backgroundColor: colors.amberSub,
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: 8,
@@ -539,7 +546,7 @@ const styles = StyleSheet.create({
   amberPillText: {
     fontFamily: fonts.bodySemiBold,
     fontSize: 11,
-    color: '#854F0B',
+    color: colors.amberD,
     letterSpacing: -0.2,
   },
 
@@ -550,13 +557,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     fontFamily: fonts.bodyMedium,
     fontSize: 12,
-    color: '#a8a8a3',
+    color: colors.ink3,
     textAlign: 'center',
     letterSpacing: -0.2,
     lineHeight: 16,
   },
 
-  /* Resting CTA */
+  /* Resting CTA — solid green '#74ff5e' kept as brand accent */
   ctaPill: {
     backgroundColor: '#74ff5e',
     borderRadius: 50,
@@ -567,7 +574,7 @@ const styles = StyleSheet.create({
   ctaText: {
     fontFamily: fonts.bodyBold,
     fontSize: 16,
-    color: colors.ink,
+    color: colors.onGreen, // text ON green → onGreen
     letterSpacing: -0.4,
   },
   signUpRow: {
@@ -577,7 +584,7 @@ const styles = StyleSheet.create({
   signUpText: {
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
-    color: '#a8a8a3',
+    color: colors.ink3,
     letterSpacing: -0.3,
   },
   signUpLink: {
@@ -585,7 +592,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
 
-  /* Active slot pill */
+  /* Active slot pill — rgba kept as-is per spec */
   slotPill: {
     backgroundColor: 'rgba(116,255,94,0.45)',
     borderRadius: 24,
@@ -632,7 +639,7 @@ const styles = StyleSheet.create({
   statusKeypadLabel: {
     fontFamily: fonts.bodySemiBold,
     fontSize: 12,
-    color: 'rgba(59,109,17,0.65)',
+    color: colors.greenD,
     letterSpacing: -0.2,
   },
   statusLoading: {
@@ -664,13 +671,14 @@ const styles = StyleSheet.create({
     gap: 9,
     marginBottom: 9,
   },
+  /* Key tiles: surface background, ink number text */
   keyTile: {
     flex: 1,
     aspectRatio: 2,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 13,
-    borderWidth: 0.5,
-    borderColor: '#ededed',
+    borderWidth: colors.hairline,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -682,7 +690,7 @@ const styles = StyleSheet.create({
   keyNumber: {
     fontFamily: fonts.heading,
     fontSize: 20,
-    color: colors.ink,
+    color: colors.ink, // number on surface tile → ink
     letterSpacing: -0.5,
   },
   keyEmpty: { flex: 1 },

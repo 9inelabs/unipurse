@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View, Text, Image, ScrollView, StyleSheet, Pressable,
   ActivityIndicator, Share,
@@ -10,8 +10,8 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import { useProfile } from '../lib/useProfile';
 import { useToast } from '../components/Toast';
 import AvatarActionSheet from '../components/AvatarActionSheet';
@@ -51,6 +51,8 @@ function formatNairaK(amount) {
 
 export default function Profile() {
   const navigation = useNavigation();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { profile, isLoading, refresh } = useProfile();
   const { show: showToast } = useToast();
 
@@ -372,7 +374,7 @@ export default function Profile() {
               onPress={() => setSheetVisible(true)}
               hitSlop={8}
             >
-              <Feather name="edit-2" size={11} color={colors.ink} />
+              <Feather name="edit-2" size={11} color={colors.onGreen} />
             </Pressable>
           </View>
 
@@ -387,17 +389,17 @@ export default function Profile() {
               <Feather
                 name="shield"
                 size={10}
-                color={tierBadgeTone === 'green' ? '#3aa82a' : '#a06f00'}
+                color={tierBadgeTone === 'green' ? colors.greenD : colors.amberD}
               />
               <Text style={[
                 styles.tierBadgeText,
-                tierBadgeTone === 'amber' && { color: '#a06f00' },
+                tierBadgeTone === 'amber' && { color: colors.amberD },
               ]}>
                 {tierLabel}
               </Text>
             </View>
             <View style={styles.trustBadge}>
-              <Feather name="star" size={10} color="#a06f00" />
+              <Feather name="star" size={10} color={colors.amberD} />
               <Text style={styles.trustBadgeText}>{trustScore} · {trustLabel}</Text>
             </View>
           </View>
@@ -408,6 +410,8 @@ export default function Profile() {
           <StatCard value={statsLoading ? '—' : String(stats.cyclesDone)} label="CYCLES DONE" />
           <StatCard value={statsLoading ? '—' : formatNairaK(stats.totalSaved)} label="TOTAL SAVED" />
         </View>
+
+        <ThemeModeSelector />
 
         {sections.map((section) => (
           <SettingsSection key={section.title} section={section} />
@@ -454,6 +458,8 @@ export default function Profile() {
 /* ─────────────────────────── sub-components ─────────────────────────── */
 
 function StatCard({ value, label }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.statCard}>
       <Text style={styles.statValue}>{value}</Text>
@@ -462,7 +468,40 @@ function StatCard({ value, label }) {
   );
 }
 
+// Light / Dark / System selector — shares theme state with the Home toggle.
+function ThemeModeSelector() {
+  const { colors, mode, setMode } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const opts = [
+    { key: 'light', label: 'Light', icon: 'sun' },
+    { key: 'dark', label: 'Dark', icon: 'moon' },
+    { key: 'system', label: 'System', icon: 'smartphone' },
+  ];
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionLabel}>APPEARANCE</Text>
+      <View style={styles.segmentWrap}>
+        {opts.map((o) => {
+          const active = mode === o.key;
+          return (
+            <Pressable
+              key={o.key}
+              onPress={() => setMode(o.key)}
+              style={[styles.segment, active && styles.segmentActive]}
+            >
+              <Feather name={o.icon} size={14} color={active ? colors.onGreen : colors.ink2} />
+              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function SettingsSection({ section }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.section}>
       <Text style={styles.sectionLabel}>{section.title}</Text>
@@ -476,6 +515,8 @@ function SettingsSection({ section }) {
 }
 
 function SettingsRow({ row, isLast }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const IconComp = row.iconLib === 'mci' ? MaterialCommunityIcons : Feather;
   return (
     <Pressable
@@ -499,9 +540,9 @@ function SettingsRow({ row, isLast }) {
         ]}>
           <Text style={[
             styles.rowBadgeText,
-            row.badge.tone === 'green' && { color: '#3aa82a' },
-            row.badge.tone === 'amber' && { color: '#a06f00' },
-            row.badge.tone === 'gray' && { color: '#666' },
+            row.badge.tone === 'green' && { color: colors.greenD },
+            row.badge.tone === 'amber' && { color: colors.amberD },
+            row.badge.tone === 'gray' && { color: colors.ink2 },
           ]}>
             {row.badge.text}
           </Text>
@@ -515,20 +556,20 @@ function SettingsRow({ row, isLast }) {
 
 /* ─────────────────────────── styles ─────────────────────────── */
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 },
   headerTitle: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink, letterSpacing: -0.5 },
-  headerDeleteBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: '#f3d6d6', backgroundColor: '#FDEAEA', alignItems: 'center', justifyContent: 'center' },
+  headerDeleteBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: colors.redB, backgroundColor: colors.redSub, alignItems: 'center', justifyContent: 'center' },
 
   scrollContent: { paddingHorizontal: 20, paddingBottom: 110 },
 
   profileBlock: { alignItems: 'center', paddingTop: 10, paddingBottom: 14 },
   avatarWrap: { width: 88, height: 88, marginBottom: 12 },
   avatar: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: fonts.heading, fontSize: 28, color: colors.ink },
+  avatarText: { fontFamily: fonts.heading, fontSize: 28, color: colors.onGreen },
   avatarBusyOverlay: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     borderRadius: 44, backgroundColor: 'rgba(0,0,0,0.45)',
@@ -540,30 +581,37 @@ const styles = StyleSheet.create({
   userPhone: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3, marginBottom: 9 },
 
   badgeRow: { flexDirection: 'row', gap: 6 },
-  tierBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: '#e9fff4', borderRadius: 100, borderWidth: 1, borderColor: '#c9e8c3' },
-  tierBadgeAmber: { backgroundColor: '#fff8db', borderColor: '#ece0c2' },
-  tierBadgeText: { fontFamily: fonts.bodySemiBold, fontSize: 10, color: '#3aa82a' },
-  trustBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: '#fff8db', borderRadius: 100, borderWidth: 1, borderColor: '#ece0c2' },
-  trustBadgeText: { fontFamily: fonts.bodySemiBold, fontSize: 10, color: '#a06f00' },
+  tierBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: colors.greenSub, borderRadius: 100, borderWidth: 1, borderColor: colors.greenB },
+  tierBadgeAmber: { backgroundColor: colors.amberSub, borderColor: colors.amberB },
+  tierBadgeText: { fontFamily: fonts.bodySemiBold, fontSize: 10, color: colors.greenD },
+  trustBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: colors.amberSub, borderRadius: 100, borderWidth: 1, borderColor: colors.amberB },
+  trustBadgeText: { fontFamily: fonts.bodySemiBold, fontSize: 10, color: colors.amberD },
 
   statsRow: { flexDirection: 'row', gap: 6, marginBottom: 18 },
-  statCard: { flex: 1, backgroundColor: colors.surface, borderRadius: 13, borderWidth: 1, borderColor: '#ededed', paddingVertical: 11, alignItems: 'center' },
+  statCard: { flex: 1, backgroundColor: colors.surface, borderRadius: 13, borderWidth: 1, borderColor: colors.border, paddingVertical: 11, alignItems: 'center' },
   statValue: { fontFamily: fonts.heading, fontSize: 17, color: colors.ink, marginBottom: 3 },
   statLabel: { fontFamily: fonts.bodyMedium, fontSize: 9, color: colors.ink3, letterSpacing: 0.5 },
 
   section: { marginBottom: 18 },
-  sectionLabel: { fontFamily: fonts.bodySemiBold, fontSize: 10, color: '#9b9b9b', letterSpacing: 1.2, marginBottom: 8 },
-  sectionCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: '#ededed', overflow: 'hidden' },
+  sectionLabel: { fontFamily: fonts.bodySemiBold, fontSize: 10, color: colors.ink3, letterSpacing: 1.2, marginBottom: 8 },
+  sectionCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+
+  // Appearance segmented control
+  segmentWrap: { flexDirection: 'row', gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 4 },
+  segment: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 10 },
+  segmentActive: { backgroundColor: colors.green },
+  segmentText: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink2 },
+  segmentTextActive: { color: colors.onGreen },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: '#ededed' },
-  rowIconBox: { width: 32, height: 32, borderRadius: 9, backgroundColor: '#f1f1ee', alignItems: 'center', justifyContent: 'center' },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  rowIconBox: { width: 32, height: 32, borderRadius: 9, backgroundColor: colors.elev, alignItems: 'center', justifyContent: 'center' },
   rowLabel: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink },
-  rowValue: { fontFamily: fonts.bodyMedium, fontSize: 12, color: '#9b9b9b' },
+  rowValue: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink3 },
   rowBadge: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 },
-  rowBadgeGreen: { backgroundColor: '#e9fff4' },
-  rowBadgeAmber: { backgroundColor: '#fff8db' },
-  rowBadgeGray: { backgroundColor: '#ededed' },
+  rowBadgeGreen: { backgroundColor: colors.greenSub },
+  rowBadgeAmber: { backgroundColor: colors.amberSub },
+  rowBadgeGray: { backgroundColor: colors.elev },
   rowBadgeText: { fontFamily: fonts.bodySemiBold, fontSize: 9, letterSpacing: 0.4 },
 
   signOutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, marginTop: 4 },

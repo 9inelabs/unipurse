@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
 /*
@@ -28,6 +28,9 @@ function relTime(iso) {
 }
 
 export default function ChatPreview({ circleId, circleName, avatarUrl }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const navigation = useNavigation();
   const [msg, setMsg] = useState(null);
   const [senderName, setSenderName] = useState('');
@@ -90,7 +93,7 @@ export default function ChatPreview({ circleId, circleName, avatarUrl }) {
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
     >
       <View style={styles.iconWrap}>
-        <Feather name="message-circle" size={16} color="#1a7a4f" />
+        <Feather name="message-circle" size={16} color={colors.posText} />
       </View>
 
       <View style={{ flex: 1 }}>
@@ -108,11 +111,11 @@ export default function ChatPreview({ circleId, circleName, avatarUrl }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: colors.surface,
-    borderRadius: 16, borderWidth: 0.5, borderColor: colors.borderS,
+    borderRadius: 16, borderWidth: colors.hairline, borderColor: colors.borderS,
     paddingHorizontal: 14, paddingVertical: 12,
     marginTop: 12,
   },

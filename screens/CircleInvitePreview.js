@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -16,8 +16,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import PrimaryButton from '../components/PrimaryButton';
 import Skeleton from '../components/Skeleton';
 import PremiumCapModal from '../components/PremiumCapModal';
-import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
 import { supabase } from '../lib/supabase';
 
 const INSURANCE_RATE = 0.1;
@@ -96,6 +96,8 @@ function buildCapModalContent(payload) {
 export default function CircleInvitePreview({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const inviteCode = route.params?.code;
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [circle, setCircle] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -241,7 +243,7 @@ export default function CircleInvitePreview({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <HeaderBar onBack={() => navigation.goBack()} title="Circle Invite" />
+        <HeaderBar onBack={() => navigation.goBack()} title="Circle Invite" colors={colors} styles={styles} />
 
         <ScrollView
           contentContainerStyle={[
@@ -312,7 +314,7 @@ export default function CircleInvitePreview({ navigation, route }) {
   if (error || !circle) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <HeaderBar onBack={() => navigation.goBack()} title="Circle Invite" />
+        <HeaderBar onBack={() => navigation.goBack()} title="Circle Invite" colors={colors} styles={styles} />
         <View style={styles.errorWrap}>
           <Feather name="alert-circle" size={32} color={colors.red} />
           <Text style={styles.errorTitle}>Invalid invite</Text>
@@ -342,12 +344,19 @@ export default function CircleInvitePreview({ navigation, route }) {
   const trustScore = Number(circle.leader_trust_score || 0);
   const completedCycles = Number(circle.leader_completed_cycles || 0);
 
+  // Pale-tint→white gradient: switch for dark mode
+  const previewCardColors = isDark
+    ? ['#15231a', colors.surface]
+    : ['#ffffff', '#e5ffe1'];
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <HeaderBar
         onBack={() => navigation.goBack()}
         title="Circle Invite"
         onShare={handleShare}
+        colors={colors}
+        styles={styles}
       />
 
       <ScrollView
@@ -408,7 +417,7 @@ export default function CircleInvitePreview({ navigation, route }) {
         </View>
 
         <LinearGradient
-          colors={['#ffffff', '#e5ffe1']}
+          colors={previewCardColors}
           start={{ x: 1, y: 1 }}
           end={{ x: 0, y: 0 }}
           style={styles.previewCard}
@@ -455,7 +464,7 @@ export default function CircleInvitePreview({ navigation, route }) {
 
         <Text style={styles.agreementHeader}>YOU'RE AGREEING TO</Text>
         <View style={styles.agreementList}>
-          <AgreementItem>
+          <AgreementItem colors={colors} styles={styles}>
             <Text style={styles.agreementText}>
               Your bank is debited{' '}
               <Text style={styles.agreementBold}>
@@ -463,25 +472,25 @@ export default function CircleInvitePreview({ navigation, route }) {
               </Text>
             </Text>
           </AgreementItem>
-          <AgreementItem>
+          <AgreementItem colors={colors} styles={styles}>
             <Text style={styles.agreementText}>
               If you default, your BVN{' '}
               <Text style={styles.agreementBold}>is reported after 14 days</Text>
             </Text>
           </AgreementItem>
-          <AgreementItem>
+          <AgreementItem colors={colors} styles={styles}>
             <Text style={styles.agreementText}>
               You complete the full {memberLimit}-round cycle unless approved exit
             </Text>
           </AgreementItem>
-          <AgreementItem>
+          <AgreementItem colors={colors} styles={styles}>
             <Text style={styles.agreementText}>
               {`${Math.round(INSURANCE_RATE * 100)}% goes into the `}
               <Text style={styles.agreementBold}>insurance pool</Text>
               , refunded if clean
             </Text>
           </AgreementItem>
-          <AgreementItem>
+          <AgreementItem colors={colors} styles={styles}>
             <Text style={styles.agreementText}>
               {`${Math.round(SERVICE_FEE_RATE * 100)}% service fee on payout · receive `}
               <Text style={styles.agreementBold}>₦{formatNaira(netPayout)}</Text>
@@ -519,7 +528,7 @@ export default function CircleInvitePreview({ navigation, route }) {
   );
 }
 
-function HeaderBar({ onBack, title, onShare }) {
+function HeaderBar({ onBack, title, onShare, colors, styles }) {
   return (
     <View style={styles.headerInline}>
       <Pressable
@@ -545,18 +554,18 @@ function HeaderBar({ onBack, title, onShare }) {
   );
 }
 
-function AgreementItem({ children }) {
+function AgreementItem({ children, colors, styles }) {
   return (
     <View style={styles.agreementItem}>
       <View style={styles.agreementCheck}>
-        <Feather name="check" size={14} color="#fff" />
+        <Feather name="check" size={14} color={colors.onGreen} />
       </View>
       <View style={{ flex: 1 }}>{children}</View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
 
   errorWrap: {
@@ -592,9 +601,9 @@ const styles = StyleSheet.create({
     width: 35,
     height: 35,
     borderRadius: 11,
-    backgroundColor: '#fff',
-    borderWidth: 0.5,
-    borderColor: '#d9d9d9',
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline,
+    borderColor: colors.borderS,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -602,9 +611,9 @@ const styles = StyleSheet.create({
     width: 35,
     height: 35,
     borderRadius: 11,
-    backgroundColor: '#fff',
-    borderWidth: 0.5,
-    borderColor: '#d9d9d9',
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline,
+    borderColor: colors.borderS,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -613,7 +622,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.heading,
     fontSize: 16,
-    color: '#2a2a2a',
+    color: colors.ink,
   },
 
   scrollContent: { paddingHorizontal: 20 },
@@ -653,7 +662,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.greenSub || '#e5ffe1',
+    backgroundColor: colors.greenSub,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -665,10 +674,10 @@ const styles = StyleSheet.create({
   leaderAvatarText: {
     fontFamily: fonts.bodyBold,
     fontSize: 12,
-    color: colors.greenD || '#1fbf75',
+    color: colors.greenD,
   },
   leaderPill: {
-    backgroundColor: '#fff8db',
+    backgroundColor: colors.amberSub,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 8,
@@ -676,7 +685,7 @@ const styles = StyleSheet.create({
   leaderPillText: {
     fontFamily: fonts.bodyMedium,
     fontSize: 8,
-    color: '#ffb423',
+    color: colors.amber,
     letterSpacing: 0.5,
   },
   leaderName: {
@@ -688,7 +697,7 @@ const styles = StyleSheet.create({
   leaderStats: {
     fontFamily: fonts.bodyMedium,
     fontSize: 10,
-    color: '#6c6c6c',
+    color: colors.ink2,
     marginTop: -2,
   },
 
@@ -702,9 +711,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#fff',
-    borderWidth: 0.2,
-    borderColor: '#d9d9d9',
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline,
+    borderColor: colors.borderS,
     borderRadius: 22,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -723,16 +732,16 @@ const styles = StyleSheet.create({
 
   previewCard: {
     borderRadius: 24,
-    borderWidth: 0.5,
+    borderWidth: colors.hairline,
     borderColor: '#1fbf75',
     padding: 15,
     marginBottom: 24,
   },
   previewCardSkeleton: {
     borderRadius: 24,
-    borderWidth: 0.5,
-    borderColor: '#d9d9d9',
-    backgroundColor: '#fff',
+    borderWidth: colors.hairline,
+    borderColor: colors.borderS,
+    backgroundColor: colors.surface,
     padding: 15,
     marginBottom: 24,
   },
@@ -753,7 +762,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -764,7 +773,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   slotPill: {
-    backgroundColor: '#e5ffe1',
+    backgroundColor: colors.greenSub,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 12,
@@ -786,14 +795,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 10,
-    borderTopWidth: 0.5,
-    borderTopColor: '#d9d9d9',
+    borderTopWidth: colors.hairline,
+    borderTopColor: colors.borderS,
     marginTop: 4,
   },
   previewLabel: {
     fontFamily: fonts.bodyMedium,
     fontSize: 11,
-    color: '#6c6c6c',
+    color: colors.ink2,
   },
   previewLabelBold: {
     fontFamily: fonts.bodySemiBold,
@@ -814,7 +823,7 @@ const styles = StyleSheet.create({
   agreementHeader: {
     fontFamily: fonts.bodyBold,
     fontSize: 11,
-    color: '#a5a5a5',
+    color: colors.ink3,
     letterSpacing: 1.1,
     marginBottom: 8,
   },
@@ -823,9 +832,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: '#fff',
-    borderWidth: 0.4,
-    borderColor: '#d9d9d9',
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline,
+    borderColor: colors.borderS,
     borderRadius: 12,
     paddingHorizontal: 15,
     paddingVertical: 12,
@@ -834,7 +843,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 6,
-    backgroundColor: colors.green || '#74ff5e',
+    backgroundColor: colors.green,
     alignItems: 'center',
     justifyContent: 'center',
   },

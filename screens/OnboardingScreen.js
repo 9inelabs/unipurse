@@ -1,12 +1,17 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import LottieView from 'lottie-react-native';
 
-import { colors } from '../theme/colors';
+import { lightColors } from '../theme/palettes';
 import { fonts } from '../theme/fonts';
 
 export default function Onboarding({ navigation }) {
+  // Onboarding is intentionally LIGHT-ONLY — never themed to dark.
+  const colors = lightColors;
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const animationRef = useRef(null);
 
   // Kick off the loop when the screen mounts. autoPlay handles most cases,
@@ -18,6 +23,8 @@ export default function Onboarding({ navigation }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      {/* Force dark status-bar icons — this screen is always light. */}
+      <StatusBar style="dark" />
       <View style={styles.content}>
         {/* Animated hero */}
         <View style={styles.heroWrap}>
@@ -57,7 +64,7 @@ export default function Onboarding({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { flex: 1, paddingHorizontal: 28, paddingTop: 20 },
 
@@ -82,8 +89,8 @@ const styles = StyleSheet.create({
     height: 56, borderRadius: 18, backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center',
   },
-  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen },
   loginRow: { alignItems: 'center', paddingVertical: 16 },
   loginText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink3 },
-  loginLink: { fontFamily: fonts.bodyBold, color: '#1a7a4f' },
+  loginLink: { fontFamily: fonts.bodyBold, color: colors.posText },
 });
