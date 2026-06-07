@@ -58,10 +58,13 @@ import AppGate from './components/AppGate';
 const Tab = createMaterialTopTabNavigator();
 
 function MainTabs() {
+  // Scene background must follow the theme or tab switches flash white in dark.
+  const { colors } = useTheme();
   return (
     <Tab.Navigator
       tabBarPosition="bottom"
       tabBar={(props) => <FloatingTabBar {...props} />}
+      sceneContainerStyle={{ backgroundColor: colors.bg }}
       screenOptions={{
         animationEnabled: false,
         swipeEnabled: true,
@@ -174,7 +177,7 @@ function Root({ navigationRef }) {
   }
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* Status bar adapts to the active theme (dark icons on light bg, and
           light icons on the dark bg). */}
       <ThemedStatusBar />
@@ -250,7 +253,7 @@ function Root({ navigationRef }) {
         </Stack.Navigator>
         </NavigationContainer>
       </AppGate>
-    </>
+    </View>
   );
 }
 

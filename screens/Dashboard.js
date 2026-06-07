@@ -213,7 +213,7 @@ function EmptyDashboard({ profile, stats }) {
           onPress={() => navigation.navigate('CreateCircle')}
           style={styles.emptyCTA}
         >
-          <Feather name="plus" size={18} color={colors.ink} />
+          <Feather name="plus" size={18} color={colors.onGreen} />
           <Text style={styles.emptyCTAText}>Create a circle</Text>
         </Pressable>
       </View>

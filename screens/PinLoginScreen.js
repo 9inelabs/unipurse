@@ -4,6 +4,7 @@ import {
   Text,
   Image,
   StyleSheet,
+  ScrollView,
   TouchableOpacity,
   Pressable,
   Animated,
@@ -219,10 +220,14 @@ export default function PinLoginScreen({ navigation }) {
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={[styles.content, { paddingBottom: insets.bottom + 12 }]}>
 
-        {/* Top spacer — flex when resting (centers content), fixed small gap when active
-            (so top block isn't glued to the safe area, but sits comfortably below it) */}
-        <View style={keypadOpen ? styles.spacerActiveTop : styles.spacerFlex} />
-
+        {/* Top content is a flexible, centered scroll area so it can never push
+            the keypad into the nav bar; the keypad is pinned below it. */}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.topScroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         {/* TOP BLOCK — logo, headline, subtext, identity card, CTA */}
         <View style={styles.topBlock}>
 
@@ -243,17 +248,6 @@ export default function PinLoginScreen({ navigation }) {
 
           {/* Identity card */}
           <View style={styles.identityCard}>
-            {/* Session-active dot — top-right; long-press is the hidden forgot-PIN entry */}
-            <Pressable
-              onPress={goToForgotPin}
-              onLongPress={goToForgotPin}
-              hitSlop={12}
-              style={styles.statusDotWrap}
-            >
-              {/* Amber '#f59e0b' brand accent dot — intentionally not themed */}
-              <View style={styles.statusDot} />
-            </Pressable>
-
             <View style={styles.identityRow}>
               {photoUrl ? (
                 <Image source={{ uri: photoUrl }} style={styles.avatarImg} />
@@ -280,10 +274,10 @@ export default function PinLoginScreen({ navigation }) {
             ) : null}
           </View>
 
-          {/* Hint — surfaces the forgot-PIN entry on the dot */}
-          <Text style={styles.dotHint}>
-            Forgot your PIN? Tap the orange dot to reset it securely.
-          </Text>
+          {/* Forgot PIN — plain clickable link */}
+          <Pressable onPress={goToForgotPin} hitSlop={8} style={styles.forgotLinkRow}>
+            <Text style={styles.forgotLinkText}>Forgot PIN?</Text>
+          </Pressable>
 
           {/* CTA only appears in resting state, sits right below the card */}
           {!keypadOpen && (
@@ -315,12 +309,9 @@ export default function PinLoginScreen({ navigation }) {
             </Animated.View>
           )}
         </View>
+        </ScrollView>
 
-        {/* Flexible spacer below — pushes keypad to bottom in active state,
-            balances the centering in resting state */}
-        <View style={styles.spacerFlex} />
-
-        {/* BOTTOM BLOCK — keypad, only when active, pinned to bottom */}
+        {/* BOTTOM BLOCK — keypad, pinned below the scroll area */}
         {keypadOpen && (
           <Animated.View
             style={{
@@ -363,13 +354,6 @@ export default function PinLoginScreen({ navigation }) {
                 <Text style={styles.statusKeypadLabel}>UniPurse Secure Keypad</Text>
               )}
             </View>
-
-            {/* Forgot PIN — surfaced once attempts run low / on lockout */}
-            {(locked || failCount >= LOCK_THRESHOLD) && (
-              <Pressable onPress={goToForgotPin} hitSlop={8} style={styles.forgotPinRow}>
-                <Text style={styles.forgotPinText}>Forgot PIN? Reset it securely</Text>
-              </Pressable>
-            )}
 
             {/* Keypad — 3 columns × 4 rows */}
             <View style={styles.keypadGrid}>
@@ -467,6 +451,14 @@ const makeStyles = (colors) => StyleSheet.create({
   /* Logo — no green circle, image is the brand mark itself */
   logoWrap: { alignItems: 'center', marginBottom: 16 },
   logoImg: { width: 88, height: 88 },
+
+  /* Top scroll area — centers content, scrolls if it would otherwise push the
+     keypad into the nav bar. */
+  topScroll: { flexGrow: 1, justifyContent: 'center' },
+
+  /* Forgot-PIN link (replaces the old orange dot) */
+  forgotLinkRow: { alignSelf: 'center', paddingVertical: 8, marginTop: -6, marginBottom: 12 },
+  forgotLinkText: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.posText, letterSpacing: -0.2 },
 
   /* Headline + subtext */
   headline: {

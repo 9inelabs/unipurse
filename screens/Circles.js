@@ -273,7 +273,7 @@ export default function Circles() {
             style={({ pressed }) => [styles.primaryAction, pressed && { opacity: 0.85 }]}
             onPress={() => navigation.navigate('CreateCircle')}
           >
-            <Feather name="plus" size={16} color={colors.ink} />
+            <Feather name="plus" size={16} color={colors.onGreen} />
             <Text style={styles.primaryActionText}>Create Circle</Text>
           </Pressable>
           <Pressable
