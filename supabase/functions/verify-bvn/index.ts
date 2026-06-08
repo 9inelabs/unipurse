@@ -163,14 +163,13 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
+    // Safe fields stay on `profiles`. Only the server may set bvn_verified=true.
     const { error: updateErr } = await adminClient
       .from('profiles')
       .update({
-        bvn,
         bvn_verified: true,
         first_name,
         last_name,
-        date_of_birth,
       })
       .eq('id', user.id);
 
@@ -178,6 +177,27 @@ serve(async (req) => {
       return jsonResponse({
         success: false,
         error: `Profile update failed: ${updateErr.message}`,
+      });
+    }
+
+    // Sensitive fields (bvn, date_of_birth) go to the owner-only
+    // profiles_private table. Upsert so the row is created if it doesn't exist
+    // yet. The service role can write both tables.
+    const { error: privateErr } = await adminClient
+      .from('profiles_private')
+      .upsert(
+        {
+          id: user.id,
+          bvn,
+          date_of_birth,
+        },
+        { onConflict: 'id' }
+      );
+
+    if (privateErr) {
+      return jsonResponse({
+        success: false,
+        error: `Profile update failed: ${privateErr.message}`,
       });
     }
 

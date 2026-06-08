@@ -102,7 +102,9 @@ export default function PayoutSchedule({ navigation, route }) {
       let profilesById = new Map();
       if (userIds.length > 0) {
         const { data: profileRows, error: profileErr } = await supabase
-          .from('profiles').select('*').in('id', userIds);
+          .from('profiles')
+          .select('id, first_name, middle_name, last_name, profile_photo_url, trust_score, bvn_verified, nin_verified, bank_verified')
+          .in('id', userIds);
         if (profileErr) throw profileErr;
         (profileRows || []).forEach((p) => profilesById.set(p.id, p));
       }

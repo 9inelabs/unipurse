@@ -128,18 +128,20 @@ export default function LinkBankScreen({ navigation }) {
         if (!benign) throw linkErr;
       }
 
-      // 2) Keep the profiles snapshot in sync too, in case existing debit/payout
-      //    logic still reads profiles.bank_*. (Redundant once we confirm nothing
-      //    else depends on these columns — then we can drop this write.)
+      // 2) Keep the bank snapshot in sync in the owner-only profiles_private
+      //    table. Upsert so it works even if the private row doesn't exist yet.
       const { error: profErr } = await supabase
-        .from('profiles')
-        .update({
-          bank_name: bank.name,
-          bank_code: bank.code,
-          bank_account_number: accountNumber,
-          bank_account_name: resolvedName,
-        })
-        .eq('id', user.id);
+        .from('profiles_private')
+        .upsert(
+          {
+            id: user.id,
+            bank_name: bank.name,
+            bank_code: bank.code,
+            bank_account_number: accountNumber,
+            bank_account_name: resolvedName,
+          },
+          { onConflict: 'id' }
+        );
 
       if (profErr) throw profErr;
 

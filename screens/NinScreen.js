@@ -49,10 +49,11 @@ export default function NinScreen({ navigation }) {
       return;
     }
 
+    // nin is sensitive — it lives in the owner-only profiles_private table.
+    // Upsert so it works even if the private row doesn't exist yet.
     const { error: updateError } = await supabase
-      .from('profiles')
-      .update({ nin })
-      .eq('id', user.id);
+      .from('profiles_private')
+      .upsert({ id: user.id, nin }, { onConflict: 'id' });
 
     setIsLoading(false);
 

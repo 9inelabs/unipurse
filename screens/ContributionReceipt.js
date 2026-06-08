@@ -56,12 +56,14 @@ export default function ContributionReceipt({ navigation, route }) {
         .from('circle_members').select('user_id, slot_number')
         .eq('id', c.member_id).single();
 
-      let bankName = null, acct = null;
+      // Bank details are private to each member and are no longer shown on
+      // receipts. Read the contributor's name only (a safe field on profiles).
+      let memberName = null;
       if (mem?.user_id) {
         const { data: prof } = await supabase
-          .from('profiles').select('bank_name, bank_account_number')
+          .from('profiles').select('first_name, last_name')
           .eq('id', mem.user_id).single();
-        bankName = prof?.bank_name; acct = prof?.bank_account_number;
+        memberName = [prof?.first_name, prof?.last_name].filter(Boolean).join(' ') || null;
       }
 
       setData({
@@ -73,7 +75,7 @@ export default function ContributionReceipt({ navigation, route }) {
         payoutDate: circle?.next_contribution_date,
         insuranceHeld: Math.round(Number(c.amount || 0) * INSURANCE_RATE),
         reference: c.paystack_reference || c.id?.slice(0, 18)?.toUpperCase(),
-        bankName, acct,
+        memberName,
       });
     } catch (e) {
       console.error('[ContributionReceipt] load failed:', e);
@@ -150,9 +152,9 @@ export default function ContributionReceipt({ navigation, route }) {
         {/* Flow bank -> circle */}
         <View style={styles.flowCard}>
           <View style={styles.flowEnd}>
-            <View style={styles.flowIconBlue}><Feather name="home" size={16} color={colors.blueD} /></View>
-            <Text style={styles.flowName}>{data.bankName || 'Your bank'}</Text>
-            <Text style={styles.flowSub}>{maskAcct(data.acct)}</Text>
+            <View style={styles.flowIconBlue}><Feather name="user" size={16} color={colors.blueD} /></View>
+            <Text style={styles.flowName}>{data.memberName || 'Member'}</Text>
+            <Text style={styles.flowSub}>Contributor</Text>
           </View>
           <Text style={styles.flowDashes}>– – – – – –</Text>
           <View style={styles.flowEnd}>
@@ -165,7 +167,7 @@ export default function ContributionReceipt({ navigation, route }) {
         {/* Detail rows */}
         <View style={styles.detailCard}>
           <Row label="Your Payout slot" value={`SLOT #${data.slot || '—'}${data.payoutDate ? ` · ${fmtDay(data.payoutDate)}` : ''}`} green colors={colors} styles={styles} />
-          <Row label="From" value={`${data.bankName || 'Bank'} ${maskAcct(data.acct)}`} bold colors={colors} styles={styles} />
+          <Row label="From" value={data.memberName || 'Member'} bold colors={colors} styles={styles} />
           <Row label="Insurance Held" value={`₦${nairaPlain(data.insuranceHeld)}`} bold colors={colors} styles={styles} />
           <Row label="Reference" value={data.reference} muted last colors={colors} styles={styles} />
         </View>

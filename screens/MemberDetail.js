@@ -118,7 +118,9 @@ export default function MemberDetail({ navigation, route }) {
 
       // Profile
       const { data: profileData, error: profileErr } = await supabase
-        .from('profiles').select('*').eq('id', userId).single();
+        .from('profiles')
+        .select('id, first_name, middle_name, last_name, profile_photo_url, trust_score, bvn_verified, nin_verified, bank_verified')
+        .eq('id', userId).single();
       if (profileErr) throw profileErr;
       setProfile(profileData);
 

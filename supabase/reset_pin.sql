@@ -51,16 +51,18 @@ begin
   end if;
 
   -- Reject reuse of the current PIN (bcrypt compare against the stored hash,
-  -- same scheme as verify_pin).
-  select pin_hash into v_hash from public.profiles where id = v_uid;
+  -- same scheme as verify_pin). pin_hash now lives on profiles_private.
+  select pin_hash into v_hash from public.profiles_private where id = v_uid;
   if v_hash is not null and v_hash = crypt(p_new_pin, v_hash) then
     raise exception 'SAME_PIN';
   end if;
 
   -- Update the PIN hash with bcrypt (same scheme as verify_pin / set_pin).
-  update public.profiles
-     set pin_hash = crypt(p_new_pin, gen_salt('bf'))
-   where id = v_uid;
+  -- Upsert so the private row is created if it doesn't exist yet.
+  insert into public.profiles_private (id, pin_hash)
+  values (v_uid, crypt(p_new_pin, gen_salt('bf')))
+  on conflict (id) do update
+     set pin_hash = excluded.pin_hash;
 
   -- Audit log (best-effort — never block the reset on logging).
   begin

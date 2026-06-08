@@ -45,18 +45,33 @@ export default function TellUsAboutYouScreen({ navigation }) {
         } = await supabase.auth.getUser();
         if (userErr || !user) throw new Error('Session expired');
 
-        const { data, error: fetchErr } = await supabase
-          .from('profiles')
-          .select('first_name, last_name, date_of_birth, gender')
-          .eq('id', user.id)
-          .single();
+        // first_name/last_name are safe fields and live on `profiles`.
+        // date_of_birth/gender are sensitive and live on `profiles_private`.
+        // Read both and merge into the single object this screen expects.
+        const [
+          { data: safe, error: safeErr },
+          { data: priv, error: privErr },
+        ] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('first_name, last_name')
+            .eq('id', user.id)
+            .maybeSingle(),
+          supabase
+            .from('profiles_private')
+            .select('date_of_birth, gender')
+            .eq('id', user.id)
+            .maybeSingle(),
+        ]);
 
-        if (fetchErr) throw fetchErr;
+        if (safeErr) throw safeErr;
+        if (privErr) throw privErr;
         if (cancelled) return;
 
-        setProfile(data);
+        const merged = { ...(safe || {}), ...(priv || {}) };
+        setProfile(merged);
         // If gender was previously set, pre-select it
-        if (data?.gender) setGender(data.gender);
+        if (merged.gender) setGender(merged.gender);
       } catch (e) {
         if (!cancelled) {
           setError(e.message || 'Could not load your details');
@@ -84,13 +99,12 @@ export default function TellUsAboutYouScreen({ navigation }) {
       } = await supabase.auth.getUser();
       if (userErr || !user) throw new Error('Session expired. Please sign in again.');
 
-      // We only update gender here. first_name, last_name, date_of_birth
-      // were already written by the verify-bvn Edge Function and shouldn't
-      // be overwritten — they're verified server-side and trusted.
+      // We only set gender here. It lives in the owner-only profiles_private
+      // table. Upsert so it works even if the private row doesn't exist yet
+      // (date_of_birth/bvn are written there by the verify-bvn flow).
       const { error: updateErr } = await supabase
-        .from('profiles')
-        .update({ gender })
-        .eq('id', user.id);
+        .from('profiles_private')
+        .upsert({ id: user.id, gender }, { onConflict: 'id' });
 
       if (updateErr) throw updateErr;
 
@@ -118,7 +132,9 @@ export default function TellUsAboutYouScreen({ navigation }) {
   const firstName = profile?.first_name || '—';
   const lastName = profile?.last_name || '—';
   const dob = profile?.date_of_birth ? isoToDdmmyyyy(profile.date_of_birth) : '—';
-  const missingBvnData = !profile?.first_name || !profile?.last_name || !profile?.date_of_birth;
+  // Only treat the profile as "could not pull your details" when the names are
+  // genuinely missing from `profiles` (the real signal the BVN step never ran).
+  const missingBvnData = !profile?.first_name || !profile?.last_name;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>

@@ -203,16 +203,28 @@ export default function EditProfile({ navigation }) {
       const uid = userData?.user?.id;
       if (!uid) throw new Error('Not signed in');
 
+      // middle_name is a safe field and stays on `profiles`.
       const { error } = await supabase
         .from('profiles')
-        .update({
-          middle_name: form.middle_name.trim() || null,
-          gender: form.gender || null,
-          home_address: form.home_address.trim() || null,
-          state: form.state || null,
-        })
+        .update({ middle_name: form.middle_name.trim() || null })
         .eq('id', uid);
       if (error) throw error;
+
+      // gender / home_address / state are sensitive and live in the owner-only
+      // profiles_private table. Upsert so it works for users created before the
+      // private row existed.
+      const { error: privErr } = await supabase
+        .from('profiles_private')
+        .upsert(
+          {
+            id: uid,
+            gender: form.gender || null,
+            home_address: form.home_address.trim() || null,
+            state: form.state || null,
+          },
+          { onConflict: 'id' }
+        );
+      if (privErr) throw privErr;
 
       await refresh();
       showToast({ title: 'Profile saved' });

@@ -165,7 +165,7 @@ export default function AddMember({ navigation, route }) {
         if (inviteUserIds.length > 0) {
           const { data: profiles } = await supabase
             .from('profiles')
-            .select('id, first_name, last_name, profile_photo_url, phone_number')
+            .select('id, first_name, last_name, profile_photo_url')
             .in('id', inviteUserIds);
           (profiles || []).forEach((p) => profilesById.set(p.id, p));
         }
@@ -196,13 +196,14 @@ export default function AddMember({ navigation, route }) {
     }
     setSearching(true);
     try {
+      // Exact-match lookup via a SECURITY DEFINER RPC instead of a broad ilike
+      // scan across all profiles. Returns only {id, first_name, last_name,
+      // profile_photo_url} — no phone number leaves the server.
       const { data, error } = await supabase
-        .from('profiles')
-        .select('id, first_name, last_name, profile_photo_url, phone_number')
-        .ilike('phone_number', `%${normalized}%`)
-        .limit(10);
+        .rpc('find_user_by_phone', { p_phone: normalized });
       if (error) throw error;
-      setResults((data || []).filter((r) => r.id !== viewerId));
+      const rows = Array.isArray(data) ? data : data ? [data] : [];
+      setResults(rows.filter((r) => r.id !== viewerId));
     } catch (e) {
       console.error('[AddMember] search failed:', e);
       setResults([]);
@@ -224,7 +225,9 @@ export default function AddMember({ navigation, route }) {
         circle_id: circleId,
         invited_by: viewerId,
         invited_user_id: profile.id,
-        invited_phone: profile.phone_number,
+        // Search is now an exact phone match, so the typed (normalized) number
+        // is this user's number. The RPC no longer returns phone_number.
+        invited_phone: normalizePhone(query) || null,
         status: 'pending',
       });
       if (error) throw error;
@@ -255,11 +258,8 @@ export default function AddMember({ navigation, route }) {
   /* derived */
   const normalizedQuery = normalizePhone(query);
   const isCompletePhone = normalizedQuery.length >= 10;
-  const exactMatchExists = results.some((r) => {
-    if (!r.phone_number) return false;
-    const rNormalized = normalizePhone(r.phone_number);
-    return rNormalized === normalizedQuery || rNormalized.endsWith(normalizedQuery);
-  });
+  // The RPC only returns exact phone matches, so any result IS the exact match.
+  const exactMatchExists = results.length > 0;
   const showSMSRow = isCompletePhone && !exactMatchExists && !searching;
   const showResultsSection = query.length >= 1;
 
@@ -439,7 +439,7 @@ function ResultRow({ profile, status, onInvite, colors, styles }) {
       <View style={{ flex: 1 }}>
         <Text style={styles.resultName} numberOfLines={1}>{fullName}</Text>
         <Text style={styles.resultMeta} numberOfLines={1}>
-          {maskPhone(profile.phone_number)} · on UniPurse
+          on UniPurse
         </Text>
       </View>
       {status === 'eligible' && (

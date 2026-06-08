@@ -47,13 +47,15 @@ export default function PayoutReceipt({ navigation, route }) {
         .from('circle_members').select('user_id, slot_number')
         .eq('id', p.recipient_member_id).single();
 
-      let bankName = null, acct = null;
+      // Bank details are private to each member and are no longer shown on
+      // receipts. Read the recipient's name only (a safe field on profiles).
+      let memberName = null;
       if (mem?.user_id) {
         const { data: prof } = await supabase
           .from('profiles')
-          .select('bank_name, bank_account_number')
+          .select('first_name, last_name')
           .eq('id', mem.user_id).single();
-        bankName = prof?.bank_name; acct = prof?.bank_account_number;
+        memberName = [prof?.first_name, prof?.last_name].filter(Boolean).join(' ') || null;
       }
 
       setData({
@@ -64,7 +66,7 @@ export default function PayoutReceipt({ navigation, route }) {
         slot: mem?.slot_number,
         circleName: circle?.name || 'Circle',
         reference: p.paystack_transfer_reference || p.id?.slice(0, 18)?.toUpperCase(),
-        bankName, acct,
+        memberName,
         status: p.status,
       });
     } catch (e) {
@@ -153,9 +155,9 @@ export default function PayoutReceipt({ navigation, route }) {
           </View>
           <Text style={styles.flowDashes}>– – – – – –</Text>
           <View style={styles.flowEnd}>
-            <View style={styles.flowIconBlue}><Feather name="home" size={16} color={colors.blueD} /></View>
-            <Text style={styles.flowName}>{data.bankName || 'Your bank'}</Text>
-            <Text style={styles.flowSub}>{maskAcct(data.acct)}</Text>
+            <View style={styles.flowIconBlue}><Feather name="user" size={16} color={colors.blueD} /></View>
+            <Text style={styles.flowName}>{data.memberName || 'Member'}</Text>
+            <Text style={styles.flowSub}>Recipient</Text>
           </View>
         </View>
 
