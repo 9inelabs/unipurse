@@ -45,6 +45,7 @@ import Activity from './screens/Activity.js';
 import Profile from './screens/Profile.js';
 import EditProfile from './screens/EditProfile';
 import VerificationStatus from './screens/VerificationStatus';
+import Tier2Upgrade from './screens/Tier2Upgrade';
 import TrustScoreDetail from './screens/TrustScoreDetail';
 import BankAccountsList from './screens/BankAccountsList';
 import AddBankAccount from './screens/AddBankAccount';
@@ -168,8 +169,8 @@ function Root({ navigationRef }) {
     JetBrainsMono_700Bold,
   });
 
-  // Theme the Android system nav bar whenever the theme changes. Guarded —
-  // no-ops until the next build includes expo-navigation-bar.
+  // Theme the Android system nav-bar ICONS whenever the theme changes (the bar
+  // itself is transparent under edge-to-edge; our background draws behind it).
   useEffect(() => { applySystemNavBar(colors, isDark); }, [colors, isDark]);
 
   if (!fontsLoaded) {
@@ -206,6 +207,7 @@ function Root({ navigationRef }) {
           <Stack.Screen name="Dashboard" component={MainTabs} />
           <Stack.Screen name="EditProfile" component={EditProfile} />
           <Stack.Screen name="VerificationStatus" component={VerificationStatus} />
+          <Stack.Screen name="Tier2Upgrade" component={Tier2Upgrade} />
           <Stack.Screen name="TrustScoreDetail" component={TrustScoreDetail} />
           <Stack.Screen name="BankAccountsList" component={BankAccountsList} />
           <Stack.Screen name="AddBankAccount" component={AddBankAccount} />
@@ -257,10 +259,12 @@ function Root({ navigationRef }) {
   );
 }
 
-// Status bar that flips its icon color with the theme.
+// Status bar that flips its icon color with the theme. Under edge-to-edge the
+// bar is transparent and our background draws behind it, so we only set the icon
+// `style` — `backgroundColor`/`translucent` are unsupported and would only warn.
 function ThemedStatusBar() {
   const { isDark } = useTheme();
-  return <StatusBar style={isDark ? 'light' : 'dark'} translucent backgroundColor="transparent" />;
+  return <StatusBar style={isDark ? 'light' : 'dark'} />;
 }
 
 export default Sentry.wrap(App);

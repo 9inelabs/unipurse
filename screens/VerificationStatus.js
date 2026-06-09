@@ -10,7 +10,6 @@ import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { useProfile } from '../lib/useProfile';
-import { useToast } from '../components/Toast';
 import { getTierInfo } from '../lib/tier';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
@@ -26,8 +25,7 @@ export default function VerificationStatus({ navigation }) {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
-  const { profile, isLoading } = useProfile();
-  const { show: showToast } = useToast();
+  const { profile, isLoading, refresh } = useProfile();
 
   const [usage, setUsage] = useState(null);
   const [usageLoading, setUsageLoading] = useState(true);
@@ -51,7 +49,9 @@ export default function VerificationStatus({ navigation }) {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { loadUsage(); }, [loadUsage]));
+  // Refresh usage AND the profile on focus, so returning from the upgrade flow
+  // reflects the new kyc_status (e.g. flips the CTA to "Under review").
+  useFocusEffect(useCallback(() => { loadUsage(); refresh(); }, [loadUsage, refresh]));
 
   if (isLoading || !profile) {
     return (
@@ -63,29 +63,31 @@ export default function VerificationStatus({ navigation }) {
     );
   }
 
-  // Verification tier comes from the shared lib/tier helper — single source of
-  // truth, so this screen and Profile can't drift apart.
-  const { tier2Items, tier2DoneCount, tier2Total, isTier2, tier } = getTierInfo(profile);
+  // Tier 2 is granted ONLY by staff approval, so the unlimited state is driven
+  // by profiles.kyc_status — never inferred client-side from uploaded docs.
+  const kyc = profile.kyc_status || 'none';
+  const approved = kyc === 'approved';
+
+  // The checklist still uses the shared lib/tier helper for its check marks.
+  const { tier2Items, tier2DoneCount, tier2Total, hasBvn } = getTierInfo(profile);
+
+  const effectiveTier = approved ? 2 : hasBvn ? 1 : 0;
+  const isTier2 = approved;
 
   const used = usage || 0;
   const tier1Cap = 100000;
   const remaining = Math.max(tier1Cap - used, 0);
 
   const heroDescription =
-    tier === 2
+    effectiveTier === 2
       ? 'You can contribute and receive payouts with no monthly limit.'
-      : tier === 1
-      ? `You can contribute and receive payouts up to ${formatNaira(tier1Cap)} per month. Upgrade to Tier 2 to remove all limits.`
+      : effectiveTier === 1
+      ? `You can contribute and receive payouts up to ${formatNaira(tier1Cap)} per month. Upgrade to Tier 2 to lift the cap entirely.`
       : 'Your account is restricted. Add your BVN to start transacting.';
 
-  const heroTierLabel = tier === 2 ? 'Tier 2 — Full KYC' : tier === 1 ? 'Tier 1 — Verified' : 'Account Restricted';
+  const heroTierLabel = effectiveTier === 2 ? 'Tier 2 — Full KYC' : effectiveTier === 1 ? 'Tier 1 — Verified' : 'Account Restricted';
 
-  const handleUpgrade = () => {
-    showToast({
-      title: 'Coming soon',
-      body: 'Tier 2 upgrade is on the way — we\'re finalising the document upload flow.',
-    });
-  };
+  const handleUpgrade = () => navigation.navigate('Tier2Upgrade');
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -114,8 +116,20 @@ export default function VerificationStatus({ navigation }) {
         </View>
         <Text style={styles.heroDescription}>{heroDescription}</Text>
 
+        {/* Rejected — show the reason and let them resubmit below. */}
+        {kyc === 'rejected' && (
+          <View style={styles.rejectCard}>
+            <Feather name="alert-triangle" size={14} color={colors.red} style={{ marginTop: 1 }} />
+            <Text style={styles.rejectText}>
+              Your Tier 2 submission was declined
+              {profile.kyc_rejection_reason ? `: ${profile.kyc_rejection_reason}` : '.'}
+              {' '}You can resubmit below.
+            </Text>
+          </View>
+        )}
+
         {/* Monthly usage — small, only when tier 1 (Tier 2 is unlimited) */}
-        {tier === 1 && (
+        {effectiveTier === 1 && (
           <View style={styles.usageRow}>
             <View style={styles.usageBarTrack}>
               <View
@@ -140,7 +154,7 @@ export default function VerificationStatus({ navigation }) {
         <View style={styles.tierCard}>
           <View style={styles.tierTopRow}>
             <Text style={styles.tierTitle}>Tier 1 — Basic</Text>
-            {tier >= 1 ? (
+            {effectiveTier >= 1 ? (
               <View style={styles.donePill}>
                 <Feather name="check" size={10} color={colors.posText} />
                 <Text style={styles.donePillText}>Done</Text>
@@ -226,15 +240,24 @@ export default function VerificationStatus({ navigation }) {
         </View>
       </ScrollView>
 
-      {/* Bottom CTA — only show when there's room to upgrade */}
-      {!isTier2 && (
+      {/* Bottom CTA — driven by kyc_status. Hidden once approved (Tier 2). */}
+      {!approved && (
         <View style={styles.ctaBar}>
-          <Pressable
-            onPress={handleUpgrade}
-            style={({ pressed }) => [styles.ctaBtn, pressed && { opacity: 0.85 }]}
-          >
-            <Text style={styles.ctaText}>Upgrade to Tier 2</Text>
-          </Pressable>
+          {kyc === 'pending' ? (
+            <View style={[styles.ctaBtn, styles.ctaBtnDisabled]}>
+              <Feather name="clock" size={16} color={colors.ink3} />
+              <Text style={styles.ctaTextDisabled}>Under review</Text>
+            </View>
+          ) : (
+            <Pressable
+              onPress={handleUpgrade}
+              style={({ pressed }) => [styles.ctaBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Text style={styles.ctaText}>
+                {kyc === 'rejected' ? 'Resubmit documents' : 'Upgrade to Tier 2'}
+              </Text>
+            </Pressable>
+          )}
         </View>
       )}
     </SafeAreaView>
@@ -391,4 +414,20 @@ const makeStyles = (colors, isDark) => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen, letterSpacing: -0.3 },
+  ctaBtnDisabled: {
+    flexDirection: 'row', gap: 8,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.border,
+  },
+  ctaTextDisabled: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink3, letterSpacing: -0.3 },
+
+  /* Rejected banner */
+  rejectCard: {
+    marginTop: 12,
+    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+    backgroundColor: colors.redSub,
+    borderRadius: 12, padding: 12,
+    borderWidth: colors.hairline, borderColor: colors.redB,
+  },
+  rejectText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, lineHeight: 17 },
 });

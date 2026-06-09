@@ -104,7 +104,9 @@ export default function Splash({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />
+      {/* Edge-to-edge: bar is transparent over our background — set icon style
+          only; `backgroundColor` is unsupported and would warn. */}
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <View style={styles.center}>
         <Animated.View style={[styles.ring, ringStyle]} />
         <Animated.View style={[styles.glow, glowStyle]} />
