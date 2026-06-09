@@ -1,7 +1,7 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, Switch,
-  Modal, TextInput, ActivityIndicator,
+  Modal, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -118,6 +118,26 @@ export default function SecuritySettings({ navigation }) {
       setEnrolling(false);
     }
   }, [enrollPin, enrolling, bioName, showToast]);
+
+  // Keypad input — mirrors PinLoginScreen/ConfirmPIN. No OS keyboard / hidden input.
+  const handleKeyPress = (digit) => {
+    if (enrolling) return;
+    setEnrollPin((prev) => (prev.length >= PIN_LENGTH ? prev : prev + digit));
+    if (enrollError) setEnrollError(null);
+  };
+  const handleKeyBackspace = () => {
+    if (enrolling) return;
+    setEnrollPin((prev) => prev.slice(0, -1));
+    if (enrollError) setEnrollError(null);
+  };
+
+  // Auto-submit on the 4th digit, exactly like the lock screen.
+  useEffect(() => {
+    if (pinModalVisible && enrollPin.length === PIN_LENGTH && !enrolling) {
+      handleEnrollSubmit();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enrollPin, pinModalVisible]);
 
   const handleTwoStepToggle = (v) => {
     setTwoStepOn(v);
@@ -259,25 +279,48 @@ export default function SecuritySettings({ navigation }) {
               ))}
             </View>
 
-            <TextInput
-              value={enrollPin}
-              onChangeText={(t) => {
-                setEnrollPin(t.replace(/\D/g, '').slice(0, PIN_LENGTH));
-                if (enrollError) setEnrollError(null);
-              }}
-              keyboardType="number-pad"
-              maxLength={PIN_LENGTH}
-              autoFocus
-              caretHidden
-              contextMenuHidden
-              secureTextEntry
-              editable={!enrolling}
-              style={styles.modalHiddenInput}
-            />
-
             {enrollError ? (
               <Text style={styles.modalError}>{enrollError}</Text>
             ) : null}
+
+            {/* In-app numeric keypad — the OS keyboard won't summon reliably
+                inside a Modal on Android, so we reuse the lock-screen keypad. */}
+            <View style={styles.keypad}>
+              {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']].map((row) => (
+                <View key={row[0]} style={styles.keypadRow}>
+                  {row.map((d) => (
+                    <Pressable
+                      key={d}
+                      onPress={() => handleKeyPress(d)}
+                      disabled={enrolling}
+                      style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
+                      android_ripple={{ color: 'rgba(116,255,94,0.22)', borderless: false }}
+                    >
+                      <Text style={styles.keyText}>{d}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ))}
+              <View style={styles.keypadRow}>
+                <View style={styles.keySpacer} />
+                <Pressable
+                  onPress={() => handleKeyPress('0')}
+                  disabled={enrolling}
+                  style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
+                  android_ripple={{ color: 'rgba(116,255,94,0.22)', borderless: false }}
+                >
+                  <Text style={styles.keyText}>0</Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleKeyBackspace}
+                  disabled={enrolling}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.keyBackspace, pressed && { opacity: 0.5 }]}
+                >
+                  <Feather name="delete" size={22} color={colors.ink2} />
+                </Pressable>
+              </View>
+            </View>
 
             <Pressable
               onPress={handleEnrollSubmit}
@@ -382,7 +425,18 @@ const makeStyles = (colors) => StyleSheet.create({
   modalDotsRow: { flexDirection: 'row', gap: 16, marginTop: 22, marginBottom: 6 },
   modalDot: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.border },
   modalDotFilled: { backgroundColor: colors.green },
-  modalHiddenInput: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+  keypad: { marginTop: 20, alignSelf: 'stretch', gap: 8 },
+  keypadRow: { flexDirection: 'row', gap: 8 },
+  key: {
+    flex: 1, aspectRatio: 1.9, borderRadius: 12,
+    backgroundColor: colors.bg,
+    borderWidth: colors.hairline, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+  },
+  keyPressed: { backgroundColor: 'rgba(116,255,94,0.18)', borderColor: 'rgba(116,255,94,0.4)' },
+  keyText: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink, letterSpacing: -0.5 },
+  keySpacer: { flex: 1, aspectRatio: 1.9 },
+  keyBackspace: { flex: 1, aspectRatio: 1.9, alignItems: 'center', justifyContent: 'center' },
   modalError: {
     marginTop: 12, fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: colors.red,
     textAlign: 'center',

@@ -313,7 +313,6 @@ export default function Profile() {
       rows: [
         { icon: 'lock', label: 'Security settings', onPress: () => navigation.navigate('SecuritySettings') },
         { icon: 'key', label: 'Change PIN', onPress: () => navigation.navigate('ChangePin') },
-        { icon: 'smile', label: 'Biometric settings', badge: { text: 'OFF', tone: 'gray' }, onPress: () => comingSoon('Biometrics') },
       ],
     },
     {
