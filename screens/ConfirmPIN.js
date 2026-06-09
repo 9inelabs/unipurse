@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { supabase } from '../lib/supabase';
+import { clearBiometricLogin } from '../lib/biometricAuth';
 
 const PIN_LENGTH = 4;
 
@@ -82,6 +83,10 @@ export default function ConfirmPinScreen({ navigation, route }) {
       setPin('');
       return;
     }
+
+    // A new PIN was just set — clear any stored biometric PIN so a stale one is
+    // never kept (e.g. on a re-setup). New users have none; this is a no-op then.
+    await clearBiometricLogin();
 
     navigation.replace('Loading');
   };

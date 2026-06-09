@@ -12,6 +12,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useProfile } from '../lib/useProfile';
 import PrimaryButton from '../components/PrimaryButton';
 import CelebrationSuccess from '../components/CelebrationSuccess';
+import { clearBiometricLogin } from '../lib/biometricAuth';
 
 const PIN_LENGTH = 4;
 const RESEND_SECONDS = 60;
@@ -78,6 +79,7 @@ export default function ForgotPinScreen({ navigation }) {
 
   const [pin, setPin] = useState('');
   const [newPin, setNewPin] = useState('');
+  const [bioWasEnabled, setBioWasEnabled] = useState(false); // for the re-enable nudge
   const pinInputRef = useRef(null);
   const hashResetDone = useRef(false); // guards retry after the hash already changed
 
@@ -209,6 +211,11 @@ export default function ForgotPinScreen({ navigation }) {
       });
       if (authErr) throw authErr;
 
+      // PIN changed — clear any stored biometric PIN (now stale) and remember
+      // whether it had been on so we can nudge a re-enable on the success screen.
+      const wasBioEnabled = await clearBiometricLogin();
+      setBioWasEnabled(wasBioEnabled);
+
       transitionTo(STEP.DONE, false);
     } catch (e) {
       const msg = (e?.message || '').toString();
@@ -248,7 +255,9 @@ export default function ForgotPinScreen({ navigation }) {
     return (
       <CelebrationSuccess
         title="PIN updated"
-        subtitle="Your new PIN is active. Use it the next time you log in."
+        subtitle={bioWasEnabled
+          ? 'Your new PIN is active. Re-enable biometric login in Settings → Security.'
+          : 'Your new PIN is active. Use it the next time you log in.'}
         buttonLabel="Continue"
         onPress={goToApp}
       />

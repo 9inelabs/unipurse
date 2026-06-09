@@ -1,64 +1,44 @@
 // components/FloatingTabBar.js
 //
-// Custom bottom tab bar that uses your designed PNG frames EXACTLY.
-// Each PNG is a complete tab item (icon + label baked in, plus the green
-// notch/glow on the active ones). This component:
-//   - picks the right PNG per (focused?, theme)
-//   - renders each at a fixed WIDTH with its NATURAL aspect ratio, bottom-aligned
-//     (so the icon/label cores line up and the active notch rises to the top)
-//   - styles the bar per theme (white + hairline in light, dark rounded in dark)
-//   - keeps content above the Android nav bar via the safe-area inset
+// Custom bottom tab bar. Icons are single-color SVG vector glyphs (no text, no
+// glow baked in) — color, the text label, and the active state are all handled
+// here in code. The SVGs use fill="currentColor", so passing `color` to each
+// imported SVG component tints the whole glyph (via react-native-svg-transformer,
+// already wired up in metro.config.js).
 //
-// TWO KNOBS to tune the look (these are the only numbers you should ever touch):
-const ICON_WIDTH = 77;          // display width of each tab image. Bigger = bigger icons+labels.
-const BAR_CONTENT_HEIGHT = 80;  // height of the bar (NOT counting the safe-area inset).
+// One knob to tune:
+const ICON_SIZE = 24;           // glyph height in px (width follows each glyph's ratio)
+const BAR_CONTENT_HEIGHT = 60;  // bar height NOT counting the safe-area inset
 
 import React from 'react';
-import { View, Image, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@react-navigation/native';
+import { fonts } from '../theme/fonts';
 
-// Frame -> tab mapping is already baked into these filenames (Claude Code renamed them).
-// active-light / active-dark were identical, so there's one *-active.png per tab.
+// Vector glyphs — imported as components via react-native-svg-transformer.
+import HomeIcon from '../assets/tabbar/icons/home.svg';
+import CirclesIcon from '../assets/tabbar/icons/circles.svg';
+import ActivityIcon from '../assets/tabbar/icons/activity.svg';
+import ProfileIcon from '../assets/tabbar/icons/profile.svg';
+
 const ICONS = {
-  Home: {
-    active:        require('../assets/tabbar/icons/home-active.png'),
-    inactiveLight: require('../assets/tabbar/icons/home-inactive-light.png'),
-    inactiveDark:  require('../assets/tabbar/icons/home-inactive-dark.png'),
-  },
-  Circles: {
-    active:        require('../assets/tabbar/icons/circles-active.png'),
-    inactiveLight: require('../assets/tabbar/icons/circles-inactive-light.png'),
-    inactiveDark:  require('../assets/tabbar/icons/circles-inactive-dark.png'),
-  },
-  Activity: {
-    active:        require('../assets/tabbar/icons/activity-active.png'),
-    inactiveLight: require('../assets/tabbar/icons/activity-inactive-light.png'),
-    inactiveDark:  require('../assets/tabbar/icons/activity-inactive-dark.png'),
-  },
-  Profile: {
-    active:        require('../assets/tabbar/icons/profile-active.png'),
-    inactiveLight: require('../assets/tabbar/icons/profile-inactive-light.png'),
-    inactiveDark:  require('../assets/tabbar/icons/profile-inactive-dark.png'),
-  },
+  Home: HomeIcon,
+  Circles: CirclesIcon,
+  Activity: ActivityIcon,
+  Profile: ProfileIcon,
 };
-
-// Renders one frame at ICON_WIDTH wide, height derived from its real dimensions
-// (this is what keeps the active/taller frames from blowing up).
-function TabImage({ source }) {
-  const src = Image.resolveAssetSource(source);
-  const height = src && src.width ? ICON_WIDTH * (src.height / src.width) : ICON_WIDTH;
-  return (
-    <Image source={source} style={{ width: ICON_WIDTH, height }} resizeMode="contain" />
-  );
-}
 
 export default function FloatingTabBar({ state, descriptors, navigation }) {
   const insets = useSafeAreaInsets();
-  // `dark` comes from React Navigation's theme, which your dark-mode setup drives.
-  // If the tab bar ever doesn't follow the in-app toggle, swap this line for your
-  // app's own theme hook, e.g.  const { dark } = useAppTheme();
+  // `dark` comes from React Navigation's theme, which the app's dark-mode setup
+  // drives. This keeps the bar in sync with the in-app Light/Dark/System toggle.
   const { dark } = useTheme();
+
+  // Theme-aware active/inactive tints. Neon green on white is too low-contrast,
+  // so light mode uses the darker green for the active state.
+  const ACTIVE = dark ? '#74ff5e' : '#3aa82a';
+  const INACTIVE = dark ? '#6f6f6a' : '#9b9b9b';
 
   return (
     <View
@@ -76,15 +56,16 @@ export default function FloatingTabBar({ state, descriptors, navigation }) {
       ]}
     >
       {state.routes.map((route, index) => {
-        const set = ICONS[route.name];
-        if (!set) return null; // ignore any route that isn't one of the 4 tabs
+        const Icon = ICONS[route.name];
+        if (!Icon) return null; // ignore any route that isn't one of the 4 tabs
 
         const focused = state.index === index;
-        const source = focused
-          ? set.active
-          : dark
-          ? set.inactiveDark
-          : set.inactiveLight;
+        const tint = focused ? ACTIVE : INACTIVE;
+
+        // Label: respect an explicit title/tabBarLabel if the navigator sets one,
+        // otherwise fall back to the route name (Home / Circles / Activity / Profile).
+        const { options } = descriptors[route.key];
+        const label = options.tabBarLabel ?? options.title ?? route.name;
 
         const onPress = () => {
           const event = navigation.emit({
@@ -103,10 +84,13 @@ export default function FloatingTabBar({ state, descriptors, navigation }) {
             onPress={onPress}
             accessibilityRole="button"
             accessibilityState={focused ? { selected: true } : {}}
-            accessibilityLabel={route.name}
+            accessibilityLabel={typeof label === 'string' ? label : route.name}
             style={styles.tab}
           >
-            <TabImage source={source} />
+            <Icon color={tint} width={ICON_SIZE} height={ICON_SIZE} />
+            <Text style={[styles.label, { color: tint }]} numberOfLines={1}>
+              {label}
+            </Text>
           </Pressable>
         );
       })}
@@ -117,7 +101,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }) {
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    alignItems: 'flex-end',        // bottom-align: cores line up, active notch rises
+    alignItems: 'center',
     justifyContent: 'space-around',
     width: '100%',
     overflow: 'visible',
@@ -125,6 +109,12 @@ const styles = StyleSheet.create({
   tab: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  label: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    letterSpacing: -0.2,
   },
 });

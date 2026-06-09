@@ -15,9 +15,17 @@ import { Feather } from '@expo/vector-icons';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useProfile } from '../lib/useProfile';
 import PremiumAlert from '../components/PremiumAlert';
+import {
+  getBiometricCapability,
+  biometricLabel,
+  isBiometricLoginEnabled,
+  unlockStoredPin,
+  clearBiometricLogin,
+} from '../lib/biometricAuth';
 
 const PIN_LENGTH = 4;
 
@@ -78,6 +86,12 @@ export default function PinLoginScreen({ navigation }) {
   const [nowTs, setNowTs] = useState(Date.now());
   const { profile } = useProfile();
 
+  // Biometric login (convenience layer over the PIN).
+  const [bioEnabled, setBioEnabled] = useState(false);
+  const [bioName, setBioName] = useState('Biometrics');
+  const [bioBusy, setBioBusy] = useState(false);
+  const autoTriedRef = useRef(false); // auto-trigger biometric at most once per mount
+
   const lockRemaining = lockUntil - nowTs;
   const locked = lockRemaining > 0;
 
@@ -119,6 +133,29 @@ export default function PinLoginScreen({ navigation }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pin]);
 
+  // Detect biometric login, then auto-trigger it once on mount (unless locked).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [enabled, cap, untilRaw] = await Promise.all([
+        isBiometricLoginEnabled(),
+        getBiometricCapability(),
+        AsyncStorage.getItem(LOCK_UNTIL_KEY),
+      ]);
+      if (cancelled) return;
+      const usable = enabled && cap.available;
+      setBioEnabled(usable);
+      setBioName(biometricLabel(cap.types));
+      const lockedNow = (parseInt(untilRaw, 10) || 0) > Date.now();
+      if (usable && !autoTriedRef.current && !lockedNow && !keypadOpen) {
+        autoTriedRef.current = true;
+        runBiometricUnlock();
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleOpenKeypad = () => {
     if (!keypadOpen) setKeypadOpen(true);
   };
@@ -159,13 +196,16 @@ export default function PinLoginScreen({ navigation }) {
     return nextFails;
   };
 
-  const handleVerify = async () => {
+  // Shared verification path for BOTH the keypad and biometric unlock: the
+  // biometric route simply retrieves the stored PIN and submits it here, so it
+  // is never a replacement for verify_pin — just a faster way to supply the PIN.
+  const submitPin = async (pinValue, fromBiometric = false) => {
     if (locked || isLoading) return;
     setError(null);
     setIsLoading(true);
 
     const { data, error: rpcError } = await supabase.rpc('verify_pin', {
-      p_pin: pin,
+      p_pin: pinValue,
     });
 
     setIsLoading(false);
@@ -182,16 +222,68 @@ export default function PinLoginScreen({ navigation }) {
         index: 0,
         routes: [{ name: 'Dashboard' }],
       });
-    } else {
-      const nextFails = await registerFailure();
-      setPin('');
-      const left = LOCK_THRESHOLD - nextFails;
-      if (nextFails >= LOCK_THRESHOLD) {
-        setError('Too many attempts. Entry is locked for a moment.');
-      } else {
-        setError(`Incorrect PIN. ${left} ${left === 1 ? 'try' : 'tries'} left.`);
-      }
+      return;
     }
+
+    // Verification failed.
+    if (fromBiometric) {
+      // The stored PIN is stale (e.g. changed on another device without this
+      // one clearing it). Disable biometrics and fall back to the keypad —
+      // don't burn a brute-force attempt on the user's own saved PIN.
+      await clearBiometricLogin();
+      setBioEnabled(false);
+      setPin('');
+      setKeypadOpen(true);
+      setError('Your saved PIN is out of date. Please enter it once.');
+      return;
+    }
+
+    const nextFails = await registerFailure();
+    setPin('');
+    const left = LOCK_THRESHOLD - nextFails;
+    if (nextFails >= LOCK_THRESHOLD) {
+      setError('Too many attempts. Entry is locked for a moment.');
+    } else {
+      setError(`Incorrect PIN. ${left} ${left === 1 ? 'try' : 'tries'} left.`);
+    }
+  };
+
+  const handleVerify = () => submitPin(pin, false);
+
+  // Biometric unlock: the gated SecureStore read IS the biometric prompt.
+  const runBiometricUnlock = async () => {
+    if (locked || isLoading || bioBusy) return;
+
+    // No session → verify_pin can't run; fall back to phone-OTP login.
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+      return;
+    }
+
+    setBioBusy(true);
+    const res = await unlockStoredPin('Log in to UniPurse');
+    setBioBusy(false);
+
+    if (res.pin) {
+      await submitPin(res.pin, true);
+      return;
+    }
+
+    if (res.error === 'invalidated' || res.error === 'not_found') {
+      // Enrollment changed / key gone → clear, flip off, fall back to keypad.
+      await clearBiometricLogin();
+      setBioEnabled(false);
+      setKeypadOpen(true);
+      if (res.error === 'invalidated') {
+        setError('Biometrics changed. Please log in with your PIN.');
+      }
+      return;
+    }
+
+    // Cancelled / failed / unavailable → just show the keypad. Keep biometrics
+    // enabled so the user can retry with the button.
+    setKeypadOpen(true);
   };
 
   const goToForgotPin = () => {
@@ -278,6 +370,25 @@ export default function PinLoginScreen({ navigation }) {
           <Pressable onPress={goToForgotPin} hitSlop={8} style={styles.forgotLinkRow}>
             <Text style={styles.forgotLinkText}>Forgot PIN?</Text>
           </Pressable>
+
+          {/* Biometric unlock — auto-triggered on mount; this is the manual retry.
+              Convenience only: it submits the saved PIN through verify_pin. */}
+          {bioEnabled && !locked && (
+            <Pressable
+              onPress={runBiometricUnlock}
+              disabled={bioBusy || isLoading}
+              style={({ pressed }) => [styles.bioButton, pressed && { opacity: 0.85 }]}
+            >
+              <MaterialCommunityIcons
+                name={bioName.toLowerCase().includes('face') ? 'face-recognition' : 'fingerprint'}
+                size={18}
+                color={colors.ink}
+              />
+              <Text style={styles.bioButtonText}>
+                {bioBusy ? 'Authenticating…' : `Use ${bioName}`}
+              </Text>
+            </Pressable>
+          )}
 
           {/* CTA only appears in resting state, sits right below the card */}
           {!keypadOpen && (
@@ -459,6 +570,27 @@ const makeStyles = (colors) => StyleSheet.create({
   /* Forgot-PIN link (replaces the old orange dot) */
   forgotLinkRow: { alignSelf: 'center', paddingVertical: 8, marginTop: -6, marginBottom: 12 },
   forgotLinkText: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.posText, letterSpacing: -0.2 },
+
+  /* Biometric unlock button — themed surface pill */
+  bioButton: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 50,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline,
+    borderColor: colors.border,
+    marginBottom: 14,
+  },
+  bioButtonText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 14,
+    color: colors.ink,
+    letterSpacing: -0.3,
+  },
 
   /* Headline + subtext */
   headline: {

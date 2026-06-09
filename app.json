@@ -21,7 +21,8 @@
       "bundleIdentifier": "com.unipurse.app",
       "infoPlist": {
         "NSCameraUsageDescription": "UniPurse uses your camera so you can add a profile photo and capture documents during verification.",
-        "NSPhotoLibraryUsageDescription": "UniPurse uses your photo library so you can choose a profile photo and pictures to share in your circle chats."
+        "NSPhotoLibraryUsageDescription": "UniPurse uses your photo library so you can choose a profile photo and pictures to share in your circle chats.",
+        "NSFaceIDUsageDescription": "Use Face ID to log in to UniPurse"
       }
     },
     "android": {
@@ -61,6 +62,13 @@
         {
           "organization": "unipurse",
           "project": "react-native"
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use Face ID to log in to UniPurse"
         }
       ]
     ],

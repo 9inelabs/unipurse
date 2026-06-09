@@ -11,6 +11,7 @@ import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import PrimaryButton from '../components/PrimaryButton';
 import { useToast } from '../components/Toast';
+import { clearBiometricLogin } from '../lib/biometricAuth';
 
 const PIN_LENGTH = 4;
 
@@ -224,10 +225,20 @@ export default function ChangePin({ navigation }) {
           throw rpcErr;
         }
 
+        // The PIN changed — any stored biometric PIN is now stale. Clear it so
+        // biometric login never submits an old PIN; if it had been enabled,
+        // nudge the user to re-enable it with the new PIN.
+        const wasBioEnabled = await clearBiometricLogin();
+
         transitionTo(STEP.DONE);
         setTimeout(() => {
           navigation.goBack();
-          showToast({ title: 'PIN updated', body: 'Use your new PIN next login.' });
+          showToast({
+            title: 'PIN updated',
+            body: wasBioEnabled
+              ? 'Re-enable biometric login in Settings → Security.'
+              : 'Use your new PIN next login.',
+          });
         }, 1200);
       } catch (e) {
         const msg = e.message || '';
