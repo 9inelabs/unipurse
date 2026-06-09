@@ -3,7 +3,7 @@ import {
   View,
   Text,
   Image,
-  ScrollView,
+  FlatList,
   StyleSheet,
   Pressable,
   Alert,
@@ -151,7 +151,7 @@ export default function MemberDetail({ navigation, route }) {
       if (memberIds.length > 0) {
         const { data: contribData, error: contribErr } = await supabase
           .from('contributions')
-          .select('*')
+          .select('id, amount, paid_at, status, round_number, circle_id, member_id')
           .in('member_id', memberIds)
           .order('paid_at', { ascending: false, nullsFirst: false });
         if (contribErr) throw contribErr;
@@ -249,78 +249,88 @@ export default function MemberDetail({ navigation, route }) {
         styles={styles}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.profileBlock}>
-          <View style={styles.avatarRing}>
-            {profile.profile_photo_url ? (
-              <Image source={{ uri: profile.profile_photo_url }} style={styles.avatarImg} />
-            ) : (
-              <View style={[styles.avatar, { backgroundColor: palette.bg }]}>
-                <Text style={[styles.avatarText, { color: palette.text }]}>
-                  {getInitials(fullName)}
-                </Text>
+      <FlatList
+        data={recentContribs}
+        keyExtractor={(c, idx) => `${c.member_id}-${c.round_number}-${idx}`}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item, index }) => (
+          <View style={[
+            styles.contribListItemWrap,
+            index === 0 && styles.contribListTop,
+            index === recentContribs.length - 1 && styles.contribListBottom,
+          ]}>
+            <ContributionRow
+              contrib={item}
+              isLast={index === recentContribs.length - 1}
+              colors={colors}
+              styles={styles}
+            />
+          </View>
+        )}
+        ListHeaderComponent={
+          <>
+            <View style={styles.profileBlock}>
+              <View style={styles.avatarRing}>
+                {profile.profile_photo_url ? (
+                  <Image source={{ uri: profile.profile_photo_url }} style={styles.avatarImg} />
+                ) : (
+                  <View style={[styles.avatar, { backgroundColor: palette.bg }]}>
+                    <Text style={[styles.avatarText, { color: palette.text }]}>
+                      {getInitials(fullName)}
+                    </Text>
+                  </View>
+                )}
               </View>
-            )}
-          </View>
-          <Text style={styles.name}>{fullName}</Text>
-          {profile.phone_number ? (
-            <Text style={styles.phone}>{maskPhone(profile.phone_number)}</Text>
-          ) : null}
-          {memberSinceLabel ? (
-            <Text style={styles.memberSince}>Member since {memberSinceLabel}</Text>
-          ) : null}
-        </View>
-
-        <View style={styles.trustCard}>
-          <View style={styles.trustTopRow}>
-            <Text style={styles.trustLabel}>TRUST SCORE</Text>
-            <View style={styles.starsRow}>
-              {[1, 2, 3, 4, 5].map((i) => (
-                <Feather
-                  key={i}
-                  name="star"
-                  size={14}
-                  color={i <= starCount ? colors.amber : colors.border}
-                  style={{ marginLeft: 2 }}
-                />
-              ))}
+              <Text style={styles.name}>{fullName}</Text>
+              {profile.phone_number ? (
+                <Text style={styles.phone}>{maskPhone(profile.phone_number)}</Text>
+              ) : null}
+              {memberSinceLabel ? (
+                <Text style={styles.memberSince}>Member since {memberSinceLabel}</Text>
+              ) : null}
             </View>
-          </View>
-          <View style={styles.trustScoreRow}>
-            <Text style={styles.trustScore}>
-              {trustScore != null ? trustScore : '—'}
-            </Text>
-            <Text style={styles.trustScoreMax}>/100</Text>
-          </View>
-          <Text style={styles.trustNote}>
-            {trackRecordLabel(trustScore)}
-            {memberships.length > 0
-              ? ` · ${cyclesCompleted} ${cyclesCompleted === 1 ? 'cycle' : 'cycles'} completed on time · ${missedPayments} missed payment${missedPayments === 1 ? '' : 's'}`
-              : ''}
-          </Text>
-        </View>
 
-        <Text style={styles.sectionLabel}>RECENT CONTRIBUTIONS</Text>
-        {recentContribs.length === 0 ? (
+            <View style={styles.trustCard}>
+              <View style={styles.trustTopRow}>
+                <Text style={styles.trustLabel}>TRUST SCORE</Text>
+                <View style={styles.starsRow}>
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <Feather
+                      key={i}
+                      name="star"
+                      size={14}
+                      color={i <= starCount ? colors.amber : colors.border}
+                      style={{ marginLeft: 2 }}
+                    />
+                  ))}
+                </View>
+              </View>
+              <View style={styles.trustScoreRow}>
+                <Text style={styles.trustScore}>
+                  {trustScore != null ? trustScore : '—'}
+                </Text>
+                <Text style={styles.trustScoreMax}>/100</Text>
+              </View>
+              <Text style={styles.trustNote}>
+                {trackRecordLabel(trustScore)}
+                {memberships.length > 0
+                  ? ` · ${cyclesCompleted} ${cyclesCompleted === 1 ? 'cycle' : 'cycles'} completed on time · ${missedPayments} missed payment${missedPayments === 1 ? '' : 's'}`
+                  : ''}
+              </Text>
+            </View>
+
+            <Text style={styles.sectionLabel}>RECENT CONTRIBUTIONS</Text>
+          </>
+        }
+        ListEmptyComponent={
           <View style={styles.emptyCard}>
             <Text style={styles.emptyText}>
               No contributions yet. They'll appear here once {firstName} pays into a circle.
             </Text>
           </View>
-        ) : (
-          <View style={styles.contribList}>
-            {recentContribs.map((c, idx) => (
-              <ContributionRow
-                key={`${c.member_id}-${c.round_number}-${idx}`}
-                contrib={c}
-                isLast={idx === recentContribs.length - 1}
-                colors={colors}
-                styles={styles}
-              />
-            ))}
-          </View>
-        )}
-      </ScrollView>
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -443,10 +453,18 @@ const makeStyles = (colors) => StyleSheet.create({
     marginBottom: 10, fontFamily: fonts.bodyBold, fontSize: 11,
     color: colors.ink3, letterSpacing: 0.6,
   },
-  contribList: {
-    borderRadius: 16, overflow: 'hidden',
+  contribListItemWrap: {
     backgroundColor: colors.surface,
-    borderWidth: colors.hairline, borderColor: colors.borderS,
+    borderLeftWidth: colors.hairline, borderRightWidth: colors.hairline,
+    borderLeftColor: colors.borderS, borderRightColor: colors.borderS,
+  },
+  contribListTop: {
+    borderTopLeftRadius: 16, borderTopRightRadius: 16,
+    borderTopWidth: colors.hairline, borderTopColor: colors.borderS,
+  },
+  contribListBottom: {
+    borderBottomLeftRadius: 16, borderBottomRightRadius: 16,
+    borderBottomWidth: colors.hairline, borderBottomColor: colors.borderS,
   },
   contribRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,

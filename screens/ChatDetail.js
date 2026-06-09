@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, Image, ScrollView,
+  View, Text, StyleSheet, Pressable, Image, ScrollView, FlatList,
   TextInput, Platform, Alert, Keyboard, Modal, ActivityIndicator, Animated,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { decode } from 'base64-arraybuffer';
 
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+
+// History is loaded newest-first in keyset pages (created_at < oldest loaded),
+// which suits a live, append-heavy chat and matches the (circle_id, created_at desc) index.
+const PAGE = 25;
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -70,7 +75,7 @@ const EMOJIS = [
 export default function ChatDetail({ navigation, route }) {
   const { circleId, circleName, avatarUrl } = route.params || {};
   const insets = useSafeAreaInsets();
-  const scrollRef = useRef(null);
+  const listRef = useRef(null);
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -79,7 +84,6 @@ export default function ChatDetail({ navigation, route }) {
   const [memberCount, setMemberCount] = useState(0);
   const [leaderUserId, setLeaderUserId] = useState(null);
   const [profileByUser, setProfileByUser] = useState({});
-  const [messages, setMessages] = useState([]);
   const [priorReadAt, setPriorReadAt] = useState(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -102,10 +106,62 @@ export default function ChatDetail({ navigation, route }) {
   const stopTypingTimerRef = useRef(null);
   const typingClearTimers = useRef({});
 
+  // ── Paged chat history (keyset, newest-first) via react-query ──
+  const queryClient = useQueryClient();
+  const MSG_KEY = useMemo(() => ['circle_messages', circleId], [circleId]);
+
+  const {
+    data: pages,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isLoading: msgsLoading,
+  } = useInfiniteQuery({
+    queryKey: MSG_KEY,
+    enabled: !!circleId,
+    initialPageParam: null, // cursor = created_at of the oldest row loaded so far
+    queryFn: async ({ pageParam }) => {
+      let q = supabase
+        .from('circle_messages')
+        .select('id, circle_id, user_id, body, image_url, mentions, kind, created_at')
+        .eq('circle_id', circleId)
+        .order('created_at', { ascending: false })
+        .limit(PAGE);
+      if (pageParam) q = q.lt('created_at', pageParam); // older than the cursor
+      const { data, error } = await q;
+      if (error) throw error;
+      return data || [];
+    },
+    // Next (older) cursor = created_at of the OLDEST row in the page we just got.
+    getNextPageParam: (last) =>
+      last.length === PAGE ? last[last.length - 1].created_at : undefined,
+    staleTime: 30_000,
+  });
+
+  // Flatten pages → de-dupe by id → sort ASCENDING so the existing render logic
+  // (day dividers, NEW divider, bubbles) is untouched.
+  const messages = useMemo(() => {
+    const map = new Map();
+    for (const m of (pages?.pages || []).flat()) map.set(m.id, m);
+    return [...map.values()].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  }, [pages]);
+
+  // Insert a new (realtime / own) message into the newest page; de-duped.
+  const addMessage = useCallback((row) => {
+    queryClient.setQueryData(MSG_KEY, (old) => {
+      if (!old) return { pages: [[row]], pageParams: [null] };
+      if (old.pages.some((p) => p.some((m) => m.id === row.id))) return old;
+      const next = old.pages.slice();
+      next[0] = [row, ...next[0]]; // page 0 is newest-first
+      return { ...old, pages: next };
+    });
+  }, [MSG_KEY, queryClient]);
+
   // ── keyboard height tracking (Android edge-to-edge safe) ──
   useEffect(() => {
+    // Inverted list → "bottom" (newest) is offset 0.
     const scrollSoon = () =>
-      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+      requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }));
 
     const applyHeight = (e, doScroll) => {
       const h = e?.endCoordinates?.height || 0;
@@ -169,13 +225,7 @@ export default function ChatDetail({ navigation, route }) {
           user_id: uid, circle_id: circleId, last_read_at: new Date().toISOString(),
         });
       }
-
-      const { data: msgRows } = await supabase
-        .from('circle_messages')
-        .select('id, circle_id, user_id, body, image_url, mentions, kind, created_at')
-        .eq('circle_id', circleId)
-        .order('created_at', { ascending: true });
-      setMessages(msgRows || []);
+      // Message history is loaded separately via useInfiniteQuery (keyset paged).
     } catch (e) {
       console.error('[ChatDetail] load failed:', e);
     } finally {
@@ -194,7 +244,7 @@ export default function ChatDetail({ navigation, route }) {
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'circle_messages', filter: `circle_id=eq.${circleId}` },
         ({ new: row }) => {
-          setMessages(prev => (prev.some(m => m.id === row.id) ? prev : [...prev, row]));
+          addMessage(row);
         }
       )
       .subscribe();
@@ -299,21 +349,11 @@ export default function ChatDetail({ navigation, route }) {
     return [...ids];
   };
 
-  // Scroll helper — called whenever content that should pin to the bottom changes.
-  const scrollToEnd = (animated = true) =>
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated }))
-    );
-
-  // Auto-scroll when the message count changes (new inbound or outbound message).
-  useEffect(() => {
-    if (messages.length > 0) scrollToEnd(true);
-  }, [messages.length]);
-
-  // Auto-scroll when someone starts/stops typing so the indicator stays visible.
-  useEffect(() => {
-    if (Object.keys(typingUsers).length > 0) scrollToEnd(true);
-  }, [typingUsers]);
+  // Scroll to newest. With an inverted FlatList the newest row sits at offset 0,
+  // and the list keeps that position automatically when rows are prepended while
+  // you're already at the bottom — so we only nudge it on our own sends/keyboard.
+  const scrollToBottom = (animated = true) =>
+    requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: 0, animated }));
 
   const sendTyping = (typing) => {
     const ch = typingChannelRef.current;
@@ -361,7 +401,8 @@ export default function ChatDetail({ navigation, route }) {
         .select()
         .single();
       if (error) throw error;
-      setMessages(prev => (prev.some(m => m.id === data.id) ? prev : [...prev, data]));
+      addMessage(data);
+      scrollToBottom(true);
     } catch (e) {
       setDraft(text);
       Alert.alert('Could not send', e.message || 'Please try again.');
@@ -456,7 +497,8 @@ export default function ChatDetail({ navigation, route }) {
         .single();
       if (error) throw error;
       setDraft('');
-      setMessages(prev => (prev.some(m => m.id === data.id) ? prev : [...prev, data]));
+      addMessage(data);
+      scrollToBottom(true);
     } catch (e) {
       Alert.alert('Could not send image', e.message || 'Please try again.');
     } finally {
@@ -493,6 +535,62 @@ export default function ChatDetail({ navigation, route }) {
     items.push({ type: 'message', id: m.id, msg: m });
   });
 
+  // Inverted FlatList renders index 0 at the bottom, so feed it newest-first.
+  // Reversing the ascending `items` keeps each day label above its messages.
+  const renderData = [...items].reverse();
+
+  const onEndReached = () => {
+    // In an inverted list, reaching the "end" = scrolling UP → load older.
+    if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+  };
+
+  const renderItem = ({ item: it }) => {
+    if (it.type === 'date') {
+      return (
+        <View style={styles.dateRow}>
+          <Text style={styles.dateText}>{it.label}</Text>
+        </View>
+      );
+    }
+    if (it.type === 'new') {
+      return (
+        <View style={styles.newRow}>
+          <Text style={styles.newText}>NEW MESSAGES</Text>
+        </View>
+      );
+    }
+    const m = it.msg;
+    if (m.kind === 'system') {
+      return <SystemPill body={m.body} overdue={/overdue/i.test(m.body || '')} colors={colors} styles={styles} />;
+    }
+    const mine = m.user_id === viewerId;
+    return mine ? (
+      <MineBubble
+        body={m.body}
+        imageUrl={m.image_url}
+        time={formatTime(m.created_at)}
+        onPressImage={setViewerImage}
+        mentionNames={allMemberNames}
+        colors={colors}
+        styles={styles}
+      />
+    ) : (
+      <TheirBubble
+        body={m.body}
+        imageUrl={m.image_url}
+        time={formatTime(m.created_at)}
+        name={nameFor(m.user_id)}
+        userId={m.user_id}
+        photo={profileByUser[m.user_id]?.profile_photo_url}
+        isLeader={m.user_id === leaderUserId}
+        onPressImage={setViewerImage}
+        mentionNames={allMemberNames}
+        colors={colors}
+        styles={styles}
+      />
+    );
+  };
+
   // typing display
   const typingNames = Object.values(typingUsers);
   let typingText = '';
@@ -520,78 +618,49 @@ export default function ChatDetail({ navigation, route }) {
           </View>
         </View>
 
-        <ScrollView
-          ref={scrollRef}
-          style={{ flex: 1 }}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
-        >
-          {!loading && items.length === 0 && (
-            <View style={styles.emptyWrap}>
-              <Feather name="message-circle" size={28} color={colors.ink3} />
-              <Text style={styles.emptyText}>No messages yet. Say hello 👋</Text>
-            </View>
-          )}
-
-          {items.map((it) => {
-            if (it.type === 'date') {
-              return (
-                <View key={it.id} style={styles.dateRow}>
-                  <Text style={styles.dateText}>{it.label}</Text>
-                </View>
-              );
-            }
-            if (it.type === 'new') {
-              return (
-                <View key={it.id} style={styles.newRow}>
-                  <Text style={styles.newText}>NEW MESSAGES</Text>
-                </View>
-              );
-            }
-            const m = it.msg;
-            if (m.kind === 'system') {
-              return <SystemPill key={m.id} body={m.body} overdue={/overdue/i.test(m.body || '')} colors={colors} styles={styles} />;
-            }
-            const mine = m.user_id === viewerId;
-            return mine ? (
-              <MineBubble
-                key={m.id}
-                body={m.body}
-                imageUrl={m.image_url}
-                time={formatTime(m.created_at)}
-                onPressImage={setViewerImage}
-                mentionNames={allMemberNames}
-                colors={colors}
-                styles={styles}
-              />
-            ) : (
-              <TheirBubble
-                key={m.id}
-                body={m.body}
-                imageUrl={m.image_url}
-                time={formatTime(m.created_at)}
-                name={nameFor(m.user_id)}
-                userId={m.user_id}
-                photo={profileByUser[m.user_id]?.profile_photo_url}
-                isLeader={m.user_id === leaderUserId}
-                onPressImage={setViewerImage}
-                mentionNames={allMemberNames}
-                colors={colors}
-                styles={styles}
-              />
-            );
-          })}
-
-          {typingText ? (
-            <View style={styles.typingRow}>
-              <View style={styles.typingBubble}>
-                <Text style={styles.typingText}>{typingText}</Text>
+        {items.length === 0 ? (
+          // Empty state rendered outside the list (inverted ListEmptyComponent
+          // would render upside-down). Only show once history has loaded.
+          <View style={styles.emptyFill}>
+            {!loading && !msgsLoading && (
+              <View style={styles.emptyWrap}>
+                <Feather name="message-circle" size={28} color={colors.ink3} />
+                <Text style={styles.emptyText}>No messages yet. Say hello 👋</Text>
               </View>
-            </View>
-          ) : null}
-        </ScrollView>
+            )}
+          </View>
+        ) : (
+          <FlatList
+            ref={listRef}
+            style={{ flex: 1 }}
+            data={renderData}
+            inverted
+            keyExtractor={(it) => it.id}
+            renderItem={renderItem}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            onEndReached={onEndReached}
+            onEndReachedThreshold={0.4}
+            initialNumToRender={20}
+            maxToRenderPerBatch={12}
+            windowSize={11}
+            // Inverted: header sits at the visual BOTTOM (newest end) → typing row.
+            ListHeaderComponent={typingText ? (
+              <View style={styles.typingRow}>
+                <View style={styles.typingBubble}>
+                  <Text style={styles.typingText}>{typingText}</Text>
+                </View>
+              </View>
+            ) : null}
+            // Inverted: footer sits at the visual TOP → "loading older" spinner.
+            ListFooterComponent={isFetchingNextPage ? (
+              <View style={{ paddingVertical: 12 }}>
+                <ActivityIndicator size="small" color={colors.green} />
+              </View>
+            ) : null}
+          />
+        )}
 
         {/* Uploading banner */}
         {uploadingImage && (
@@ -891,6 +960,7 @@ const makeStyles = (colors) => StyleSheet.create({
 
   scrollContent: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16, gap: 4 },
 
+  emptyFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyWrap: { alignItems: 'center', justifyContent: 'center', paddingTop: 80, gap: 10 },
   emptyText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2 },
 

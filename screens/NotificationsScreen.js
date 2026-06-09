@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, RefreshControl, Image,
+  View, Text, StyleSheet, Pressable, ScrollView, SectionList, ActivityIndicator, RefreshControl, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -116,7 +116,7 @@ export default function NotificationsScreen({ navigation }) {
       if (!uid) { setRows([]); setLoading(false); return; }
       const { data } = await supabase
         .from('notifications')
-        .select('*')
+        .select('id, user_id, created_at, read_at, title, body, type, category, circle_id, target_screen, target_params')
         .eq('user_id', uid)
         .order('created_at', { ascending: false })
         .limit(200);
@@ -161,7 +161,7 @@ export default function NotificationsScreen({ navigation }) {
       if (!map.has(label)) map.set(label, []);
       map.get(label).push(r);
     });
-    return [...map.entries()].map(([label, items]) => ({ label, items }));
+    return [...map.entries()].map(([label, items]) => ({ label, items, data: items }));
   }, [filtered]);
 
   const markAllRead = async () => {
@@ -231,33 +231,34 @@ export default function NotificationsScreen({ navigation }) {
         </ScrollView>
       </View>
 
-      <ScrollView
+      <SectionList
+        sections={sections}
+        keyExtractor={n => n.id}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.green} colors={[colors.green]} />
         }
-      >
-        {loading && rows.length === 0 && (
-          <View style={styles.centerPad}><ActivityIndicator color={colors.green} /></View>
+        ListHeaderComponent={
+          loading && rows.length === 0 ? (
+            <View style={styles.centerPad}><ActivityIndicator color={colors.green} /></View>
+          ) : null
+        }
+        ListEmptyComponent={
+          !(loading && rows.length === 0) ? (
+            <View style={styles.emptyWrap}>
+              <Feather name="bell" size={28} color={colors.ink3} />
+              <Text style={styles.emptyText}>You're all caught up.</Text>
+            </View>
+          ) : null
+        }
+        renderSectionHeader={({ section }) => (
+          <Text style={styles.groupLabel}>{section.label}</Text>
         )}
-
-        {!(loading && rows.length === 0) && filtered.length === 0 && (
-          <View style={styles.emptyWrap}>
-            <Feather name="bell" size={28} color={colors.ink3} />
-            <Text style={styles.emptyText}>You're all caught up.</Text>
-          </View>
+        renderItem={({ item: n }) => (
+          <NotificationRow n={n} onPress={() => open(n)} />
         )}
-
-        {sections.map(section => (
-          <View key={section.label}>
-            <Text style={styles.groupLabel}>{section.label}</Text>
-            {section.items.map(n => (
-              <NotificationRow key={n.id} n={n} onPress={() => open(n)} />
-            ))}
-          </View>
-        ))}
-      </ScrollView>
+      />
     </SafeAreaView>
   );
 }

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, useRef, useEffect } from 'react';
 import {
-  View, Text, TextInput, ScrollView, StyleSheet, Pressable, Modal,
+  View, Text, TextInput, ScrollView, StyleSheet, Pressable, Modal, SectionList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -207,6 +207,8 @@ export default function TransactionHistory({ navigation }) {
 
   const filterLabel = `${range.label} · ${circleFilter || 'All circles'}`;
 
+  const sectionListData = sections.map((s) => ({ key: s.key, data: s.items }));
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Header */}
@@ -241,70 +243,94 @@ export default function TransactionHistory({ navigation }) {
         )}
       </View>
 
-      <ScrollView
+      <SectionList
+        sections={sectionListData}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-      >
-        {/* Filter pill */}
-        <Pressable style={styles.filterPill} onPress={() => setFilterOpen(true)}>
-          <Feather name="filter" size={16} color={colors.ink3} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.filterPillLabel}>Showing</Text>
-            <Text style={styles.filterPillValue} numberOfLines={1}>{filterLabel}</Text>
-          </View>
-          <Feather name="chevron-down" size={18} color={colors.ink3} />
-        </Pressable>
-
-        {/* Money in / out hero — HERO: kept hardcoded in both themes */}
-        <LinearGradient
-          colors={['#17160f', '#16361f']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={heroStyles.hero}
-        >
-          <View style={heroStyles.heroCol}>
-            <View style={heroStyles.heroLabelRow}>
-              <View style={heroStyles.heroDotIn}>
-                <Feather name="arrow-down" size={11} color="#0a2a05" />
+        stickySectionHeadersEnabled={false}
+        ListHeaderComponent={(
+          <>
+            {/* Filter pill */}
+            <Pressable style={styles.filterPill} onPress={() => setFilterOpen(true)}>
+              <Feather name="filter" size={16} color={colors.ink3} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.filterPillLabel}>Showing</Text>
+                <Text style={styles.filterPillValue} numberOfLines={1}>{filterLabel}</Text>
               </View>
-              <Text style={heroStyles.heroLabel}>MONEY IN</Text>
-            </View>
-            <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyIn)}</Text>
-            <Text style={heroStyles.heroSub}>
-              {hero.payoutCount} {hero.payoutCount === 1 ? 'payout' : 'payouts'} · {hero.refundCount} {hero.refundCount === 1 ? 'refund' : 'refunds'}
-            </Text>
+              <Feather name="chevron-down" size={18} color={colors.ink3} />
+            </Pressable>
+
+            {/* Money in / out hero — HERO: kept hardcoded in both themes */}
+            <LinearGradient
+              colors={['#17160f', '#16361f']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={heroStyles.hero}
+            >
+              <View style={heroStyles.heroCol}>
+                <View style={heroStyles.heroLabelRow}>
+                  <View style={heroStyles.heroDotIn}>
+                    <Feather name="arrow-down" size={11} color="#0a2a05" />
+                  </View>
+                  <Text style={heroStyles.heroLabel}>MONEY IN</Text>
+                </View>
+                <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyIn)}</Text>
+                <Text style={heroStyles.heroSub}>
+                  {hero.payoutCount} {hero.payoutCount === 1 ? 'payout' : 'payouts'} · {hero.refundCount} {hero.refundCount === 1 ? 'refund' : 'refunds'}
+                </Text>
+              </View>
+
+              <View style={heroStyles.heroDivider} />
+
+              <View style={[heroStyles.heroCol, { alignItems: 'flex-end' }]}>
+                <View style={heroStyles.heroLabelRow}>
+                  <Feather name="arrow-up" size={11} color="rgba(255,255,255,0.7)" />
+                  <Text style={[heroStyles.heroLabel, heroStyles.heroLabelOut]}>MONEY OUT</Text>
+                </View>
+                <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyOut)}</Text>
+                <Text style={heroStyles.heroSub}>
+                  {hero.contribCount} {hero.contribCount === 1 ? 'contribution' : 'contributions'}
+                </Text>
+              </View>
+            </LinearGradient>
+
+            {/* Tabs */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>
+              {TABS.map((t) => {
+                const active = t === activeTab;
+                return (
+                  <Pressable key={t} onPress={() => setActiveTab(t)} style={[styles.tab, active && styles.tabActive]}>
+                    <Text style={[styles.tabText, active && styles.tabTextActive]}>{t}</Text>
+                    <Text style={[styles.tabCount, active && styles.tabCountActive]}>{counts[t]}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        )}
+        renderSectionHeader={({ section }) => (
+          <Text style={styles.sectionLabel}>{section.key}</Text>
+        )}
+        renderItem={({ item, index, section }) => (
+          <View
+            style={[
+              styles.txCard,
+              styles.txCardItem,
+              index === 0 && styles.txCardFirst,
+              index === section.data.length - 1 && styles.txCardLast,
+            ]}
+          >
+            <TxRow
+              tx={item}
+              isLast={index === section.data.length - 1}
+              colors={colors}
+              styles={styles}
+            />
           </View>
-
-          <View style={heroStyles.heroDivider} />
-
-          <View style={[heroStyles.heroCol, { alignItems: 'flex-end' }]}>
-            <View style={heroStyles.heroLabelRow}>
-              <Feather name="arrow-up" size={11} color="rgba(255,255,255,0.7)" />
-              <Text style={[heroStyles.heroLabel, heroStyles.heroLabelOut]}>MONEY OUT</Text>
-            </View>
-            <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyOut)}</Text>
-            <Text style={heroStyles.heroSub}>
-              {hero.contribCount} {hero.contribCount === 1 ? 'contribution' : 'contributions'}
-            </Text>
-          </View>
-        </LinearGradient>
-
-        {/* Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>
-          {TABS.map((t) => {
-            const active = t === activeTab;
-            return (
-              <Pressable key={t} onPress={() => setActiveTab(t)} style={[styles.tab, active && styles.tabActive]}>
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t}</Text>
-                <Text style={[styles.tabCount, active && styles.tabCountActive]}>{counts[t]}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        {/* Grouped list */}
-        {sections.length === 0 ? (
+        )}
+        ListEmptyComponent={(
           <View style={styles.emptyState}>
             <Feather name="inbox" size={32} color={colors.ink3} />
             <Text style={styles.emptyText}>
@@ -313,19 +339,8 @@ export default function TransactionHistory({ navigation }) {
                 : 'No transactions in this range'}
             </Text>
           </View>
-        ) : (
-          sections.map((section) => (
-            <View key={section.key} style={{ marginBottom: 8 }}>
-              <Text style={styles.sectionLabel}>{section.key}</Text>
-              <View style={styles.txCard}>
-                {section.items.map((tx, i) => (
-                  <TxRow key={tx.id} tx={tx} isLast={i === section.items.length - 1} colors={colors} styles={styles} />
-                ))}
-              </View>
-            </View>
-          ))
         )}
-      </ScrollView>
+      />
 
       <FilterSheet
         visible={filterOpen}
@@ -666,6 +681,13 @@ const makeStyles = (colors) => StyleSheet.create({
     letterSpacing: 0.6, marginBottom: 8, marginTop: 6,
   },
   txCard: { backgroundColor: colors.surface, borderRadius: 18, paddingHorizontal: 12 },
+  /* Per-section card reproduced across virtualized rows: each row carries the
+     card background + horizontal padding; only the first row rounds the top and
+     only the last row rounds the bottom + adds the inter-section gap, so each
+     section's rows still read as one rounded card exactly as before. */
+  txCardItem: { borderRadius: 0 },
+  txCardFirst: { borderTopLeftRadius: 18, borderTopRightRadius: 18 },
+  txCardLast: { borderBottomLeftRadius: 18, borderBottomRightRadius: 18, marginBottom: 8 },
   txRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   txRowBorder: { borderBottomWidth: colors.hairline, borderBottomColor: colors.border },
   txIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

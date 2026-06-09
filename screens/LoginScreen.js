@@ -97,6 +97,11 @@ export default function LoginScreen({ navigation }) {
       return;
     }
 
+    // DEV ONLY — temporary access-token dump for manual testing. REMOVE BEFORE SHIP.
+    if (__DEV__) {
+      console.log('ACCESS_TOKEN', (await supabase.auth.getSession()).data.session?.access_token);
+    }
+
     // Success — wipe stack and land on Dashboard
     navigation.reset({
       index: 0,

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
-  ScrollView,
+  FlatList,
   StyleSheet,
   Pressable,
   RefreshControl,
@@ -248,73 +248,88 @@ export default function Circles() {
     return circles;
   }, [circles, filter]);
 
+  const renderItem = useCallback(
+    ({ item: circle }) => (
+      <CircleCard
+        circle={circle}
+        onPress={() =>
+          navigation.navigate('CircleDetail', { circleId: circle.id })
+        }
+      />
+    ),
+    [navigation]
+  );
+
+  const keyExtractor = useCallback((circle) => circle.id, []);
+
+  // Early return AFTER all hooks — keeps hook order stable between the loading
+  // and loaded renders (React requires the same hooks every render).
   if (loading && circles.length === 0) {
     return <CirclesSkeleton />;
   }
 
+  const ListHeader = (
+    <>
+      <Header
+        unreadCount={unreadCount}
+        onSearch={() => navigation.navigate('CircleSearch')}
+        onBell={() => navigation.navigate('Notifications')}
+      />
+      <SummaryCard summary={summary} />
+
+      <View style={styles.actionsRow}>
+        <Pressable
+          style={({ pressed }) => [styles.primaryAction, pressed && { opacity: 0.85 }]}
+          onPress={() => navigation.navigate('CreateCircle')}
+        >
+          <Feather name="plus" size={16} color={colors.onGreen} />
+          <Text style={styles.primaryActionText}>Create Circle</Text>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.secondaryAction, pressed && { opacity: 0.85 }]}
+          onPress={() => navigation.navigate('JoinCircle')}
+        >
+          <Feather name="log-in" size={16} color={colors.ink} />
+          <Text style={styles.secondaryActionText}>Join Circle</Text>
+        </Pressable>
+      </View>
+
+      <FilterTabs filter={filter} setFilter={setFilter} counts={counts} />
+    </>
+  );
+
+  const ListEmpty = (
+    <View style={styles.emptyState}>
+      <Feather name="users" size={28} color={colors.ink3} />
+      <Text style={styles.emptyStateTitle}>
+        {filter === 'leading'
+          ? "You're not leading any circles yet"
+          : filter === 'member'
+          ? "You're not a member in any circles yet"
+          : 'No circles yet'}
+      </Text>
+      <Text style={styles.emptyStateBody}>
+        {filter === 'all'
+          ? 'Create one or join via invite to get started.'
+          : 'Switch filters or create a new circle.'}
+      </Text>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView
+      <FlatList
+        data={visibleCircles}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        ListHeaderComponent={ListHeader}
+        ListEmptyComponent={ListEmpty}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.green} colors={[colors.green]} />
         }
-      >
-        <Header
-          unreadCount={unreadCount}
-          onSearch={() => navigation.navigate('CircleSearch')}
-          onBell={() => navigation.navigate('Notifications')}
-        />
-        <SummaryCard summary={summary} />
-
-        <View style={styles.actionsRow}>
-          <Pressable
-            style={({ pressed }) => [styles.primaryAction, pressed && { opacity: 0.85 }]}
-            onPress={() => navigation.navigate('CreateCircle')}
-          >
-            <Feather name="plus" size={16} color={colors.onGreen} />
-            <Text style={styles.primaryActionText}>Create Circle</Text>
-          </Pressable>
-          <Pressable
-            style={({ pressed }) => [styles.secondaryAction, pressed && { opacity: 0.85 }]}
-            onPress={() => navigation.navigate('JoinCircle')}
-          >
-            <Feather name="log-in" size={16} color={colors.ink} />
-            <Text style={styles.secondaryActionText}>Join Circle</Text>
-          </Pressable>
-        </View>
-
-        <FilterTabs filter={filter} setFilter={setFilter} counts={counts} />
-
-        {visibleCircles.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Feather name="users" size={28} color={colors.ink3} />
-            <Text style={styles.emptyStateTitle}>
-              {filter === 'leading'
-                ? "You're not leading any circles yet"
-                : filter === 'member'
-                ? "You're not a member in any circles yet"
-                : 'No circles yet'}
-            </Text>
-            <Text style={styles.emptyStateBody}>
-              {filter === 'all'
-                ? 'Create one or join via invite to get started.'
-                : 'Switch filters or create a new circle.'}
-            </Text>
-          </View>
-        ) : (
-          visibleCircles.map((circle) => (
-            <CircleCard
-              key={circle.id}
-              circle={circle}
-              onPress={() =>
-                navigation.navigate('CircleDetail', { circleId: circle.id })
-              }
-            />
-          ))
-        )}
-      </ScrollView>
+      />
     </SafeAreaView>
   );
 }

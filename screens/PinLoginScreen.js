@@ -218,6 +218,10 @@ export default function PinLoginScreen({ navigation }) {
 
     if (data === true) {
       await clearLock();
+      // DEV ONLY — temporary access-token dump for manual testing. REMOVE BEFORE SHIP.
+      if (__DEV__) {
+        console.log('ACCESS_TOKEN', (await supabase.auth.getSession()).data.session?.access_token);
+      }
       navigation.reset({
         index: 0,
         routes: [{ name: 'Dashboard' }],

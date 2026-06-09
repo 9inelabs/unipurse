@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator,
+  View, Text, StyleSheet, FlatList, Pressable, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -152,94 +152,109 @@ export default function CircleInsuranceDetail({ navigation, route }) {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <Header navigation={navigation} title={circle.name} colors={colors} styles={styles} />
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Hero — circle's pool balance (brand-green gradient stays) */}
-        <LinearGradient
-          colors={['#74ff5e', '#5be346']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
-        >
-          <View style={styles.heroTopRow}>
-            <Text style={styles.heroLabel}>CIRCLE INSURANCE POOL</Text>
-            <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
-              <View style={[styles.statusDot, { backgroundColor: statusFg }]} />
-              <Text style={[styles.statusPillText, { color: statusFg }]}>{statusText}</Text>
-            </View>
+      <FlatList
+        data={transactions}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item, index }) => (
+          <View
+            style={[
+              styles.historyCellWrap,
+              index === 0 && styles.historyCellFirst,
+              index === transactions.length - 1 && styles.historyCellLast,
+            ]}
+          >
+            <HistoryRow
+              txn={item}
+              isLast={index === transactions.length - 1}
+              colors={colors}
+              styles={styles}
+            />
           </View>
-          <Text style={styles.heroAmount}>
-            {formatNaira(circle.insurance_pool_balance)}
-          </Text>
-          <Text style={styles.heroSub}>
-            across {activeMemberCount} {activeMemberCount === 1 ? 'member' : 'members'} ·
-            round {circle.current_round || 1} of {circle.member_limit}
-          </Text>
-        </LinearGradient>
+        )}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={(
+          <View style={styles.scrollHeader}>
+            {/* Hero — circle's pool balance (brand-green gradient stays) */}
+            <LinearGradient
+              colors={['#74ff5e', '#5be346']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.heroCard}
+            >
+              <View style={styles.heroTopRow}>
+                <Text style={styles.heroLabel}>CIRCLE INSURANCE POOL</Text>
+                <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
+                  <View style={[styles.statusDot, { backgroundColor: statusFg }]} />
+                  <Text style={[styles.statusPillText, { color: statusFg }]}>{statusText}</Text>
+                </View>
+              </View>
+              <Text style={styles.heroAmount}>
+                {formatNaira(circle.insurance_pool_balance)}
+              </Text>
+              <Text style={styles.heroSub}>
+                across {activeMemberCount} {activeMemberCount === 1 ? 'member' : 'members'} ·
+                round {circle.current_round || 1} of {circle.member_limit}
+              </Text>
+            </LinearGradient>
 
-        {/* Your share */}
-        <View style={styles.card}>
-          <Text style={styles.cardLabel}>YOUR SHARE</Text>
-          <View style={styles.shareRow}>
-            <View>
-              <Text style={styles.shareAmount}>{formatNaira(myShare)}</Text>
-              <Text style={styles.shareSub}>
-                {myRoundCount === 0
-                  ? 'No contributions yet'
-                  : `from ${myRoundCount} round${myRoundCount === 1 ? '' : 's'} · ${formatNaira(myShare / myRoundCount)} each`}
+            {/* Your share */}
+            <View style={styles.card}>
+              <Text style={styles.cardLabel}>YOUR SHARE</Text>
+              <View style={styles.shareRow}>
+                <View>
+                  <Text style={styles.shareAmount}>{formatNaira(myShare)}</Text>
+                  <Text style={styles.shareSub}>
+                    {myRoundCount === 0
+                      ? 'No contributions yet'
+                      : `from ${myRoundCount} round${myRoundCount === 1 ? '' : 's'} · ${formatNaira(myShare / myRoundCount)} each`}
+                  </Text>
+                </View>
+                <View style={styles.refundablePill}>
+                  <Feather name="shield" size={13} color={colors.greenD} />
+                  <Text style={styles.refundablePillText}>Refundable</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Refund expected */}
+            <View style={styles.card}>
+              <Text style={styles.cardLabel}>REFUND EXPECTED</Text>
+              <View style={styles.refundRow}>
+                <Text style={styles.refundDate}>{formatDateLong(refundDate)}</Text>
+                {refundRel ? <Text style={styles.refundRel}>{refundRel}</Text> : null}
+              </View>
+              <View style={styles.cardDivider} />
+              <Text style={styles.refundExplain}>
+                If the circle completes with no defaults, your full {formatNaira(myShare)} is sent to your linked bank account.
               </Text>
             </View>
-            <View style={styles.refundablePill}>
-              <Feather name="shield" size={13} color={colors.greenD} />
-              <Text style={styles.refundablePillText}>Refundable</Text>
-            </View>
-          </View>
-        </View>
 
-        {/* Refund expected */}
-        <View style={styles.card}>
-          <Text style={styles.cardLabel}>REFUND EXPECTED</Text>
-          <View style={styles.refundRow}>
-            <Text style={styles.refundDate}>{formatDateLong(refundDate)}</Text>
-            {refundRel ? <Text style={styles.refundRel}>{refundRel}</Text> : null}
+            {/* Pool history */}
+            <Text style={styles.sectionTitle}>Pool history</Text>
           </View>
-          <View style={styles.cardDivider} />
-          <Text style={styles.refundExplain}>
-            If the circle completes with no defaults, your full {formatNaira(myShare)} is sent to your linked bank account.
-          </Text>
-        </View>
-
-        {/* Pool history */}
-        <Text style={styles.sectionTitle}>Pool history</Text>
-        {transactions.length === 0 ? (
+        )}
+        ListEmptyComponent={(
           <View style={styles.historyEmpty}>
             <Text style={styles.historyEmptyText}>
               No pool activity yet. The first contribution will appear here.
             </Text>
           </View>
-        ) : (
-          <View style={styles.historyCard}>
-            {transactions.map((t, idx) => (
-              <HistoryRow
-                key={t.id}
-                txn={t}
-                isLast={idx === transactions.length - 1}
-                colors={colors}
-                styles={styles}
-              />
-            ))}
+        )}
+        ListFooterComponent={(
+          <View style={styles.scrollFooter}>
+            {/* UCR backstop */}
+            <View style={styles.ucrCard}>
+              <Feather name="home" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
+              <Text style={styles.ucrText}>
+                Even if a default exceeds this pool, the{' '}
+                <Text style={styles.ucrTextBold}>UniPurse Central Reserve</Text>
+                {' '}covers the rest. Your refund is never reduced because someone else defaulted.
+              </Text>
+            </View>
           </View>
         )}
-
-        {/* UCR backstop */}
-        <View style={styles.ucrCard}>
-          <Feather name="home" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
-          <Text style={styles.ucrText}>
-            Even if a default exceeds this pool, the{' '}
-            <Text style={styles.ucrTextBold}>UniPurse Central Reserve</Text>
-            {' '}covers the rest. Your refund is never reduced because someone else defaulted.
-          </Text>
-        </View>
-      </ScrollView>
+      />
     </SafeAreaView>
   );
 }
@@ -325,6 +340,8 @@ const makeStyles = (colors) => StyleSheet.create({
   headerTitle: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, letterSpacing: -0.3 },
 
   scroll: { paddingHorizontal: 20, paddingBottom: 28 },
+  scrollHeader: {},
+  scrollFooter: {},
 
   /* Hero (brand-green gradient — stays green in both modes) */
   heroCard: { borderRadius: 18, padding: 18, marginBottom: 14 },
@@ -375,6 +392,9 @@ const makeStyles = (colors) => StyleSheet.create({
   /* Pool history */
   sectionTitle: { marginTop: 12, marginBottom: 8, fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.ink, letterSpacing: -0.2 },
   historyCard: { backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 4, marginBottom: 14 },
+  historyCellWrap: { backgroundColor: colors.surface },
+  historyCellFirst: { paddingTop: 4, borderTopLeftRadius: 14, borderTopRightRadius: 14 },
+  historyCellLast: { paddingBottom: 4, borderBottomLeftRadius: 14, borderBottomRightRadius: 14, marginBottom: 14 },
   historyRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: 16, paddingVertical: 11,

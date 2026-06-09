@@ -7,9 +7,18 @@ import { StatusBar } from 'expo-status-bar';
 import * as Sentry from '@sentry/react-native';
 
 import { useEffect } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { usePushNotifications } from './lib/push';
 import { ThemeProvider, useTheme, navigationTheme } from './theme/ThemeProvider';
 import { applySystemNavBar } from './lib/systemNavBar';
+
+// One react-query client for the whole app — caches list fetches so revisiting a
+// screen reuses data instead of refetching. staleTime keeps recent data "fresh".
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 30_000, gcTime: 5 * 60_000, retry: 1, refetchOnWindowFocus: false },
+  },
+});
 
 // Automatic crash / error reporting. DSN is public-safe; the source-map upload
 // auth token is provided by the build environment (SENTRY_AUTH_TOKEN), never here.
@@ -178,6 +187,7 @@ function Root({ navigationRef }) {
   }
 
   return (
+    <QueryClientProvider client={queryClient}>
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* Status bar adapts to the active theme (dark icons on light bg, and
           light icons on the dark bg). */}
@@ -256,6 +266,7 @@ function Root({ navigationRef }) {
         </NavigationContainer>
       </AppGate>
     </View>
+    </QueryClientProvider>
   );
 }
 

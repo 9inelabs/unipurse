@@ -4,6 +4,7 @@ import {
   Text,
   TextInput,
   ScrollView,
+  FlatList,
   StyleSheet,
   Pressable,
 } from 'react-native';
@@ -288,66 +289,75 @@ export default function Activity() {
         )}
       </View>
 
-      <ScrollView
+      <FlatList
+        data={visibleList}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item, index }) => (
+          <TransactionRow
+            tx={item}
+            isLast={index === visibleList.length - 1}
+          />
+        )}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-      >
-        {/* Month summary card */}
-        <SummaryCard summary={summary} />
+        ListHeaderComponent={
+          <>
+            {/* Month summary card */}
+            <SummaryCard summary={summary} />
 
-        {/* See full transaction history */}
-        <Pressable
-          style={styles.historyPill}
-          onPress={() => navigation.navigate('TransactionHistory')}
-        >
-          <View style={styles.historyPillLeft}>
-            <View style={styles.historyPillIcon}>
-              <Feather name="clock" size={15} color={colors.ink} />
-            </View>
-            <Text style={styles.historyPillText}>See transaction history</Text>
-          </View>
-          <Feather name="chevron-right" size={18} color={colors.ink3} />
-        </Pressable>
+            {/* See full transaction history */}
+            <Pressable
+              style={styles.historyPill}
+              onPress={() => navigation.navigate('TransactionHistory')}
+            >
+              <View style={styles.historyPillLeft}>
+                <View style={styles.historyPillIcon}>
+                  <Feather name="clock" size={15} color={colors.ink} />
+                </View>
+                <Text style={styles.historyPillText}>See transaction history</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={colors.ink3} />
+            </Pressable>
 
-        {/* Filter pills (horizontally scrollable so they don't squash) */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
-        >
-          {FILTERS.map((f) => {
-            const active = f === activeFilter;
-            return (
-              <Pressable
-                key={f}
-                onPress={() => setActiveFilter(f)}
-                style={[styles.filterPill, active && styles.filterPillActive]}
-              >
-                <Text
-                  style={[
-                    styles.filterPillText,
-                    active && styles.filterPillTextActive,
-                  ]}
-                >
-                  {f}
-                </Text>
-                <Text
-                  style={[
-                    styles.filterPillCount,
-                    active && styles.filterPillCountActive,
-                  ]}
-                >
-                  {counts[f]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        {/* Transaction list */}
-        <View style={styles.transactionCard}>
-          {visibleList.length === 0 ? (
+            {/* Filter pills (horizontally scrollable so they don't squash) */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterRow}
+            >
+              {FILTERS.map((f) => {
+                const active = f === activeFilter;
+                return (
+                  <Pressable
+                    key={f}
+                    onPress={() => setActiveFilter(f)}
+                    style={[styles.filterPill, active && styles.filterPillActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        active && styles.filterPillTextActive,
+                      ]}
+                    >
+                      {f}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.filterPillCount,
+                        active && styles.filterPillCountActive,
+                      ]}
+                    >
+                      {counts[f]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        }
+        ListEmptyComponent={
+          <View style={styles.transactionCard}>
             <View style={styles.emptyState}>
               <Feather name="inbox" size={32} color={colors.ink3} />
               <Text style={styles.emptyText}>
@@ -358,17 +368,22 @@ export default function Activity() {
                   : `No ${activeFilter.toLowerCase()} yet`}
               </Text>
             </View>
-          ) : (
-            visibleList.map((tx, i) => (
-              <TransactionRow
-                key={tx.id}
-                tx={tx}
-                isLast={i === visibleList.length - 1}
-              />
-            ))
-          )}
-        </View>
-      </ScrollView>
+          </View>
+        }
+        CellRendererComponent={({ index, children, style, ...props }) => (
+          <View
+            style={[
+              style,
+              styles.cardCell,
+              index === 0 && styles.cardCellFirst,
+              index === visibleList.length - 1 && styles.cardCellLast,
+            ]}
+            {...props}
+          >
+            {children}
+          </View>
+        )}
+      />
     </SafeAreaView>
   );
 }
@@ -672,6 +687,20 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: 18,
     paddingHorizontal: 12,
+  },
+  // Each virtualized row cell carries the card surface + horizontal padding;
+  // first/last cells round the outer corners so the rows read as one card.
+  cardCell: {
+    backgroundColor: colors.surface,
+    paddingHorizontal: 12,
+  },
+  cardCellFirst: {
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+  },
+  cardCellLast: {
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
   },
   txRow: {
     flexDirection: 'row',

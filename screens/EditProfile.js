@@ -35,7 +35,10 @@ const NIGERIAN_STATES = [
 
 function maskPhone(phone) {
   if (!phone) return '';
-  const national = phone.replace(/^\+234/, '');
+  // Reduce to the Nigerian national number (last 10 digits) so the country code
+  // is never doubled — handles values stored as +234…, 0-prefixed, or with a
+  // duplicated country code (+234234…).
+  const national = String(phone).replace(/\D/g, '').slice(-10);
   if (national.length < 10) return phone;
   return `+234 ${national.slice(0, 3)} ••• ${national.slice(6)}`;
 }
