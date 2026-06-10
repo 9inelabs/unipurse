@@ -59,6 +59,15 @@ import TrustScoreDetail from './screens/TrustScoreDetail';
 import BankAccountsList from './screens/BankAccountsList';
 import AddBankAccount from './screens/AddBankAccount';
 import SecuritySettings from './screens/SecuritySettings';
+import HelpSupport from './screens/HelpSupport';
+import SupportChat from './screens/SupportChat';
+import DisputeForm from './screens/DisputeForm';
+import TicketConfirmation from './screens/TicketConfirmation';
+import DisputeDetail from './screens/DisputeDetail';
+import MyTickets from './screens/MyTickets';
+import SupportArticleList from './screens/SupportArticleList';
+import SupportArticleDetail from './screens/SupportArticleDetail';
+import SupportSearch from './screens/SupportSearch';
 import ChangePin from './screens/ChangePin';
 import FloatingTabBar from './components/FloatingTabBar';
 import { ToastProvider } from './components/Toast';
@@ -222,6 +231,15 @@ function Root({ navigationRef }) {
           <Stack.Screen name="BankAccountsList" component={BankAccountsList} />
           <Stack.Screen name="AddBankAccount" component={AddBankAccount} />
           <Stack.Screen name="SecuritySettings" component={SecuritySettings} />
+          <Stack.Screen name="HelpSupport" component={HelpSupport} />
+          <Stack.Screen name="SupportChat" component={SupportChat} />
+          <Stack.Screen name="DisputeForm" component={DisputeForm} />
+          <Stack.Screen name="TicketConfirmation" component={TicketConfirmation} />
+          <Stack.Screen name="DisputeDetail" component={DisputeDetail} />
+          <Stack.Screen name="MyTickets" component={MyTickets} />
+          <Stack.Screen name="SupportArticleList" component={SupportArticleList} />
+          <Stack.Screen name="SupportArticleDetail" component={SupportArticleDetail} />
+          <Stack.Screen name="SupportSearch" component={SupportSearch} />
           <Stack.Screen name="ChangePin" component={ChangePin} />
           <Stack.Screen name="ChatDetail" component={ChatDetail} />
           <Stack.Screen name="CreateCircle" component={CreateCircleStack} />

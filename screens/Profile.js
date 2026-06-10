@@ -321,7 +321,7 @@ export default function Profile() {
     {
       title: 'SUPPORT',
       rows: [
-        { icon: 'help-circle', label: 'Help & support', onPress: () => comingSoon('Help & Support') },
+        { icon: 'help-circle', label: 'Help & support', onPress: () => navigation.navigate('HelpSupport') },
         { icon: 'gift', label: 'Refer a friend', value: '₦500/ref', onPress: () => comingSoon('Referrals') },
         { icon: 'share-2', label: 'Share the app', onPress: handleShare },
       ],
