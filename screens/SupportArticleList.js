@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, Pressable, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
@@ -48,25 +48,38 @@ export function makeArticleListStyles(colors) {
 }
 
 export default function SupportArticleList({ navigation, route }) {
-  const { topicId, topicLabel } = route?.params || {};
+  // `category` is the exact DB label (e.g. "Getting started"). topicLabel is for the header.
+  const { category, topicLabel } = route?.params || {};
   const { colors } = useTheme();
   const styles = useMemo(() => makeArticleListStyles(colors), [colors]);
 
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
 
-  // Refetch each time the screen gains focus, so dashboard edits appear.
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setArticles(await fetchArticlesByTopic(category));
+    } catch {
+      setError('Could not load articles. Pull to refresh to try again.');
+    }
+  }, [category]);
+
+  // Refetch on focus so dashboard edits appear when the user reopens this topic.
   useFocusEffect(useCallback(() => {
     let cancelled = false;
     setLoading(true);
-    setError(null);
-    fetchArticlesByTopic(topicId)
-      .then((d) => { if (!cancelled) setArticles(d); })
-      .catch(() => { if (!cancelled) setError('Could not load articles. Pull back and try again.'); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+    load().finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [topicId]));
+  }, [load]));
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -94,6 +107,9 @@ export default function SupportArticleList({ navigation, route }) {
           )}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.green} colors={[colors.green]} />
+          }
           ListEmptyComponent={
             <View style={styles.empty}>
               <Feather name="book-open" size={28} color={colors.ink3} />

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Pressable, Linking,
+  View, Text, StyleSheet, ScrollView, Pressable, Linking, RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -43,31 +43,34 @@ export default function HelpSupport({ navigation }) {
 
   const [openTickets, setOpenTickets] = useState(null);
   const [articleCounts, setArticleCounts] = useState({});
+  const [refreshing, setRefreshing] = useState(false);
 
-  // On focus: open-ticket count for the footer + per-topic article counts.
-  // Refetching here means dashboard edits show on reopening the help centre.
-  useFocusEffect(useCallback(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { data: ures } = await supabase.auth.getUser();
-        const uid = ures?.user?.id;
-        if (uid) {
-          const { count, error } = await supabase
-            .from('disputes')
-            .select('id', { count: 'exact', head: true })
-            .eq('user_id', uid)
-            .neq('status', 'resolved');
-          if (!cancelled && !error) setOpenTickets(count ?? null);
-        }
-      } catch { /* ignore */ }
-      try {
-        const counts = await fetchTopicCounts();
-        if (!cancelled) setArticleCounts(counts);
-      } catch { /* counts just show 0 */ }
-    })();
-    return () => { cancelled = true; };
-  }, []));
+  const loadHub = useCallback(async () => {
+    try {
+      const { data: ures } = await supabase.auth.getUser();
+      const uid = ures?.user?.id;
+      if (uid) {
+        const { count, error } = await supabase
+          .from('disputes')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', uid)
+          .neq('status', 'resolved');
+        if (!error) setOpenTickets(count ?? null);
+      }
+    } catch { /* ignore */ }
+    try {
+      setArticleCounts(await fetchTopicCounts());
+    } catch { /* counts just show 0 */ }
+  }, []);
+
+  // Refetch on focus so dashboard edits show on reopening the help centre.
+  useFocusEffect(useCallback(() => { loadHub(); }, [loadHub]));
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadHub();
+    setRefreshing(false);
+  }, [loadHub]);
 
   const tintOf = (tint) => ({
     green: { bg: colors.greenSub, fg: colors.posText },
@@ -94,7 +97,13 @@ export default function HelpSupport({ navigation }) {
         <View style={{ width: 39 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.green} colors={[colors.green]} />
+        }
+      >
         {/* Response-time card */}
         <View style={styles.respCard}>
           <View style={styles.respIcon}>
@@ -141,12 +150,14 @@ export default function HelpSupport({ navigation }) {
         <Text style={styles.sectionTitle}>Browse topics</Text>
         {SUPPORT_TOPICS.map((t) => {
           const tint = tintOf(t.tint);
-          const count = articleCounts[t.id] || 0; // published count from help_articles
+          // Counts are keyed by the DB category value (= the label). Send the
+          // exact label to Supabase, not the slug.
+          const count = articleCounts[t.label] || 0;
           return (
             <Pressable
               key={t.id}
               style={styles.rowCard}
-              onPress={() => navigation.navigate('SupportArticleList', { topicId: t.id, topicLabel: t.label })}
+              onPress={() => navigation.navigate('SupportArticleList', { category: t.label, topicLabel: t.label })}
             >
               <View style={[styles.rowIcon, { backgroundColor: tint.bg }]}>
                 {t.lib === 'mci'

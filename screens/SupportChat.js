@@ -129,29 +129,32 @@ export default function SupportChat({ navigation, route }) {
   }, [MSG_KEY, queryClient]);
 
   // ── Realtime: staff replies (postgres INSERT) + staff "typing" (broadcast) ──
-  //    Both ride the per-conversation channel `support_messages:<id>`. The
-  //    dashboard reply box emits: channel.send({ type:'broadcast', event:'typing',
-  //    payload:{ sender_type:'support', typing:true } }). The "…" bubble shows
-  //    ONLY on a staff-typing event and auto-hides after 3s with no follow-up.
+  //    SHARED CONTRACT with the dashboard (must match EXACTLY):
+  //      channel: "support-conv-<conversationId>"  (default/public channel)
+  //      event:   "staff_typing"
+  //      payload: { sender: 'staff' }
+  //    The "…" bubble shows ONLY on a staff_typing event and auto-hides after 3s.
   useEffect(() => {
-    if (!conversationId) return;
+    if (!conversationId) return; // resolve the id before creating the channel
     const channel = supabase
-      .channel(`support_messages:${conversationId}`)
+      .channel(`support-conv-${conversationId}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'support_messages', filter: `conversation_id=eq.${conversationId}` },
         ({ new: row }) => addMessage(row)
       )
-      .on('broadcast', { event: 'typing' }, ({ payload }) => {
-        // Only staff typing — never the user's own input.
-        const fromStaff = !payload?.sender_type || payload.sender_type === 'support';
-        if (!fromStaff) return;
+      .on('broadcast', { event: 'staff_typing' }, ({ payload }) => {
+        console.log('[SupportChat] staff_typing broadcast received:', payload); // TEMP — remove later
+        // Only staff. The user's own input never emits this event, so this can
+        // never fire for the user; and it only renders when an event arrives.
+        if (payload?.sender && payload.sender !== 'staff') return;
         if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-        if (payload?.typing === false) { setStaffTyping(false); return; }
         setStaffTyping(true);
         typingTimerRef.current = setTimeout(() => setStaffTyping(false), 3000);
       })
-      .subscribe();
+      .subscribe((status) => {
+        console.log(`[SupportChat] channel support-conv-${conversationId} status:`, status); // TEMP — remove later
+      });
     return () => {
       supabase.removeChannel(channel);
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
