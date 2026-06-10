@@ -35,12 +35,6 @@ function normalizePhrase(input: string): string {
   return input.trim().toLowerCase().replace(/[\s-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-// A long, complex random password (the staff member never uses it — they'll set
-// up their own auth later; this just satisfies createUser).
-function randomPassword(): string {
-  return `${crypto.randomUUID()}${crypto.randomUUID().replace(/-/g, '')}Aa1!`;
-}
-
 // Find an existing auth user by email (for graceful "already exists" handling).
 async function findUserByEmail(admin: ReturnType<typeof createClient>, email: string) {
   // Staff base is small — a single large page covers it.
@@ -57,12 +51,16 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const email = (body?.email ?? '').toString().trim().toLowerCase();
     const phrase = (body?.phrase ?? '').toString();
+    const password = (body?.password ?? '').toString();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return jsonResponse({ error: 'Please enter a valid email address.' });
     }
     if (!phrase.trim()) {
       return jsonResponse({ error: 'Please enter your verification phrase.' });
+    }
+    if (password.length < 8) {
+      return jsonResponse({ error: 'Password must be at least 8 characters.' });
     }
 
     const admin = createClient(
@@ -114,7 +112,7 @@ serve(async (req) => {
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
       email,
       email_confirm: true,
-      password: randomPassword(),
+      password, // the staff member's chosen password
     });
 
     if (created?.user) {
