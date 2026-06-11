@@ -41,7 +41,7 @@ export default function PayoutReceipt({ navigation, route }) {
       if (!p) { setLoading(false); return; }
 
       const { data: circle } = await supabase
-        .from('circles').select('name, member_limit').eq('id', p.circle_id).single();
+        .from('circles').select('name, member_limit, interval_days').eq('id', p.circle_id).single();
 
       const { data: mem } = await supabase
         .from('circle_members').select('user_id, slot_number')

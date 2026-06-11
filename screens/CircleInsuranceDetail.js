@@ -8,6 +8,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
+import { intervalDays } from '../lib/cycleMath';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
@@ -38,10 +39,7 @@ function weeksUntil(iso) {
 
 function estimateCycleEndDate(circle) {
   if (!circle?.start_date) return null;
-  const cadenceDays =
-    circle.cadence === 'weekly' ? 7 :
-    circle.cadence === 'biweekly' ? 14 :
-    30;
+  const cadenceDays = intervalDays(circle);
   const rounds = circle.member_limit || 1;
   const start = new Date(circle.start_date);
   start.setDate(start.getDate() + rounds * cadenceDays);
@@ -68,7 +66,7 @@ export default function CircleInsuranceDetail({ navigation, route }) {
 
       const [circleRes, txRes, membersRes] = await Promise.all([
         supabase.from('circles')
-          .select('id, name, status, member_limit, contribution_amount, cadence, start_date, insurance_pool_balance, current_round, completed_at')
+          .select('id, name, status, member_limit, contribution_amount, cadence, start_date, insurance_pool_balance, current_round, completed_at, interval_days')
           .eq('id', circleId).single(),
         supabase.from('insurance_pool_transactions')
           .select('id, circle_id, user_id, kind, amount, balance_after, round_number, created_at')

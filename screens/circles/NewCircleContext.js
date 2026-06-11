@@ -1,10 +1,13 @@
 import { createContext, useContext, useMemo, useState } from 'react';
+import { computeNetPayout } from '../../lib/payoutMath';
 
 const initialDraft = {
   name: '',
   avatarUri: null,
   contributionAmount: 5000,
   cadence: 'weekly',
+  interval_days: 7,
+  auto_disburse: false,
   maxMembers: 8,
   startDate: new Date(),
   contributionDay: 1, // Tue (Mon-first index)
@@ -22,19 +25,20 @@ export function NewCircleProvider({ children }) {
   const update = (patch) => setDraft((d) => ({ ...d, ...patch }));
   const reset = () => setDraft(initialDraft);
 
-  const calc = useMemo(() => {
-    const insuranceCut = Math.round(draft.contributionAmount * draft.insuranceRate);
-    const debitPerMember = draft.contributionAmount - insuranceCut;
-    const poolPerRound = debitPerMember * draft.maxMembers;
-    const serviceFee = Math.round(poolPerRound * draft.serviceFeeRate);
-    const netPayout = poolPerRound - serviceFee;
-    return { insuranceCut, debitPerMember, poolPerRound, serviceFee, netPayout };
-  }, [
-    draft.contributionAmount,
-    draft.insuranceRate,
-    draft.maxMembers,
-    draft.serviceFeeRate,
-  ]);
+  const calc = useMemo(
+    () => computeNetPayout({
+      contributionAmount: draft.contributionAmount,
+      memberCount: draft.maxMembers,
+      insuranceRate: draft.insuranceRate,
+      serviceFeeRate: draft.serviceFeeRate,
+    }),
+    [
+      draft.contributionAmount,
+      draft.insuranceRate,
+      draft.maxMembers,
+      draft.serviceFeeRate,
+    ]
+  );
 
   const value = useMemo(() => ({ draft, update, reset, calc }), [draft, calc]);
 

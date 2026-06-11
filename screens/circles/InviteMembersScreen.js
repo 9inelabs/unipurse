@@ -86,6 +86,14 @@ export default function InviteMembersScreen({ navigation }) {
   };
 
   const handleCreate = async () => {
+    // Data-layer mirror of the wizard's custom-interval gate.
+    const isCustom = String(draft.cadence || '').toLowerCase() === 'custom';
+    const n = Number(draft.interval_days);
+    if (isCustom && !(Number.isInteger(n) && n >= 1 && n <= 90)) {
+      Alert.alert('Could not create circle', 'Please enter a valid interval between 1 and 90 days.');
+      return;
+    }
+
     if (creatingRef.current) return;
     creatingRef.current = true;
     setCreating(true);
@@ -106,7 +114,24 @@ export default function InviteMembersScreen({ navigation }) {
       //   payout_day             → day name (e.g. "Sunday")
       //   reminder_days          → days before payout the amber card appears
       const startDateStr = toDateString(draft.startDate);
-      const schedule = deriveCircleSchedule(draft);
+
+      // Round length in days. Prefer an explicit numeric draft.interval_days
+      // (set by the custom interval picker once that exists); otherwise map the
+      // legacy cadence keyword. interval_days is NOT NULL in the DB.
+      const intervalDaysValue =
+        (Number.isFinite(Number(draft.interval_days)) && Number(draft.interval_days) > 0)
+          ? Number(draft.interval_days)
+          : (() => {
+              switch (String(draft.cadence || 'weekly').toLowerCase()) {
+                case 'daily':      case 'day':         return 1;
+                case 'biweekly':   case 'fortnightly': return 14;
+                case 'monthly':    case 'month':       return 30;
+                case 'weekly':     case 'week':
+                default:                               return 7;
+              }
+            })();
+
+      const schedule = deriveCircleSchedule(draft, intervalDaysValue);
 
       // Insert the circle. The `on_circle_created` DB trigger automatically
       // adds the creator to circle_members as leader — do NOT insert manually.
@@ -116,6 +141,8 @@ export default function InviteMembersScreen({ navigation }) {
           name: draft.name,
           contribution_amount: draft.contributionAmount,
           frequency: draft.cadence,
+          interval_days: intervalDaysValue,
+          auto_disburse: !!draft.auto_disburse,
           start_date: startDateStr,
           member_limit: draft.maxMembers,
           invite_code: codeForThisAttempt,

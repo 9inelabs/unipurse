@@ -48,7 +48,7 @@ export default function DeleteAccount({ navigation }) {
 
       const { data: circles } = await supabase
         .from('circles')
-        .select('id, name, status, archived_at')
+        .select('id, name, status, archived_at, interval_days')
         .in('id', circleIds);
 
       const blocking = (circles || []).filter(

@@ -49,7 +49,7 @@ export default function ContributionReceipt({ navigation, route }) {
       if (!c) { setLoading(false); return; }
 
       const { data: circle } = await supabase
-        .from('circles').select('name, frequency, next_contribution_date, member_limit')
+        .from('circles').select('name, frequency, next_contribution_date, member_limit, interval_days')
         .eq('id', c.circle_id).single();
 
       const { data: mem } = await supabase

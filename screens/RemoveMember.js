@@ -79,7 +79,7 @@ export default function RemoveMember({ navigation, route }) {
           .single(),
         supabase
           .from('circles')
-          .select('id, status, current_round, member_limit, name')
+          .select('id, status, current_round, member_limit, name, interval_days')
           .eq('id', circleId)
           .single(),
       ]);

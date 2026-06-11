@@ -120,7 +120,19 @@ export default function NotificationsScreen({ navigation }) {
         .eq('user_id', uid)
         .order('created_at', { ascending: false })
         .limit(200);
-      setRows(data || []);
+      const list = data || [];
+
+      // Opening the screen clears the unread count: mark every unread item read
+      // in ONE update — only when there's at least one unread (no needless write).
+      const hasUnread = list.some((r) => !r.read_at);
+      if (hasUnread) {
+        const now = new Date().toISOString();
+        setRows(list.map((r) => (r.read_at ? r : { ...r, read_at: now })));
+        try { await supabase.rpc('mark_all_notifications_read'); }
+        catch (e) { console.error('[Notifications] mark all read on open failed:', e); }
+      } else {
+        setRows(list);
+      }
     } catch (e) {
       console.error('[Notifications] load failed:', e);
     } finally {

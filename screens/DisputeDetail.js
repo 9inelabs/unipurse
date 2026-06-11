@@ -69,7 +69,7 @@ export default function DisputeDetail({ navigation, route }) {
       idRef.current = data?.id || null;
 
       if (data?.circle_id) {
-        const { data: c } = await supabase.from('circles').select('name').eq('id', data.circle_id).maybeSingle();
+        const { data: c } = await supabase.from('circles').select('name, interval_days').eq('id', data.circle_id).maybeSingle();
         setCircleName(c?.name || null);
       }
       if (data?.id) {

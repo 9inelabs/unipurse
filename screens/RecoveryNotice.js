@@ -41,7 +41,7 @@ export default function RecoveryNotice({ navigation, route }) {
         .from('contributions').select('*').eq('id', contributionId).single();
       if (!c) { setLoading(false); return; }
       const { data: circle } = await supabase
-        .from('circles').select('name').eq('id', c.circle_id).single();
+        .from('circles').select('name, interval_days').eq('id', c.circle_id).single();
       setData({
         amount: Number(c.amount || 0),
         circleName: circle?.name || 'your circle',

@@ -7,6 +7,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
+import { intervalDays } from '../lib/cycleMath';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 
@@ -38,10 +39,7 @@ function deterministicTint(id) {
 // Estimate cycle end date: start_date + (member_limit × cadence_days)
 function estimateCycleEndDate(circle) {
   if (!circle.start_date) return null;
-  const cadenceDays =
-    circle.cadence === 'weekly' ? 7 :
-    circle.cadence === 'biweekly' ? 14 :
-    30;
+  const cadenceDays = intervalDays(circle);
   const rounds = circle.member_limit || 1;
   const start = new Date(circle.start_date);
   start.setDate(start.getDate() + rounds * cadenceDays);
@@ -81,7 +79,7 @@ export default function InsurancePool({ navigation }) {
       // 2. Pull circles + my personal transactions + total debits-out per circle in parallel.
       const [circlesRes, myTxnsRes, allDebitsRes] = await Promise.all([
         supabase.from('circles')
-          .select('id, name, status, member_limit, contribution_amount, cadence, start_date, insurance_pool_balance, completed_at, archived_at')
+          .select('id, name, status, member_limit, contribution_amount, cadence, start_date, insurance_pool_balance, completed_at, archived_at, interval_days')
           .in('id', circleIds)
           .is('archived_at', null),
         supabase.from('insurance_pool_transactions')

@@ -57,7 +57,7 @@ export default function DisputeForm({ navigation }) {
         const ids = [...new Set((mem || []).map((m) => m.circle_id))];
         if (ids.length === 0) return;
         const { data: circles } = await supabase
-          .from('circles').select('id, name').in('id', ids).is('archived_at', null);
+          .from('circles').select('id, name, interval_days').in('id', ids).is('archived_at', null);
         if (cancelled) return;
         setCircleOptions([
           { value: NONE, label: 'None (general issue)' },

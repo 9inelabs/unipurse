@@ -99,7 +99,7 @@ export default function Profile() {
       // 2. Circles + contributions + bank count in parallel
       const [circlesRes, contribRes, bankRes] = await Promise.all([
         supabase.from('circles')
-          .select('id, status, archived_at')
+          .select('id, status, archived_at, interval_days')
           .in('id', circleIds),
         memberIds.length > 0
           ? supabase.from('contributions')

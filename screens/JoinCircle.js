@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { supabase } from '../lib/supabase';
+import { intervalLabel } from '../lib/cycleMath';
 import Skeleton from '../components/Skeleton';
 
 function getInitials(name) {
@@ -29,18 +30,11 @@ function shortLeader(fullName) {
   return `${parts[0]} ${parts[1][0]}.`;
 }
 
-function capitalizeCadence(c) {
-  if (c === 'weekly') return 'Weekly';
-  if (c === 'monthly') return 'Monthly';
-  if (c === 'daily') return 'Daily';
-  return c || '—';
-}
-
 function getCycleLabel(memberLimit, frequency) {
   if (frequency === 'weekly') return `${memberLimit} wk`;
   if (frequency === 'monthly') return `${memberLimit} mo`;
   if (frequency === 'daily') return `${memberLimit} days`;
-  return `${memberLimit}`;
+  return `${memberLimit} cyc`;
 }
 
 function formatNaira(n) {
@@ -262,7 +256,7 @@ function CircleResultCard({ circle, onPress, styles }) {
           <Text style={styles.statLabel}>CONTRIBUTION</Text>
         </View>
         <View style={[styles.statCol, { alignItems: 'center' }]}>
-          <Text style={styles.statValue}>{capitalizeCadence(circle.frequency)}</Text>
+          <Text style={styles.statValue}>{intervalLabel(circle)}</Text>
           <Text style={styles.statLabel}>FREQUENCY</Text>
         </View>
         <View style={[styles.statCol, { alignItems: 'flex-end' }]}>

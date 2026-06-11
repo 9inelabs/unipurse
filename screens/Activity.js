@@ -135,7 +135,7 @@ export default function Activity() {
       if (allCircleIds.length > 0) {
         const { data: circles } = await supabase
           .from('circles')
-          .select('id, name')
+          .select('id, name, interval_days')
           .in('id', allCircleIds);
         (circles || []).forEach((c) => nameMap.set(c.id, c.name));
       }

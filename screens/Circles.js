@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
+import { intervalDays, intervalLabel } from '../lib/cycleMath';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import Skeleton from '../components/Skeleton';
@@ -34,16 +35,6 @@ function daysBetween(targetIso) {
   target.setHours(0, 0, 0, 0);
   now.setHours(0, 0, 0, 0);
   return Math.round((target - now) / (1000 * 60 * 60 * 24));
-}
-
-function cadenceDays(cadence) {
-  switch (cadence) {
-    case 'daily':    return 1;
-    case 'weekly':   return 7;
-    case 'biweekly': return 14;
-    case 'monthly':  return 30;
-    default:         return 7;
-  }
 }
 
 function addDays(iso, days) {
@@ -96,7 +87,7 @@ export default function Circles() {
         .select(`
           id, name, contribution_amount, frequency, member_limit,
           current_round, status, next_contribution_date,
-          updated_at, created_at,
+          updated_at, created_at, interval_days,
           circle_members ( id, user_id, role, slot_number )
         `)
         .is('archived_at', null)
@@ -167,7 +158,7 @@ export default function Circles() {
           if (roundsAway < 0) return null;
           const payoutDateIso = roundsAway === 0
             ? c.next_contribution_date
-            : addDays(c.next_contribution_date, roundsAway * cadenceDays(c.frequency));
+            : addDays(c.next_contribution_date, roundsAway * intervalDays(c));
           const dl = daysBetween(payoutDateIso);
           return {
             amount: Math.round(
@@ -197,6 +188,7 @@ export default function Circles() {
           memberCount: members.length,
           current_round: c.current_round || 1,
           frequency: c.frequency,
+          interval_days: c.interval_days,
           myRole: me?.role || 'member',
           mySlot: me?.slot_number || null,
           // DUE = active circle where I'm a member and haven't paid the current
@@ -481,7 +473,7 @@ function CircleCard({ circle, onPress }) {
             <Feather name="users" size={11} color={colors.ink3} />
             <Text style={styles.cardMeta}>{circle.memberCount}</Text>
             <Feather name="repeat" size={11} color={colors.ink3} style={{ marginLeft: 10 }} />
-            <Text style={styles.cardMeta}>{capitalize(circle.frequency)}</Text>
+            <Text style={styles.cardMetaFreq}>{intervalLabel(circle)}</Text>
             <Text style={[styles.cardMeta, { marginLeft: 10 }]}>
               Round {circle.current_round}/{circle.member_limit}
             </Text>
@@ -591,6 +583,7 @@ const makeStyles = (colors) => StyleSheet.create({
   dueBadgeText: { fontFamily: fonts.bodyBold, fontSize: 9, color: '#fff', letterSpacing: 0.5 },
   cardMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 },
   cardMeta: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
+  cardMetaFreq: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.greenD },
 
   statsPill: { flexDirection: 'row', backgroundColor: colors.elev, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, marginBottom: 14 },
   statCol: { flex: 1 },

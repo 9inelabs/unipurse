@@ -13,6 +13,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
+import { intervalDays, MS_PER_DAY } from '../lib/cycleMath';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -53,17 +54,6 @@ function formatShortDate(iso) {
     day: 'numeric', month: 'short', year: 'numeric',
   });
 }
-
-const FREQUENCY_MS = {
-  daily: 24 * 60 * 60 * 1000,
-  day: 24 * 60 * 60 * 1000,
-  weekly: 7 * 24 * 60 * 60 * 1000,
-  week: 7 * 24 * 60 * 60 * 1000,
-  biweekly: 14 * 24 * 60 * 60 * 1000,
-  fortnightly: 14 * 24 * 60 * 60 * 1000,
-  monthly: 30 * 24 * 60 * 60 * 1000,
-  month: 30 * 24 * 60 * 60 * 1000,
-};
 
 /* ───────────────────────────── screen ───────────────────────────── */
 
@@ -177,8 +167,7 @@ export default function PayoutSchedule({ navigation, route }) {
     contribsByRound.get(c.round_number).push(c);
   });
 
-  const freqKey = String(circle.contribution_frequency || circle.frequency || 'weekly').toLowerCase();
-  const freqMs = FREQUENCY_MS[freqKey] || FREQUENCY_MS.weekly;
+  const freqMs = intervalDays(circle) * MS_PER_DAY;
   const nextDate = circle.next_contribution_date ? new Date(circle.next_contribution_date) : null;
 
   const rounds = [];

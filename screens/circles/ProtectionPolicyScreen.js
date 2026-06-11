@@ -29,7 +29,10 @@ export default function ProtectionPolicyScreen({ navigation }) {
   const { draft, calc } = useNewCircle();
   const insurancePct = Math.round(draft.insuranceRate * 100);
   const periodWord =
-    draft.cadence === 'weekly' ? 'week' : draft.cadence === 'monthly' ? 'month' : 'day';
+    draft.cadence === 'weekly' ? 'week'
+    : draft.cadence === 'monthly' ? 'month'
+    : draft.cadence === 'custom' ? `${draft.interval_days}-day cycle`
+    : 'day';
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>

@@ -18,6 +18,8 @@ import Skeleton from '../components/Skeleton';
 import PremiumCapModal from '../components/PremiumCapModal';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import { computeNetPayout } from '../lib/payoutMath';
+import { intervalLabel } from '../lib/cycleMath';
 import { supabase } from '../lib/supabase';
 
 const INSURANCE_RATE = 0.1;
@@ -51,12 +53,7 @@ function getDebitLabel(frequency) {
   return 'Your debit';
 }
 
-function getFrequencyShort(frequency) {
-  if (frequency === 'weekly') return 'week';
-  if (frequency === 'monthly') return 'month';
-  if (frequency === 'daily') return 'day';
-  return frequency || '';
-}
+// (frequency label now rendered via intervalLabel from lib/cycleMath)
 
 function getPayoutDate(startDate, slot, frequency) {
   if (!startDate || !slot) return '';
@@ -331,11 +328,15 @@ export default function CircleInvitePreview({ navigation, route }) {
   const memberLimit = Number(circle.member_limit || 0);
   const isFull = memberCount >= memberLimit;
   const contribution = Number(circle.contribution_amount || 0);
-  const insuranceCut = contribution * INSURANCE_RATE;
   const debit = contribution;
-  const grossPayout = contribution * memberLimit;
-  const serviceFee = grossPayout * SERVICE_FEE_RATE;
-  const netPayout = grossPayout - serviceFee;
+  // Net payout via the shared helper — subtracts the insurance fee per member,
+  // then the service fee on the pool (matches ContributionAmountScreen exactly).
+  const { insuranceCut, netPayout } = computeNetPayout({
+    contributionAmount: contribution,
+    memberCount: memberLimit,
+    insuranceRate: INSURANCE_RATE,
+    serviceFeeRate: SERVICE_FEE_RATE,
+  });
   const yourSlot = Math.min(memberCount + 1, memberLimit);
   const payoutDate = getPayoutDate(circle.start_date, yourSlot, circle.frequency);
   const debitDayLabel = getDebitFrequencyLabel(circle.frequency, circle.start_date);
@@ -411,7 +412,7 @@ export default function CircleInvitePreview({ navigation, route }) {
           <View style={styles.chip}>
             <Text style={styles.chipNaira}>₦</Text>
             <Text style={styles.chipText}>
-              {`${formatNaira(contribution)} / ${getFrequencyShort(circle.frequency)}`}
+              {`${formatNaira(contribution)} / ${intervalLabel(circle)}`}
             </Text>
           </View>
         </View>

@@ -19,6 +19,8 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
+import { intervalDays, intervalLabel } from '../lib/cycleMath';
+import { deriveCircleSchedule } from '../lib/CircleDates';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -26,6 +28,8 @@ const DAYS_OF_WEEK = [
   'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
 ];
 const MAX_NAME_LENGTH = 30;
+// Frequency presets → interval in days (mirrors the create flow). Custom is 1–90.
+const PRESET_INTERVAL = { weekly: 7, monthly: 30 };
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -73,8 +77,10 @@ export default function EditCircleSettings({ navigation, route }) {
   const [name, setName] = useState('');
   const [payoutDay, setPayoutDay] = useState('');
   const [autoDebit, setAutoDebit] = useState(true);
+  const [cadence, setCadence] = useState('weekly');
+  const [intervalDaysValue, setIntervalDaysValue] = useState(7);
   const [initial, setInitial] = useState({
-    name: '', payoutDay: '', autoDebit: true,
+    name: '', payoutDay: '', autoDebit: true, cadence: 'weekly', intervalDays: 7,
   });
 
   const [dayPickerOpen, setDayPickerOpen] = useState(false);
@@ -103,14 +109,24 @@ export default function EditCircleSettings({ navigation, route }) {
       if (!initPayoutDay) initPayoutDay = 'Friday';
       const initAutoDebit = data.auto_debit_enabled ?? true;
 
+      const initIntervalDays = intervalDays(data); // reuse cycleMath (interval_days, fallback 7)
+      const initCadence =
+        initIntervalDays === 7 ? 'weekly'
+        : initIntervalDays === 30 ? 'monthly'
+        : 'custom';
+
       setCircle(data);
       setName(initName);
       setPayoutDay(initPayoutDay);
       setAutoDebit(initAutoDebit);
+      setCadence(initCadence);
+      setIntervalDaysValue(initIntervalDays);
       setInitial({
         name: initName,
         payoutDay: initPayoutDay,
         autoDebit: initAutoDebit,
+        cadence: initCadence,
+        intervalDays: initIntervalDays,
       });
 
       // ── Evaluate delete eligibility (mirrors the delete_circle RPC) ──
@@ -184,11 +200,27 @@ export default function EditCircleSettings({ navigation, route }) {
   );
 
   const payoutDayChanged = payoutDay !== initial.payoutDay;
+
+  // Frequency is editable ONLY while the circle is still forming.
+  const isForming = circle?.status === 'forming';
+  const isCustom = cadence === 'custom';
+  const intervalNum = Number(intervalDaysValue);
+  const customValid = !isCustom || (Number.isInteger(intervalNum) && intervalNum >= 1 && intervalNum <= 90);
+  const freqChanged =
+    isForming &&
+    (cadence !== initial.cadence || Number(intervalDaysValue) !== Number(initial.intervalDays));
+
+  const onCadence = (key) => {
+    if (key === 'custom') setCadence('custom');
+    else { setCadence(key); setIntervalDaysValue(PRESET_INTERVAL[key]); }
+  };
+
   const isDirty =
     name.trim() !== initial.name ||
     payoutDayChanged ||
-    autoDebit !== initial.autoDebit;
-  const canSave = isDirty && name.trim().length > 0 && !saving;
+    autoDebit !== initial.autoDebit ||
+    freqChanged;
+  const canSave = isDirty && name.trim().length > 0 && customValid && !saving;
 
   const handleSave = async () => {
     if (!canSave) return;
@@ -200,7 +232,24 @@ export default function EditCircleSettings({ navigation, route }) {
         auto_debit_enabled: autoDebit,
       };
 
-      if (payoutDayChanged) {
+      if (freqChanged) {
+        // New interval + matching keyword, and recompute the first deadline so it
+        // stays consistent with the new cycle length (esp. sub-weekly). Reuses
+        // deriveCircleSchedule with a minimal draft from the circle's own settings.
+        const newInterval = isCustom ? Number(intervalDaysValue) : PRESET_INTERVAL[cadence];
+        const schedule = deriveCircleSchedule(
+          {
+            startDate: circle.start_date || new Date(),
+            payoutDay: DAYS_OF_WEEK.indexOf(payoutDay), // Mon-first index
+            reminderOffset: circle.reminder_days ?? 2,
+          },
+          newInterval,
+        );
+        payload.interval_days = newInterval;
+        payload.frequency = cadence; // 'weekly' | 'monthly' | 'custom'
+        payload.next_contribution_date = schedule.next_contribution_date;
+        payload.payout_day = schedule.payout_day;
+      } else if (payoutDayChanged) {
         const nextIso = nextDateForWeekday(payoutDay);
         if (nextIso) payload.next_contribution_date = nextIso;
       }
@@ -274,14 +323,7 @@ export default function EditCircleSettings({ navigation, route }) {
     circle.status !== 'completed';
   const showLockedSection = cycleInProgress;
 
-  const frequency =
-    circle.contribution_frequency ||
-    circle.frequency ||
-    circle.payout_frequency ||
-    null;
-  const contributionAmountLabel = frequency
-    ? `${formatNaira(circle.contribution_amount)} / ${frequency}`
-    : formatNaira(circle.contribution_amount);
+  const contributionAmountLabel = `${formatNaira(circle.contribution_amount)} / ${intervalLabel(circle)}`;
 
   const payoutOrderType = circle.payout_order_type || circle.payout_order || 'manual';
   const payoutOrderLabel =
@@ -315,6 +357,70 @@ export default function EditCircleSettings({ navigation, route }) {
               autoCorrect={false}
               autoCapitalize="words"
             />
+          </View>
+
+          {/* Contribution frequency — editable only while forming */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>Contribution frequency</Text>
+            {isForming ? (
+              <>
+                <View style={styles.freqRow}>
+                  {[
+                    { key: 'weekly', label: 'Weekly' },
+                    { key: 'monthly', label: 'Monthly' },
+                    { key: 'custom', label: 'Custom' },
+                  ].map((opt) => {
+                    const selected = opt.key === cadence;
+                    return (
+                      <Pressable
+                        key={opt.key}
+                        onPress={() => onCadence(opt.key)}
+                        style={[styles.freqItem, selected && styles.freqItemSelected]}
+                      >
+                        <Text style={[styles.freqText, selected && styles.freqTextSelected]}>
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {isCustom && (
+                  <View style={styles.customCard}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.customLabelText}>Repeat every (days)</Text>
+                      <Text style={[styles.freqHint, !customValid && styles.freqHintError]}>
+                        {customValid ? 'Between 1 and 90 days' : 'Enter a whole number from 1 to 90'}
+                      </Text>
+                    </View>
+                    <View style={styles.customInputBox}>
+                      <TextInput
+                        style={styles.customInput}
+                        value={intervalDaysValue != null ? String(intervalDaysValue) : ''}
+                        onChangeText={(t) => {
+                          const digits = t.replace(/[^0-9]/g, '');
+                          setIntervalDaysValue(digits === '' ? '' : parseInt(digits, 10));
+                        }}
+                        keyboardType="number-pad"
+                        maxLength={2}
+                        placeholder="5"
+                        placeholderTextColor={colors.ink3}
+                      />
+                    </View>
+                  </View>
+                )}
+              </>
+            ) : (
+              <>
+                <View style={styles.lockedInput}>
+                  <Text style={styles.lockedInputText}>{intervalLabel(circle)}</Text>
+                  <Feather name="lock" size={14} color={colors.ink2} />
+                </View>
+                <View style={styles.lockNote}>
+                  <Feather name="lock" size={10} color={colors.ink3} />
+                  <Text style={styles.lockNoteText}>Locked once the circle is full.</Text>
+                </View>
+              </>
+            )}
           </View>
 
           {/* Payout Day */}
@@ -651,6 +757,40 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   selectButtonText: {
     fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink,
+  },
+
+  /* Frequency picker (forming only) — mirrors the create flow's cadence control */
+  freqRow: {
+    height: 50, paddingHorizontal: 6,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
+  freqItem: {
+    flex: 1, paddingVertical: 9, borderRadius: 8,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  freqItemSelected: { backgroundColor: colors.amber },
+  freqText: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink2 },
+  freqTextSelected: { color: colors.onGreen }, // dark text on bright amber
+  freqHint: { marginTop: 3, fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.ink3 },
+  freqHintError: { color: colors.red },
+  customCard: {
+    marginTop: 10, padding: 12, borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
+  customLabelText: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.ink },
+  customInputBox: {
+    minWidth: 64, height: 40, borderRadius: 10,
+    borderWidth: 1, borderColor: colors.borderS, backgroundColor: colors.bg,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10,
+  },
+  customInput: {
+    fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink,
+    textAlign: 'center', minWidth: 40, padding: 0,
   },
 
   toggleCard: {

@@ -79,7 +79,7 @@ export default function CircleChats({ navigation }) {
 
       // These four all depend only on circleIds, not each other — run together.
       const [circleRowsRes, allMembersRes, msgRowsRes, readRowsRes] = await Promise.all([
-        supabase.from('circles').select('id, name, avatar_url, archived_at')
+        supabase.from('circles').select('id, name, avatar_url, archived_at, interval_days')
           .in('id', circleIds).is('archived_at', null),
         supabase.from('circle_members').select('circle_id, status').in('circle_id', circleIds),
         supabase.from('circle_messages')

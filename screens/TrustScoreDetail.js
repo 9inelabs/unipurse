@@ -157,7 +157,7 @@ export default function TrustScoreDetail({ navigation }) {
           : Promise.resolve({ data: [] }),
         circleIds.length > 0
           ? supabase.from('circles')
-              .select('id, status, archived_at')
+              .select('id, status, archived_at, interval_days')
               .in('id', circleIds)
           : Promise.resolve({ data: [] }),
       ]);

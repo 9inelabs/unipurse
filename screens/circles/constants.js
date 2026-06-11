@@ -23,4 +23,5 @@ export const REMINDER_OPTIONS = [
 export const CADENCES = [
   { key: 'weekly', label: 'Weekly' },
   { key: 'monthly', label: 'Monthly' },
+  { key: 'custom', label: 'Custom' },
 ];

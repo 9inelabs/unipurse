@@ -140,7 +140,7 @@ export default function MemberDetail({ navigation, route }) {
       if (circleIds.length > 0) {
         const { data: circlesData, error: circlesErr } = await supabase
           .from('circles')
-          .select('id, name, status, current_round, member_limit')
+          .select('id, name, status, current_round, member_limit, interval_days')
           .in('id', circleIds);
         if (circlesErr) throw circlesErr;
         (circlesData || []).forEach((c) => circlesMap.set(c.id, c));

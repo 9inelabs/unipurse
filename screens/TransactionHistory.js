@@ -109,7 +109,7 @@ export default function TransactionHistory({ navigation }) {
       const nameMap = new Map();
       if (circleIds.length) {
         const { data: circles } = await supabase
-          .from('circles').select('id, name').in('id', circleIds);
+          .from('circles').select('id, name, interval_days').in('id', circleIds);
         (circles || []).forEach((c) => nameMap.set(c.id, c.name));
       }
 

@@ -71,6 +71,7 @@ import SupportSearch from './screens/SupportSearch';
 import ChangePin from './screens/ChangePin';
 import FloatingTabBar from './components/FloatingTabBar';
 import { ToastProvider } from './components/Toast';
+import { GlobalBiometricNudgeProvider } from './components/GlobalBiometricNudgeProvider';
 import { AppConfigProvider } from './components/AppConfig';
 import AppGate from './components/AppGate';
 
@@ -158,7 +159,9 @@ function App() {
       <ThemeProvider>
       <AppConfigProvider>
       <ToastProvider>
+      <GlobalBiometricNudgeProvider navigationRef={navigationRef}>
         <Root navigationRef={navigationRef} />
+      </GlobalBiometricNudgeProvider>
       </ToastProvider>
       </AppConfigProvider>
       </ThemeProvider>

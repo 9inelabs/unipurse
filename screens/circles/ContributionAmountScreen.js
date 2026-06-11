@@ -34,6 +34,9 @@ function formatStartDate(d) {
   });
 }
 
+// Presets write a concrete interval_days; Custom is driven by the numeric input.
+const PRESET_INTERVAL = { weekly: 7, monthly: 30 };
+
 export default function ContributionAmountScreen({ navigation }) {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -45,6 +48,17 @@ export default function ContributionAmountScreen({ navigation }) {
     () => draft.contributionAmount.toLocaleString('en-NG'),
     [draft.contributionAmount]
   );
+
+  // Cadence selection — presets set both cadence + interval_days; Custom sets
+  // cadence and lets the numeric input drive interval_days.
+  const onCadence = (key) => {
+    if (key === 'custom') update({ cadence: 'custom' });
+    else update({ cadence: key, interval_days: PRESET_INTERVAL[key] });
+  };
+
+  const isCustom = draft.cadence === 'custom';
+  const intervalNum = Number(draft.interval_days);
+  const customValid = !isCustom || (Number.isInteger(intervalNum) && intervalNum >= 1 && intervalNum <= 90);
 
   const setMembers = (delta) => {
     const next = Math.min(50, Math.max(2, draft.maxMembers + delta));
@@ -128,7 +142,7 @@ export default function ContributionAmountScreen({ navigation }) {
             return (
               <TouchableOpacity
                 key={c.key}
-                onPress={() => update({ cadence: c.key })}
+                onPress={() => onCadence(c.key)}
                 activeOpacity={0.8}
                 style={[styles.cadenceItem, selected && styles.cadenceItemSelected]}
               >
@@ -139,6 +153,60 @@ export default function ContributionAmountScreen({ navigation }) {
             );
           })}
         </View>
+
+        {/* Custom interval — shown only when "Custom" is selected */}
+        {isCustom && (
+          <View style={styles.intervalCard}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.membersTitle}>Repeat every (days)</Text>
+              <Text style={[styles.membersHelp, !customValid && { color: colors.red }]}>
+                {customValid ? 'Between 1 and 90 days' : 'Enter a whole number from 1 to 90'}
+              </Text>
+            </View>
+            <View style={styles.intervalInputBox}>
+              <TextInput
+                style={styles.intervalInput}
+                value={draft.interval_days != null ? String(draft.interval_days) : ''}
+                onChangeText={(t) => {
+                  const digits = t.replace(/[^0-9]/g, '');
+                  update({ interval_days: digits === '' ? '' : parseInt(digits, 10) });
+                }}
+                keyboardType="number-pad"
+                maxLength={2}
+                placeholder="5"
+                placeholderTextColor={colors.ink3}
+              />
+            </View>
+          </View>
+        )}
+
+        {/* Disbursement preference */}
+        <Text style={styles.disburseLabel}>Disbursement</Text>
+        <View style={styles.cadenceRow}>
+          {[
+            { value: false, label: 'Manual' },
+            { value: true, label: 'Automatic' },
+          ].map((opt) => {
+            const selected = !!draft.auto_disburse === opt.value;
+            return (
+              <TouchableOpacity
+                key={String(opt.value)}
+                onPress={() => update({ auto_disburse: opt.value })}
+                activeOpacity={0.8}
+                style={[styles.cadenceItem, selected && styles.disburseItemSelected]}
+              >
+                <Text style={[styles.cadenceText, selected && styles.disburseTextSelected]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <Text style={styles.disburseHelp}>
+          {draft.auto_disburse
+            ? 'Payouts are sent to the next member automatically on each payout date.'
+            : "You'll get a reminder to release each payout yourself."}
+        </Text>
 
         {/* Maximum members */}
         <View style={styles.membersCard}>
@@ -233,7 +301,7 @@ export default function ContributionAmountScreen({ navigation }) {
           <PrimaryButton
             label="Continue"
             onPress={() => navigation.navigate('ProtectionPolicy')}
-            disabled={draft.contributionAmount <= 0}
+            disabled={draft.contributionAmount <= 0 || !customValid}
           />
         </View>
       </ScrollView>
@@ -471,6 +539,57 @@ const makeStyles = (colors) => StyleSheet.create({
     color: colors.ink2,
   },
   cadenceTextSelected: { color: colors.onGreen },
+
+  /* Custom interval */
+  intervalCard: {
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline,
+    borderColor: colors.borderS,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  intervalInputBox: {
+    minWidth: 64,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.borderS,
+    backgroundColor: colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  intervalInput: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 16,
+    color: colors.ink,
+    textAlign: 'center',
+    minWidth: 40,
+    padding: 0,
+  },
+
+  /* Disbursement */
+  disburseLabel: {
+    marginTop: 14,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 13,
+    color: colors.ink2,
+  },
+  // Amber selected pill so the choice is clearly visible (distinct from the green cadence picker).
+  disburseItemSelected: { backgroundColor: colors.amber },
+  disburseTextSelected: { color: colors.onGreen }, // dark text on bright amber
+  disburseHelp: {
+    marginTop: 8,
+    paddingHorizontal: 2,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 12,
+    color: colors.blueD, // info note → blue
+    lineHeight: 16,
+  },
 
   /* Members */
   membersCard: {
