@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, Image, ScrollView, TextInput, RefreshControl,
 } from 'react-native';
@@ -9,6 +9,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import { colorForUser, getInitials } from '../lib/chatUI';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -29,27 +30,6 @@ function relativeTime(iso) {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-// Soft, faded tints — no gradients. Initials sit in a deeper shade of the hue.
-const TINTS = [
-  { bg: '#e8f1ff', fg: '#2563eb' },
-  { bg: '#e7f8ee', fg: '#1a7a4f' },
-  { bg: '#fef1e3', fg: '#b45309' },
-  { bg: '#fdebf0', fg: '#be185d' },
-  { bg: '#f1ecfe', fg: '#7c3aed' },
-  { bg: '#e6f7f5', fg: '#0d9488' },
-];
-function tintForId(id) {
-  if (!id) return TINTS[0];
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return TINTS[h % TINTS.length];
-}
-
-function getInitials(name) {
-  if (!name) return '?';
-  return name.split(' ').filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('');
-}
-
 /* ───────────────────────────── screen ───────────────────────────── */
 
 export default function CircleChats({ navigation }) {
@@ -62,10 +42,17 @@ export default function CircleChats({ navigation }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all'); // 'all' | 'unread'
 
+  // Live state for the realtime handler (refs avoid re-subscribing).
+  const uidRef = useRef(null);
+  const circleIdsRef = useRef(new Set());           // circles we're showing
+  const lastReadByCircleRef = useRef(new Map());    // circle_id -> last_read_at
+  const nameByIdRef = useRef(new Map());            // user_id -> first_name (cache)
+
   const loadData = useCallback(async () => {
     try {
       const { data: userData } = await supabase.auth.getUser();
       const uid = userData?.user?.id;
+      uidRef.current = uid || null;
       if (!uid) { setRows([]); setLoading(false); return; }
 
       const { data: myMemberships } = await supabase
@@ -75,16 +62,16 @@ export default function CircleChats({ navigation }) {
       const circleIds = (myMemberships || [])
         .filter(m => m.status !== 'removed')
         .map(m => m.circle_id);
-      if (circleIds.length === 0) { setRows([]); setLoading(false); return; }
+      if (circleIds.length === 0) {
+        circleIdsRef.current = new Set();
+        setRows([]); setLoading(false); return;
+      }
 
-      // These four all depend only on circleIds, not each other — run together.
-      const [circleRowsRes, allMembersRes, msgRowsRes, readRowsRes] = await Promise.all([
+      // Circle metadata, all members (for counts), and read markers — independent.
+      const [circleRowsRes, allMembersRes, readRowsRes] = await Promise.all([
         supabase.from('circles').select('id, name, avatar_url, archived_at, interval_days')
           .in('id', circleIds).is('archived_at', null),
         supabase.from('circle_members').select('circle_id, status').in('circle_id', circleIds),
-        supabase.from('circle_messages')
-          .select('id, circle_id, user_id, body, image_url, kind, created_at')
-          .in('circle_id', circleIds).order('created_at', { ascending: false }).limit(600),
         supabase.from('circle_chat_reads').select('circle_id, last_read_at')
           .eq('user_id', uid).in('circle_id', circleIds),
       ]);
@@ -99,23 +86,37 @@ export default function CircleChats({ navigation }) {
         memberCountByCircle.set(m.circle_id, (memberCountByCircle.get(m.circle_id) || 0) + 1);
       });
 
-      const msgRows = msgRowsRes?.data || [];
-      const lastByCircle = new Map();
-      msgRows.forEach((m) => {
-        if (!lastByCircle.has(m.circle_id)) lastByCircle.set(m.circle_id, m);
-      });
-
       const lastReadByCircle = new Map(
         (readRowsRes?.data || []).map(r => [r.circle_id, r.last_read_at])
       );
 
+      // Per-circle latest message + unread count — bounded queries instead of
+      // pulling the last 600 rows across ALL circles and de-duping client-side
+      // (which could miss a circle's latest message once the cap is hit).
+      const perCircle = await Promise.all(activeCircleIds.map(async (cid) => {
+        const lastRead = lastReadByCircle.get(cid) || null;
+        let countQ = supabase
+          .from('circle_messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('circle_id', cid)
+          .neq('user_id', uid);
+        if (lastRead) countQ = countQ.gt('created_at', lastRead);
+        const [lastRes, countRes] = await Promise.all([
+          supabase.from('circle_messages')
+            .select('id, circle_id, user_id, body, image_url, kind, created_at')
+            .eq('circle_id', cid)
+            .order('created_at', { ascending: false })
+            .limit(1),
+          countQ,
+        ]);
+        return { cid, last: lastRes?.data?.[0] || null, unread: countRes?.count || 0 };
+      }));
+
+      const lastByCircle = new Map();
       const unreadByCircle = new Map();
-      msgRows.forEach((m) => {
-        if (m.user_id === uid) return;
-        const lastRead = lastReadByCircle.get(m.circle_id);
-        if (!lastRead || new Date(m.created_at) > new Date(lastRead)) {
-          unreadByCircle.set(m.circle_id, (unreadByCircle.get(m.circle_id) || 0) + 1);
-        }
+      perCircle.forEach(({ cid, last, unread }) => {
+        if (last) lastByCircle.set(cid, last);
+        unreadByCircle.set(cid, unread);
       });
 
       const senderIds = [...new Set(
@@ -129,6 +130,11 @@ export default function CircleChats({ navigation }) {
           .in('id', senderIds);
         (profileRows || []).forEach(p => nameById.set(p.id, p.first_name || 'Member'));
       }
+
+      // Publish to refs so the realtime handler can update rows live.
+      circleIdsRef.current = new Set(activeCircleIds);
+      lastReadByCircleRef.current = lastReadByCircle;
+      nameByIdRef.current = nameById;
 
       const built = activeCircleIds.map((cid) => {
         const circle = circlesById.get(cid);
@@ -190,6 +196,69 @@ export default function CircleChats({ navigation }) {
     await loadData();
     setRefreshing(false);
   }, [loadData]);
+
+  // Apply a single incoming message to the inbox rows live (preview + unread +
+  // ordering) without a full reload.
+  const applyIncoming = useCallback(async (m) => {
+    if (!m || !circleIdsRef.current.has(m.circle_id)) return;
+    const uid = uidRef.current;
+
+    let prefix = '';
+    let preview = '';
+    let isSystem = false;
+    if (m.kind === 'system') {
+      isSystem = true;
+      preview = m.body;
+    } else if (m.user_id === uid) {
+      prefix = 'You: ';
+      preview = (m.image_url && !(m.body && m.body.trim())) ? '📷 Photo' : (m.body || '');
+    } else {
+      let nm = nameByIdRef.current.get(m.user_id);
+      if (!nm) {
+        const { data: prof } = await supabase
+          .from('profiles').select('first_name').eq('id', m.user_id).single();
+        nm = prof?.first_name || 'Member';
+        nameByIdRef.current.set(m.user_id, nm);
+      }
+      prefix = `${nm}: `;
+      preview = (m.image_url && !(m.body && m.body.trim())) ? '📷 Photo' : (m.body || '');
+    }
+
+    setRows((prev) => {
+      const next = prev.map((r) => {
+        if (r.id !== m.circle_id) return r;
+        const lastRead = lastReadByCircleRef.current.get(m.circle_id);
+        const isUnread = m.user_id !== uid && (!lastRead || new Date(m.created_at) > new Date(lastRead));
+        return {
+          ...r,
+          prefix, preview, previewBody: m.body || '', isSystem,
+          time: m.created_at, activeRecent: true,
+          unread: isUnread ? (r.unread || 0) + 1 : r.unread,
+        };
+      });
+      next.sort((a, b) => {
+        if (!a.time && !b.time) return a.name.localeCompare(b.name);
+        if (!a.time) return 1;
+        if (!b.time) return -1;
+        return new Date(b.time) - new Date(a.time);
+      });
+      return next;
+    });
+  }, []);
+
+  // Live inbox: subscribe to all circle_messages inserts (RLS scopes them to our
+  // circles); applyIncoming ignores any circle we're not currently showing.
+  useEffect(() => {
+    const channel = supabase
+      .channel('inbox_messages')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'circle_messages' },
+        ({ new: row }) => { applyIncoming(row); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [applyIncoming]);
 
   const markAllAsRead = useCallback(async () => {
     try {
@@ -349,7 +418,7 @@ function FilterPill({ label, count, active, onPress, colors, styles }) {
 
 function ChatRow({ row, onPress, colors, styles }) {
   const hasUnread = row.unread > 0;
-  const tint = tintForId(row.id);
+  const tint = colorForUser(row.id);
   return (
     <Pressable
       onPress={onPress}
@@ -361,7 +430,7 @@ function ChatRow({ row, onPress, colors, styles }) {
           <Image source={{ uri: row.avatarUrl }} style={styles.avatarImg} />
         ) : (
           <View style={[styles.avatar, { backgroundColor: tint.bg }]}>
-            <Text style={[styles.avatarInitials, { color: tint.fg }]}>{getInitials(row.name)}</Text>
+            <Text style={[styles.avatarInitials, { color: tint.text }]}>{getInitials(row.name)}</Text>
           </View>
         )}
         {row.activeRecent && <View style={styles.activeDot} />}
@@ -427,8 +496,8 @@ const makeStyles = (colors) => StyleSheet.create({
   markReadBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 11, paddingVertical: 7, borderRadius: 9,
-    backgroundColor: 'rgba(116,255,94,0.12)',
-    borderWidth: colors.hairline, borderColor: 'rgba(26,122,79,0.20)',
+    backgroundColor: colors.greenSub,
+    borderWidth: colors.hairline, borderColor: colors.greenB,
   },
   markReadText: {
     fontFamily: fonts.bodyBold, fontSize: 11.5, color: colors.posText, letterSpacing: -0.1,
@@ -480,19 +549,21 @@ const makeStyles = (colors) => StyleSheet.create({
   activeDot: {
     position: 'absolute', right: -1, bottom: -1,
     width: 13, height: 13, borderRadius: 7,
-    backgroundColor: '#22c55e', borderWidth: 2.5, borderColor: colors.bg,
+    backgroundColor: colors.posText, borderWidth: 2.5, borderColor: colors.bg,
   },
 
   body: { flex: 1, gap: 3 },
   line1: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  name: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
+  // Circle name — Space Grotesk Bold, solid black.
+  name: { flex: 1, fontFamily: fonts.heading, fontSize: 15, color: '#000000' },
   time: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
   timeUnread: { fontFamily: fonts.bodyBold, color: colors.posText },
 
   line2: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  preview: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink3 },
-  previewUnread: { fontFamily: fonts.bodySemiBold, color: colors.ink2 },
-  previewSystem: { fontStyle: 'italic' },
+  // Preview — Inter Medium, grey #444444, never italic (incl. system previews).
+  preview: { flex: 1, fontFamily: fonts.bodyRegular, fontSize: 13, color: '#444444' },
+  previewUnread: { fontFamily: fonts.bodySemiBold, color: '#000000' },
+  previewSystem: {},
 
   unreadBadge: {
     minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6,

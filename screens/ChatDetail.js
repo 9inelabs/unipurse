@@ -14,32 +14,18 @@ import { decode } from 'base64-arraybuffer';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import { colorForUser, getInitials } from '../lib/chatUI';
 
 // History is loaded newest-first in keyset pages (created_at < oldest loaded),
 // which suits a live, append-heavy chat and matches the (circle_id, created_at desc) index.
 const PAGE = 25;
+// Composer hard cap (also enforced on the TextInput via maxLength).
+const MAX_LEN = 1000;
+// Consecutive messages from the same sender within this window are grouped
+// (avatar + name shown once for the group).
+const GROUP_WINDOW_MS = 5 * 60 * 1000;
 
 /* ───────────────────────────── helpers ───────────────────────────── */
-
-function getInitials(name) {
-  if (!name) return '?';
-  return name.split(' ').filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('');
-}
-
-const AVATAR_PALETTE = [
-  { bg: '#fcd34d', text: '#854d0e' },
-  { bg: '#0d9488', text: '#fff' },
-  { bg: '#22c55e', text: '#fff' },
-  { bg: '#bfe0ff', text: '#1568cc' },
-  { bg: '#fbcfe8', text: '#be185d' },
-  { bg: '#fb7185', text: '#fff' },
-];
-function colorForUser(userId) {
-  if (!userId) return AVATAR_PALETTE[0];
-  let hash = 0;
-  for (let i = 0; i < userId.length; i++) hash = (hash * 31 + userId.charCodeAt(i)) >>> 0;
-  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
-}
 
 function dayKey(iso) {
   const d = new Date(iso);
@@ -80,14 +66,14 @@ export default function ChatDetail({ navigation, route }) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [viewerId, setViewerId] = useState(null);
+  const viewerIdRef = useRef(null);   // live id for realtime callbacks (no re-subscribe)
+  const focusedRef = useRef(false);   // is this chat currently focused? (for live read)
   const [circle, setCircle] = useState(null);
   const [memberCount, setMemberCount] = useState(0);
   const [leaderUserId, setLeaderUserId] = useState(null);
   const [profileByUser, setProfileByUser] = useState({});
   const [priorReadAt, setPriorReadAt] = useState(null);
   const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [kbHeight, setKbHeight] = useState(0);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -157,6 +143,30 @@ export default function ChatDetail({ navigation, route }) {
     });
   }, [MSG_KEY, queryClient]);
 
+  // Optimistic send: flip a temp message's status ('sending' | 'failed').
+  const setMessageStatus = useCallback((tempId, status) => {
+    queryClient.setQueryData(MSG_KEY, (old) => {
+      if (!old) return old;
+      const pages = old.pages.map((p) =>
+        p.map((m) => (m._tempId === tempId ? { ...m, _status: status } : m))
+      );
+      return { ...old, pages };
+    });
+  }, [MSG_KEY, queryClient]);
+
+  // Optimistic send: replace the temp row with the inserted server row.
+  // Drops the temp entry, then upserts the real row (de-duped by id) so a
+  // realtime echo can't double it.
+  const reconcileMessage = useCallback((tempId, serverRow) => {
+    queryClient.setQueryData(MSG_KEY, (old) => {
+      if (!old) return { pages: [[serverRow]], pageParams: [null] };
+      let pages = old.pages.map((p) => p.filter((m) => m._tempId !== tempId));
+      const exists = pages.some((p) => p.some((m) => m.id === serverRow.id));
+      if (!exists) pages = [[serverRow, ...(pages[0] || [])], ...pages.slice(1)];
+      return { ...old, pages };
+    });
+  }, [MSG_KEY, queryClient]);
+
   // ── keyboard height tracking (Android edge-to-edge safe) ──
   useEffect(() => {
     // Inverted list → "bottom" (newest) is offset 0.
@@ -189,6 +199,7 @@ export default function ChatDetail({ navigation, route }) {
       const { data: userData } = await supabase.auth.getUser();
       const uid = userData?.user?.id || null;
       setViewerId(uid);
+      viewerIdRef.current = uid;
 
       const { data: circleRow } = await supabase
         .from('circles').select('*').eq('id', circleId).single();
@@ -233,23 +244,49 @@ export default function ChatDetail({ navigation, route }) {
     }
   }, [circleId]);
 
-  useFocusEffect(useCallback(() => { loadData(); }, [loadData]));
+  useFocusEffect(useCallback(() => {
+    focusedRef.current = true;
+    loadData();
+    return () => { focusedRef.current = false; };
+  }, [loadData]));
 
   // ── Realtime: new messages ──
   useEffect(() => {
     if (!circleId) return;
+
+    // While the chat is open, mark it read as messages land so the inbox unread
+    // badge doesn't inflate. Debounced to coalesce bursts.
+    let readTimer = null;
+    const scheduleMarkRead = () => {
+      clearTimeout(readTimer);
+      readTimer = setTimeout(async () => {
+        const uid = viewerIdRef.current;
+        if (!uid) return;
+        try {
+          await supabase.from('circle_chat_reads').upsert(
+            { user_id: uid, circle_id: circleId, last_read_at: new Date().toISOString() },
+            { onConflict: 'user_id,circle_id' }
+          );
+        } catch {}
+      }, 800);
+    };
+
     const channel = supabase
       .channel(`circle_messages:${circleId}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'circle_messages', filter: `circle_id=eq.${circleId}` },
         ({ new: row }) => {
+          // Our own messages are added optimistically + reconciled — ignore the
+          // self-echo so it can't duplicate the bubble.
+          if (row.user_id === viewerIdRef.current) return;
           addMessage(row);
+          if (focusedRef.current) scheduleMarkRead();
         }
       )
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [circleId]);
+    return () => { clearTimeout(readTimer); supabase.removeChannel(channel); };
+  }, [circleId, addMessage]);
 
   // ── Realtime: typing presence (broadcast) ──
   useEffect(() => {
@@ -382,15 +419,37 @@ export default function ChatDetail({ navigation, route }) {
     sendTyping(false);
   };
 
-  const send = async () => {
-    const text = draft.trim();
-    if (!text || sending || !viewerId) return;
-    setSending(true);
-    const mentions = resolveMentions(text);
-    setDraft('');
-    setMentionQuery(null);
-    setPendingMentions({});
-    stopTyping();
+  // Optimistic send. New messages appear instantly in a 'sending' state; on
+  // success the temp row is reconciled with the inserted row; on failure it's
+  // marked 'failed' with tap-to-retry. `retryMsg` re-sends a failed temp row.
+  const send = async (retryMsg = null) => {
+    let text, mentions, tempId;
+
+    if (retryMsg) {
+      text = retryMsg.body;
+      mentions = Array.isArray(retryMsg.mentions) ? retryMsg.mentions : [];
+      tempId = retryMsg._tempId;
+      if (!text || !viewerId) return;
+      setMessageStatus(tempId, 'sending');
+    } else {
+      text = draft.trim();
+      if (!text || !viewerId || text.length > MAX_LEN) return;
+      mentions = resolveMentions(text);
+      tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const optimistic = {
+        id: tempId, _tempId: tempId, _status: 'sending',
+        circle_id: circleId, user_id: viewerId, body: text, image_url: null,
+        mentions: mentions.length ? mentions : null,
+        kind: 'user', created_at: new Date().toISOString(),
+      };
+      setDraft('');
+      setMentionQuery(null);
+      setPendingMentions({});
+      stopTyping();
+      addMessage(optimistic);
+      scrollToBottom(true);
+    }
+
     try {
       const { data, error } = await supabase
         .from('circle_messages')
@@ -401,13 +460,9 @@ export default function ChatDetail({ navigation, route }) {
         .select()
         .single();
       if (error) throw error;
-      addMessage(data);
-      scrollToBottom(true);
+      reconcileMessage(tempId, data);
     } catch (e) {
-      setDraft(text);
-      Alert.alert('Could not send', e.message || 'Please try again.');
-    } finally {
-      setSending(false);
+      setMessageStatus(tempId, 'failed');
     }
   };
 
@@ -458,12 +513,37 @@ export default function ChatDetail({ navigation, route }) {
     }
   };
 
-  const uploadAndSend = async (asset) => {
-    if (!viewerId) return;
-    setUploadingImage(true);
+  // Optimistic image send. The picked image shows instantly (local uri) in a
+  // 'sending' state; on success the temp row is reconciled with the inserted
+  // row; on failure it's marked 'failed' with tap-to-retry. The asset is stashed
+  // on the temp row (_asset) so a retry can re-upload it. `retryMsg` re-sends a
+  // previously failed image.
+  const uploadAndSend = async (asset, retryMsg = null) => {
+    if (!viewerId || !asset) return;
+    let tempId, caption;
+
+    if (retryMsg) {
+      tempId = retryMsg._tempId;
+      caption = retryMsg.body || '';
+      setMessageStatus(tempId, 'sending');
+    } else {
+      tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      caption = draft.trim();
+      const optimistic = {
+        id: tempId, _tempId: tempId, _status: 'sending',
+        circle_id: circleId, user_id: viewerId, body: caption,
+        image_url: asset.uri || null,  // local preview until the upload returns
+        _asset: asset,                 // kept so a failed send can be retried
+        mentions: null, kind: 'user', created_at: new Date().toISOString(),
+      };
+      setDraft('');
+      addMessage(optimistic);
+      scrollToBottom(true);
+    }
+
     try {
       // Prefer the base64 the picker already gave us (avoids FileSystem entirely).
-      let base64 = asset.base64;
+      const base64 = asset.base64;
       if (!base64) throw new Error('Could not read the selected image.');
 
       const arrayBuffer = decode(base64);
@@ -483,7 +563,6 @@ export default function ChatDetail({ navigation, route }) {
         .from('chat-attachments')
         .getPublicUrl(fileName);
 
-      const caption = draft.trim();
       const { data, error } = await supabase
         .from('circle_messages')
         .insert({
@@ -496,13 +575,10 @@ export default function ChatDetail({ navigation, route }) {
         .select()
         .single();
       if (error) throw error;
-      setDraft('');
-      addMessage(data);
+      reconcileMessage(tempId, data);
       scrollToBottom(true);
     } catch (e) {
-      Alert.alert('Could not send image', e.message || 'Please try again.');
-    } finally {
-      setUploadingImage(false);
+      setMessageStatus(tempId, 'failed');
     }
   };
 
@@ -519,11 +595,14 @@ export default function ChatDetail({ navigation, route }) {
   const items = [];
   let lastDay = null;
   let newInserted = false;
+  // Anchor for grouping consecutive same-sender messages. Any divider resets it.
+  let groupAnchor = null;
   messages.forEach((m) => {
     const dk = dayKey(m.created_at);
     if (dk !== lastDay) {
       items.push({ type: 'date', id: `date-${dk}`, label: formatDayLabel(m.created_at) });
       lastDay = dk;
+      groupAnchor = null;
     }
     if (
       !newInserted && priorReadAt && m.kind === 'user' &&
@@ -531,8 +610,18 @@ export default function ChatDetail({ navigation, route }) {
     ) {
       items.push({ type: 'new', id: 'new-divider' });
       newInserted = true;
+      groupAnchor = null;
     }
-    items.push({ type: 'message', id: m.id, msg: m });
+    // First message of a group → show avatar + name. Group breaks on a different
+    // sender, a system message, or a gap longer than GROUP_WINDOW_MS.
+    const groupStart =
+      !groupAnchor ||
+      groupAnchor.user_id !== m.user_id ||
+      groupAnchor.kind !== m.kind ||
+      m.kind === 'system' ||
+      (new Date(m.created_at) - new Date(groupAnchor.created_at)) > GROUP_WINDOW_MS;
+    items.push({ type: 'message', id: m.id, msg: m, groupStart });
+    groupAnchor = m;
   });
 
   // Inverted FlatList renders index 0 at the bottom, so feed it newest-first.
@@ -564,6 +653,7 @@ export default function ChatDetail({ navigation, route }) {
       return <SystemPill body={m.body} overdue={/overdue/i.test(m.body || '')} colors={colors} styles={styles} />;
     }
     const mine = m.user_id === viewerId;
+    const grouped = !it.groupStart; // continuation of the same sender's group
     return mine ? (
       <MineBubble
         body={m.body}
@@ -571,6 +661,9 @@ export default function ChatDetail({ navigation, route }) {
         time={formatTime(m.created_at)}
         onPressImage={setViewerImage}
         mentionNames={allMemberNames}
+        status={m._status}
+        onRetry={() => (m.image_url && m._asset ? uploadAndSend(m._asset, m) : send(m))}
+        grouped={grouped}
         colors={colors}
         styles={styles}
       />
@@ -585,6 +678,8 @@ export default function ChatDetail({ navigation, route }) {
         isLeader={m.user_id === leaderUserId}
         onPressImage={setViewerImage}
         mentionNames={allMemberNames}
+        showHeader={it.groupStart}
+        grouped={grouped}
         colors={colors}
         styles={styles}
       />
@@ -618,7 +713,14 @@ export default function ChatDetail({ navigation, route }) {
           </View>
         </View>
 
-        {items.length === 0 ? (
+        {!viewerId ? (
+          // Gate the rows until we know who "me" is. currentUserId resolves
+          // async (no synchronous auth source in the app), so painting bubbles
+          // before it loads would render the user's OWN messages as TheirBubble
+          // (left, "Member") for a frame before snapping right. Show the loading
+          // fill until viewerId is set so the first bubble paints on the correct side.
+          <View style={styles.emptyFill} />
+        ) : items.length === 0 ? (
           // Empty state rendered outside the list (inverted ListEmptyComponent
           // would render upside-down). Only show once history has loaded.
           <View style={styles.emptyFill}>
@@ -662,14 +764,6 @@ export default function ChatDetail({ navigation, route }) {
           />
         )}
 
-        {/* Uploading banner */}
-        {uploadingImage && (
-          <View style={styles.uploadBanner}>
-            <ActivityIndicator size="small" color={colors.posText} />
-            <Text style={styles.uploadBannerText}>Sending photo…</Text>
-          </View>
-        )}
-
         {/* @mention picker */}
         {mentionQuery !== null && mentionMatches.length > 0 && (
           <View style={styles.mentionPanel}>
@@ -685,14 +779,14 @@ export default function ChatDetail({ navigation, route }) {
                     style={({ pressed }) => [styles.mentionRow, pressed && { backgroundColor: 'rgba(0,0,0,0.03)' }]}
                   >
                     {isEveryone ? (
-                      <View style={[styles.mentionAvatar, { backgroundColor: 'rgba(116,255,94,0.18)' }]}>
+                      <View style={[styles.mentionAvatar, { backgroundColor: colors.greenSub }]}>
                         <Feather name="users" size={16} color={colors.posText} />
                       </View>
                     ) : photo ? (
                       <Image source={{ uri: photo }} style={styles.mentionAvatarImg} />
                     ) : (
                       <View style={[styles.mentionAvatar, { backgroundColor: palette.bg }]}>
-                        <Text style={[styles.mentionInitials, { color: palette.fg || palette.text }]}>
+                        <Text style={[styles.mentionInitials, { color: palette.text }]}>
                           {getInitials(person.name)}
                         </Text>
                       </View>
@@ -711,6 +805,15 @@ export default function ChatDetail({ navigation, route }) {
           </View>
         )}
 
+        {/* Character counter — only surfaces as you approach the limit */}
+        {draft.length > MAX_LEN - 100 && (
+          <View style={styles.counterWrap}>
+            <Text style={[styles.counterText, draft.length >= MAX_LEN && styles.counterTextMax]}>
+              {draft.length}/{MAX_LEN}
+            </Text>
+          </View>
+        )}
+
         {/* Composer */}
         <View style={[styles.composer, { paddingBottom: composerPadBottom }]}>
           <Pressable onPress={onAttach} style={styles.composerCircleBtn} hitSlop={6}>
@@ -723,6 +826,7 @@ export default function ChatDetail({ navigation, route }) {
             onFocus={() => setEmojiOpen(false)}
             placeholder="Type a message"
             placeholderTextColor={colors.ink3}
+            maxLength={MAX_LEN}
             multiline
           />
           <Pressable
@@ -733,11 +837,11 @@ export default function ChatDetail({ navigation, route }) {
             <Feather name={emojiOpen ? 'x' : 'smile'} size={18} color={emojiOpen ? colors.ink : colors.ink2} />
           </Pressable>
           <Pressable
-            onPress={send}
-            disabled={!draft.trim() || sending}
+            onPress={() => send()}
+            disabled={!draft.trim()}
             style={({ pressed }) => [
               styles.sendBtn,
-              (!draft.trim() || sending) && styles.sendBtnDisabled,
+              !draft.trim() && styles.sendBtnDisabled,
               pressed && draft.trim() && { opacity: 0.85 },
             ]}
           >
@@ -882,46 +986,69 @@ function MessageText({ body, mentionNames, baseStyle, mineStyle, styles }) {
   );
 }
 
-function MineBubble({ body, imageUrl, time, onPressImage, mentionNames, colors, styles }) {
+function MineBubble({ body, imageUrl, time, onPressImage, mentionNames, status, onRetry, grouped, colors, styles }) {
   const hasText = !!(body && body.trim());
+  const failed = status === 'failed';
+  const sending = status === 'sending';
+  const bubble = (
+    <View style={[styles.mineBubble, imageUrl && { marginTop: 4 }, sending && { opacity: 0.7 }]}>
+      <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.mineText} mineStyle styles={styles} />
+    </View>
+  );
   return (
-    <View style={styles.mineWrap}>
+    <View style={[styles.mineWrap, grouped && styles.groupedTight]}>
       {imageUrl ? (
-        <Pressable onPress={() => onPressImage(imageUrl)} style={styles.imageWrapMine}>
+        <Pressable
+          onPress={() => (failed ? onRetry() : onPressImage(imageUrl))}
+          style={[styles.imageWrapMine, sending && { opacity: 0.7 }]}
+        >
           <Image source={{ uri: imageUrl }} style={styles.msgImage} />
+          {sending ? (
+            <View style={styles.imageSendingOverlay}>
+              <ActivityIndicator size="small" color="#fff" />
+            </View>
+          ) : null}
         </Pressable>
       ) : null}
-      {hasText ? (
-        <View style={[styles.mineBubble, imageUrl && { marginTop: 4 }]}>
-          <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.mineText} mineStyle styles={styles} />
-        </View>
-      ) : null}
-      <Text style={styles.timeRight}>{time}</Text>
+      {hasText ? (failed ? <Pressable onPress={onRetry}>{bubble}</Pressable> : bubble) : null}
+      {failed ? (
+        <Pressable onPress={onRetry} hitSlop={6}>
+          <Text style={styles.failedText}>Failed — tap to retry</Text>
+        </Pressable>
+      ) : (
+        <Text style={styles.timeRight}>{sending ? 'Sending…' : time}</Text>
+      )}
     </View>
   );
 }
 
-function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPressImage, mentionNames, colors, styles }) {
+function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPressImage, mentionNames, showHeader, grouped, colors, styles }) {
   const palette = colorForUser(userId);
   const hasText = !!(body && body.trim());
   return (
-    <View style={styles.theirRow}>
-      {photo ? (
-        <Image source={{ uri: photo }} style={styles.msgAvatarImg} />
+    <View style={[styles.theirRow, grouped && styles.groupedTight]}>
+      {showHeader ? (
+        photo ? (
+          <Image source={{ uri: photo }} style={styles.msgAvatarImg} />
+        ) : (
+          <View style={[styles.msgAvatar, { backgroundColor: palette.bg }]}>
+            <Text style={[styles.msgAvatarText, { color: palette.text }]}>{getInitials(name)}</Text>
+          </View>
+        )
       ) : (
-        <View style={[styles.msgAvatar, { backgroundColor: palette.bg }]}>
-          <Text style={[styles.msgAvatarText, { color: palette.text }]}>{getInitials(name)}</Text>
-        </View>
+        <View style={styles.avatarSpacer} />
       )}
       <View style={styles.theirCol}>
-        <View style={styles.nameRow}>
-          <Text style={[styles.senderName, isLeader && { color: '#b45309' }]}>{name}</Text>
-          {isLeader && (
-            <View style={styles.leaderBadge}>
-              <Text style={styles.leaderBadgeText}>LEADER</Text>
-            </View>
-          )}
-        </View>
+        {showHeader && (
+          <View style={styles.nameRow}>
+            <Text style={[styles.senderName, isLeader && { color: colors.amberD }]}>{name}</Text>
+            {isLeader && (
+              <View style={styles.leaderBadge}>
+                <Text style={styles.leaderBadgeText}>LEADER</Text>
+              </View>
+            )}
+          </View>
+        )}
         {imageUrl ? (
           <Pressable onPress={() => onPressImage(imageUrl)} style={styles.imageWrapTheir}>
             <Image source={{ uri: imageUrl }} style={styles.msgImage} />
@@ -978,14 +1105,20 @@ const makeStyles = (colors) => StyleSheet.create({
     maxWidth: '85%',
   },
   systemPillOverdue: {
-    backgroundColor: 'rgba(220,38,38,0.08)',
-    borderColor: 'rgba(220,38,38,0.30)',
+    backgroundColor: colors.redSub,
+    borderColor: colors.redB,
   },
-  systemText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2, textAlign: 'center' },
-  systemTextOverdue: { color: '#dc2626' },
+  // System/info pill text: fixed dark grey so it's clearly readable (not near-white).
+  systemText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: '#444444', textAlign: 'center' },
+  systemTextOverdue: { color: colors.redD },
 
   /* mine (right) */
   mineWrap: { alignItems: 'flex-end', marginTop: 8, marginBottom: 2 },
+  // Grouped continuation (same sender, within the window) tucks closer.
+  groupedTight: { marginTop: 2 },
+  // Keeps a grouped "their" bubble aligned under the group's avatar.
+  avatarSpacer: { width: 30 },
+  failedText: { marginTop: 3, marginRight: 4, fontFamily: fonts.bodySemiBold, fontSize: 10.5, color: colors.redD },
   mineBubble: {
     maxWidth: '78%',
     backgroundColor: colors.green,
@@ -1004,8 +1137,8 @@ const makeStyles = (colors) => StyleSheet.create({
   theirCol: { flex: 1, alignItems: 'flex-start' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
   senderName: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
-  leaderBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, backgroundColor: '#fef3c7' },
-  leaderBadgeText: { fontFamily: fonts.bodyBold, fontSize: 8, color: '#b45309', letterSpacing: 0.5 },
+  leaderBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.amberSub },
+  leaderBadgeText: { fontFamily: fonts.bodyBold, fontSize: 8, color: colors.amberD, letterSpacing: 0.5 },
   theirBubble: {
     maxWidth: '90%',
     backgroundColor: colors.surface,
@@ -1022,14 +1155,12 @@ const makeStyles = (colors) => StyleSheet.create({
   imageWrapTheir: { borderRadius: 16, borderTopLeftRadius: 4, overflow: 'hidden' },
   msgImage: { width: 210, height: 210, backgroundColor: colors.surface },
 
-  /* upload banner */
-  uploadBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 16, paddingVertical: 8,
-    backgroundColor: 'rgba(116,255,94,0.10)',
-    borderTopWidth: colors.hairline, borderTopColor: 'rgba(116,255,94,0.25)',
+  /* image "sending" overlay (optimistic upload in progress) */
+  imageSendingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.28)',
   },
-  uploadBannerText: { fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.posText },
 
   /* composer */
   composer: {
@@ -1056,7 +1187,12 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center', marginBottom: 2,
   },
-  sendBtnDisabled: { backgroundColor: 'rgba(116,255,94,0.4)' },
+  sendBtnDisabled: { backgroundColor: colors.greenB },
+
+  /* character counter */
+  counterWrap: { alignItems: 'flex-end', paddingHorizontal: 16, paddingBottom: 2 },
+  counterText: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
+  counterTextMax: { color: colors.redD },
 
   /* @mention picker */
   mentionPanel: {
@@ -1077,8 +1213,8 @@ const makeStyles = (colors) => StyleSheet.create({
 
   /* @mention token inside a bubble */
   mentionToken: { fontFamily: fonts.bodyBold, color: colors.blueD },
-  // In mine (green) bubble the mention token needs to be dark enough to read on green
-  mentionTokenMine: { color: '#0d5a37' },
+  // In mine (green) bubble the mention token must be dark enough to read on green
+  mentionTokenMine: { color: colors.onGreen },
 
   /* emoji panel */
   emojiPanel: {
@@ -1119,7 +1255,7 @@ const makeStyles = (colors) => StyleSheet.create({
   sheetRowPressed: { backgroundColor: 'rgba(0,0,0,0.04)' },
   sheetIcon: {
     width: 40, height: 40, borderRadius: 12,
-    backgroundColor: 'rgba(116,255,94,0.16)',
+    backgroundColor: colors.greenSub,
     alignItems: 'center', justifyContent: 'center',
   },
   sheetRowTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },

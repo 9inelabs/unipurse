@@ -121,7 +121,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   iconWrap: {
     width: 38, height: 38, borderRadius: 12,
-    backgroundColor: 'rgba(116,255,94,0.16)',
+    backgroundColor: colors.greenSub,
     alignItems: 'center', justifyContent: 'center',
   },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 },
