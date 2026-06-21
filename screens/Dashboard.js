@@ -18,7 +18,6 @@ import { useProfile } from '../lib/useProfile';
 import { useDashboard } from '../lib/useDashboard';
 import { formatNaira, formatNairaK } from '../data/dashboardMockData';
 import Skeleton from '../components/Skeleton';
-import ThemeToggle from '../components/ThemeToggle';
 
 function getInitials(firstName, lastName) {
   const a = (firstName?.[0] || '').toUpperCase();
@@ -167,11 +166,6 @@ function EmptyDashboard({ profile, stats }) {
       <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Image
-              source={require('../assets/logo.png')}
-              style={styles.headerLogo}
-              resizeMode="contain"
-            />
             {profile?.profile_photo_url ? (
               <Image source={{ uri: profile.profile_photo_url }} style={styles.avatar} />
             ) : (
@@ -185,7 +179,6 @@ function EmptyDashboard({ profile, stats }) {
             </View>
           </View>
           <View style={styles.headerActions}>
-            <ThemeToggle />
             <Pressable
               style={styles.bellBtn}
               onPress={() => navigation.navigate('Notifications')}
@@ -231,13 +224,6 @@ function Header({ profile, stats, onChat, navigation }) {
   return (
     <View style={styles.header}>
       <View style={styles.headerLeft}>
-        {/* UniPurse logo */}
-        <Image
-          source={require('../assets/logo.png')}
-          style={styles.headerLogo}
-          resizeMode="contain"
-        />
-
         {/* Profile avatar */}
         {profile?.profile_photo_url ? (
           <Image source={{ uri: profile.profile_photo_url }} style={styles.avatar} />
@@ -255,9 +241,9 @@ function Header({ profile, stats, onChat, navigation }) {
       </View>
 
       <View style={styles.headerActions}>
-        <ThemeToggle />
-        <Pressable style={styles.bellBtn} onPress={onChat}>
+        <Pressable style={styles.chatBtn} onPress={onChat}>
           <Feather name="message-circle" size={16} color={colors.ink} />
+          <Text style={styles.chatBtnLabel}>Circle Chat</Text>
           {stats.chatUnreadCount > 0 && (
             <View style={styles.bellBadge}>
               <Text style={styles.bellBadgeText}>{stats.chatUnreadCount}</Text>
@@ -680,13 +666,14 @@ const makeStyles = (colors) => StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 
   // New: brand logo at the start of the header
-  headerLogo: { width: 32, height: 32 },
 
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg },
   avatarText: { fontFamily: fonts.heading, fontSize: 13, color: colors.onGreen },
   headerDate: { fontFamily: fonts.bodyRegular, fontSize: 11, color: colors.ink3, marginBottom: 2 },
   headerGreeting: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink },
   bellBtn: { width: 36, height: 36, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  chatBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  chatBtnLabel: { fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.ink },
   bellBadge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: colors.bg },
   bellBadgeText: { fontFamily: fonts.bodyBold, fontSize: 9, color: '#fff' },
 

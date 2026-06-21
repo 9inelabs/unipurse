@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, FlatList, Pressable, ActivityIndicator,
 } from 'react-native';
@@ -58,11 +58,17 @@ export default function CircleInsuranceDetail({ navigation, route }) {
   const [myRoundCount, setMyRoundCount] = useState(0);
   const [activeMemberCount, setActiveMemberCount] = useState(0);
 
+  // For the realtime handler: my user id, and ledger ids already accounted for
+  // (so a re-delivered INSERT can't double-count my share).
+  const uidRef = useRef(null);
+  const seenTxnIds = useRef(new Set());
+
   const load = useCallback(async () => {
     if (!circleId) return;
     try {
       const { data: userData } = await supabase.auth.getUser();
       const uid = userData?.user?.id;
+      uidRef.current = uid;
 
       const [circleRes, txRes, membersRes] = await Promise.all([
         supabase.from('circles')
@@ -82,6 +88,7 @@ export default function CircleInsuranceDetail({ navigation, route }) {
 
       const txs = txRes.data || [];
       setTransactions(txs);
+      txs.forEach((t) => seenTxnIds.current.add(t.id));
 
       // My personal credit_contribution total → my refundable share
       let mine = 0;
@@ -105,6 +112,46 @@ export default function CircleInsuranceDetail({ navigation, route }) {
   }, [circleId]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Live ledger updates for this circle. RLS applies; we additionally filter to
+  // this circle_id. Each row carries the running balance in balance_after, so we
+  // can append it and refresh the hero/share straight from the row — no refetch.
+  useEffect(() => {
+    if (!circleId) return;
+    const channel = supabase
+      .channel(`insurance_pool_transactions:${circleId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'insurance_pool_transactions',
+          filter: `circle_id=eq.${circleId}`,
+        },
+        (payload) => {
+          const row = payload.new;
+          if (!row?.id || seenTxnIds.current.has(row.id)) return;
+          seenTxnIds.current.add(row.id);
+
+          // Newest first — matches load()'s created_at-desc ordering.
+          setTransactions((prev) => [row, ...prev]);
+          // Running balance lives on the row, so the hero updates with no refetch.
+          if (row.balance_after != null) {
+            setCircle((prev) =>
+              (prev ? { ...prev, insurance_pool_balance: row.balance_after } : prev));
+          }
+          // Keep my refundable share in sync when the new row is my contribution.
+          if (row.user_id === uidRef.current && row.kind === 'credit_contribution') {
+            setMyShare((prev) => prev + Number(row.amount || 0));
+            setMyRoundCount((prev) => prev + 1);
+          }
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [circleId]);
 
   if (loading && !circle) {
     return (

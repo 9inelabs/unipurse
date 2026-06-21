@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator,
 } from 'react-native';
@@ -119,6 +119,29 @@ export default function InsurancePool({ navigation }) {
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Live ledger updates. RLS already scopes delivered rows to the user's circles,
+  // so any INSERT here is relevant to me. Debounce briefly (a single contribution
+  // can write more than one row) and re-run the load so per-circle balances, my
+  // share, and the total refresh without a manual pull.
+  useEffect(() => {
+    let timer = null;
+    const channel = supabase
+      .channel('insurance_pool_transactions:self')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'insurance_pool_transactions' },
+        () => {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => { load(); }, 400);
+        }
+      )
+      .subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [load]);
 
   const totalHeld = rows.reduce((s, r) => s + r.myShare, 0);
 

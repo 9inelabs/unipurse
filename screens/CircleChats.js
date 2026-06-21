@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { colorForUser, getInitials } from '../lib/chatUI';
+import { getInboxCache, setInboxCache } from '../lib/chatCache';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -188,6 +189,24 @@ export default function CircleChats({ navigation }) {
       setLoading(false);
     }
   }, []);
+
+  // Cache-first: paint the last-known inbox instantly (no spinner) while the
+  // fresh fetch runs in the background. Only true first-run shows the loading state.
+  useEffect(() => {
+    let alive = true;
+    getInboxCache().then((cached) => {
+      if (alive && cached && cached.length) {
+        setRows(cached);
+        setLoading(false);
+      }
+    });
+    return () => { alive = false; };
+  }, []);
+
+  // Write-through: persist whenever rows change (fresh fetch or realtime update).
+  useEffect(() => {
+    if (rows.length) setInboxCache(rows);
+  }, [rows]);
 
   useFocusEffect(useCallback(() => { loadData(); }, [loadData]));
 

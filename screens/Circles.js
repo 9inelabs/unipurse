@@ -13,7 +13,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
-import { intervalDays, intervalLabel } from '../lib/cycleMath';
+import { intervalLabel } from '../lib/cycleMath';
+import { getNextPayout } from '../lib/nextPayout';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import Skeleton from '../components/Skeleton';
@@ -148,29 +149,8 @@ export default function Circles() {
         }
       });
 
-      const payoutCandidates = list
-        .filter((c) => c.status === 'active')
-        .map((c) => {
-          const me = (c.circle_members || []).find((m) => m.user_id === userId);
-          if (!me?.slot_number) return null;
-          const cr = c.current_round || 1;
-          const roundsAway = me.slot_number - cr;
-          if (roundsAway < 0) return null;
-          const payoutDateIso = roundsAway === 0
-            ? c.next_contribution_date
-            : addDays(c.next_contribution_date, roundsAway * intervalDays(c));
-          const dl = daysBetween(payoutDateIso);
-          return {
-            amount: Math.round(
-              Number(c.contribution_amount || 0) * (c.member_limit || 0) * 0.98
-            ),
-            date: payoutDateIso,
-            daysLeft: dl != null ? Math.max(0, dl) : 0,
-          };
-        })
-        .filter(Boolean)
-        .sort((a, b) => a.daysLeft - b.daysLeft);
-      const nextP = payoutCandidates[0];
+      // Soonest upcoming payout not yet received (shared with the Home tab).
+      const nextP = await getNextPayout(list, userId);
 
       const mapped = list.map((c) => {
         const members = c.circle_members || [];

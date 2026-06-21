@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, Image, ScrollView, FlatList,
   TextInput, Platform, Alert, Keyboard, Modal, ActivityIndicator, Animated,
+  Easing, Dimensions, BackHandler,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -9,12 +10,18 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
+import * as Clipboard from 'expo-clipboard';
+import { BlurView } from 'expo-blur';
 import { decode } from 'base64-arraybuffer';
 
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import { useToast } from '../components/Toast';
 import { colorForUser, getInitials } from '../lib/chatUI';
+import {
+  getMessagesCache, setMessagesCache, getCachedUserId, setCachedUserId,
+} from '../lib/chatCache';
 
 // History is loaded newest-first in keyset pages (created_at < oldest loaded),
 // which suits a live, append-heavy chat and matches the (circle_id, created_at desc) index.
@@ -62,12 +69,14 @@ export default function ChatDetail({ navigation, route }) {
   const { circleId, circleName, avatarUrl } = route.params || {};
   const insets = useSafeAreaInsets();
   const listRef = useRef(null);
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { show: showToast } = useToast();
 
   const [viewerId, setViewerId] = useState(null);
   const viewerIdRef = useRef(null);   // live id for realtime callbacks (no re-subscribe)
   const focusedRef = useRef(false);   // is this chat currently focused? (for live read)
+  const [seedMsgs, setSeedMsgs] = useState(null); // cached messages for instant first paint
   const [circle, setCircle] = useState(null);
   const [memberCount, setMemberCount] = useState(0);
   const [leaderUserId, setLeaderUserId] = useState(null);
@@ -78,6 +87,10 @@ export default function ChatDetail({ navigation, route }) {
   const [kbHeight, setKbHeight] = useState(0);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [attachSheet, setAttachSheet] = useState(false);
+  const [actionMsg, setActionMsg] = useState(null); // message the long-press menu targets
+  const [actionRect, setActionRect] = useState(null); // measured {x,y,width,height} of pressed bubble
+  const menuOpacity = useRef(new Animated.Value(0)).current;
+  const menuScale = useRef(new Animated.Value(0.96)).current;
   const [typingUsers, setTypingUsers] = useState({}); // userId -> name
   const [viewerImage, setViewerImage] = useState(null); // full-screen image url
 
@@ -109,7 +122,7 @@ export default function ChatDetail({ navigation, route }) {
     queryFn: async ({ pageParam }) => {
       let q = supabase
         .from('circle_messages')
-        .select('id, circle_id, user_id, body, image_url, mentions, kind, created_at')
+        .select('id, circle_id, user_id, body, image_url, mentions, kind, system_event, deleted_at, deleted_by, created_at')
         .eq('circle_id', circleId)
         .order('created_at', { ascending: false })
         .limit(PAGE);
@@ -128,9 +141,20 @@ export default function ChatDetail({ navigation, route }) {
   // (day dividers, NEW divider, bubbles) is untouched.
   const messages = useMemo(() => {
     const map = new Map();
+    // Cached messages seed the first paint; live react-query rows (including
+    // optimistic pending/failed) are applied after so they override by id.
+    for (const m of (seedMsgs || [])) map.set(m.id, m);
     for (const m of (pages?.pages || []).flat()) map.set(m.id, m);
     return [...map.values()].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-  }, [pages]);
+  }, [pages, seedMsgs]);
+
+  // Write-through: persist the newest real messages (optimistic rows excluded)
+  // so the next open paints instantly. setMessagesCache trims to the last ~50.
+  useEffect(() => {
+    if (!circleId) return;
+    const real = messages.filter((m) => !m._tempId);
+    if (real.length) setMessagesCache(circleId, real);
+  }, [messages, circleId]);
 
   // Insert a new (realtime / own) message into the newest page; de-duped.
   const addMessage = useCallback((row) => {
@@ -167,6 +191,18 @@ export default function ChatDetail({ navigation, route }) {
     });
   }, [MSG_KEY, queryClient]);
 
+  // Merge a patch (or a full realtime row) into an existing message by id —
+  // used for deletes (and later edits/reactions). Updates both the live pages
+  // and the cached seed so the change survives and persists to chatCache.
+  const applyMessageUpdate = useCallback((id, patch) => {
+    queryClient.setQueryData(MSG_KEY, (old) => {
+      if (!old) return old;
+      const pages = old.pages.map((p) => p.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+      return { ...old, pages };
+    });
+    setSeedMsgs((prev) => (prev ? prev.map((m) => (m.id === id ? { ...m, ...patch } : m)) : prev));
+  }, [MSG_KEY, queryClient]);
+
   // ── keyboard height tracking (Android edge-to-edge safe) ──
   useEffect(() => {
     // Inverted list → "bottom" (newest) is offset 0.
@@ -193,6 +229,22 @@ export default function ChatDetail({ navigation, route }) {
     return () => subs.forEach(s => s.remove());
   }, []);
 
+  // Cache-first seed: render last-known messages instantly and pass the
+  // "don't render bubbles until viewerId" gate without waiting on the network.
+  // Falls back to the async resolve in loadData if nothing is cached.
+  useEffect(() => {
+    let alive = true;
+    getCachedUserId().then((id) => {
+      if (!alive || !id) return;
+      viewerIdRef.current = viewerIdRef.current || id;
+      setViewerId((cur) => cur || id);
+    });
+    getMessagesCache(circleId).then((cached) => {
+      if (alive && cached && cached.length) setSeedMsgs(cached);
+    });
+    return () => { alive = false; };
+  }, [circleId]);
+
   const loadData = useCallback(async () => {
     if (!circleId) return;
     try {
@@ -200,6 +252,7 @@ export default function ChatDetail({ navigation, route }) {
       const uid = userData?.user?.id || null;
       setViewerId(uid);
       viewerIdRef.current = uid;
+      if (uid) setCachedUserId(uid);
 
       const { data: circleRow } = await supabase
         .from('circles').select('*').eq('id', circleId).single();
@@ -284,9 +337,18 @@ export default function ChatDetail({ navigation, route }) {
           if (focusedRef.current) scheduleMarkRead();
         }
       )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'circle_messages', filter: `circle_id=eq.${circleId}` },
+        ({ new: row }) => {
+          // Merge edits/deletes/reactions onto the local row (idempotent for our
+          // own optimistic deletes). No-op if we don't have the message.
+          applyMessageUpdate(row.id, row);
+        }
+      )
       .subscribe();
     return () => { clearTimeout(readTimer); supabase.removeChannel(channel); };
-  }, [circleId, addMessage]);
+  }, [circleId, addMessage, applyMessageUpdate]);
 
   // ── Realtime: typing presence (broadcast) ──
   useEffect(() => {
@@ -591,6 +653,90 @@ export default function ChatDetail({ navigation, route }) {
     setEmojiOpen(o => !o);
   };
 
+  // ── Long-press floating action menu (Copy + Delete; Reply / React next) ──
+  // Quick fade-out, then tear down the overlay.
+  const dismissActions = () => {
+    Animated.parallel([
+      Animated.timing(menuOpacity, { toValue: 0, duration: 120, useNativeDriver: true }),
+      Animated.timing(menuScale, { toValue: 0.96, duration: 120, useNativeDriver: true }),
+    ]).start(() => { setActionMsg(null); setActionRect(null); });
+  };
+
+  const handleCopy = async (msg) => {
+    dismissActions();
+    try {
+      await Clipboard.setStringAsync(msg?.body || '');
+      showToast({ title: 'Copied', body: 'Message copied to clipboard.' });
+    } catch {}
+  };
+
+  const handleDelete = (msg) => {
+    dismissActions();
+    Alert.alert('Delete this message?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          // Optimistic tombstone, then call the RPC; revert on failure.
+          const at = new Date().toISOString();
+          applyMessageUpdate(msg.id, { deleted_at: at, deleted_by: viewerId });
+          try {
+            const { error } = await supabase.rpc('delete_circle_message', { p_message_id: msg.id });
+            if (error) throw error;
+          } catch (e) {
+            applyMessageUpdate(msg.id, { deleted_at: null, deleted_by: null });
+            showToast({ title: 'Could not delete', body: e.message || 'Please try again.' });
+          }
+        },
+      },
+    ]);
+  };
+
+  // Build the actions for a message. A deleted message has no actions (no menu).
+  // Add Reply / React here — the pill renders whatever this returns (icon per
+  // descriptor), so new actions are one line each.
+  const getActions = (msg) => {
+    if (!msg || msg.deleted_at) return [];
+    const actions = [];
+    const hasText = !!(msg.body && msg.body.trim());
+    if (hasText) {
+      actions.push({ key: 'copy', label: 'Copy', icon: 'copy', onPress: () => handleCopy(msg) });
+    }
+    if (msg.user_id === viewerId && msg.kind !== 'system') {
+      actions.push({ key: 'delete', label: 'Delete', icon: 'trash-2', destructive: true, onPress: () => handleDelete(msg) });
+    }
+    // (Reply slots in here later as one more descriptor.)
+    return actions;
+  };
+
+  const openActions = (msg, rect) => {
+    // Don't open an empty menu (e.g. a deleted message, or an image-only message
+    // from someone else with no applicable actions yet).
+    if (getActions(msg).length === 0) return;
+    setActionRect(rect || null);
+    setActionMsg(msg);
+  };
+
+  // Entrance "pop": start hidden, then fade + scale 0.96 → 1 (~150ms). Resetting
+  // the values at the start of the effect is what makes it actually play on open.
+  useEffect(() => {
+    if (!actionMsg) return;
+    menuOpacity.setValue(0);
+    menuScale.setValue(0.96);
+    Animated.parallel([
+      Animated.timing(menuOpacity, { toValue: 1, duration: 150, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(menuScale, { toValue: 1, duration: 150, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ]).start();
+  }, [actionMsg, menuOpacity, menuScale]);
+
+  // The menu is an inline overlay (not a Modal), so handle Android back manually.
+  useEffect(() => {
+    if (!actionMsg) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { dismissActions(); return true; });
+    return () => sub.remove();
+  }, [actionMsg]);
+
   // ── Build render list ──
   const items = [];
   let lastDay = null;
@@ -650,7 +796,7 @@ export default function ChatDetail({ navigation, route }) {
     }
     const m = it.msg;
     if (m.kind === 'system') {
-      return <SystemPill body={m.body} overdue={/overdue/i.test(m.body || '')} colors={colors} styles={styles} />;
+      return <SystemPill body={m.body} event={m.system_event} colors={colors} styles={styles} />;
     }
     const mine = m.user_id === viewerId;
     const grouped = !it.groupStart; // continuation of the same sender's group
@@ -663,7 +809,9 @@ export default function ChatDetail({ navigation, route }) {
         mentionNames={allMemberNames}
         status={m._status}
         onRetry={() => (m.image_url && m._asset ? uploadAndSend(m._asset, m) : send(m))}
+        onLongPress={(rect) => openActions(m, rect)}
         grouped={grouped}
+        deleted={!!m.deleted_at}
         colors={colors}
         styles={styles}
       />
@@ -680,6 +828,8 @@ export default function ChatDetail({ navigation, route }) {
         mentionNames={allMemberNames}
         showHeader={it.groupStart}
         grouped={grouped}
+        onLongPress={(rect) => openActions(m, rect)}
+        deleted={!!m.deleted_at}
         colors={colors}
         styles={styles}
       />
@@ -695,6 +845,26 @@ export default function ChatDetail({ navigation, route }) {
 
   const lift = kbHeight > 0 ? kbHeight + insets.bottom : 0;
   const composerPadBottom = (emojiOpen || kbHeight > 0) ? 8 : Math.max(insets.bottom, 10);
+
+  // Action-menu geometry: a labeled card placed just BELOW the lifted bubble by
+  // default (leaving room above for a future reaction strip); flips ABOVE only
+  // when there isn't room below. Aligned to the message's side, clamped on-screen.
+  const menuActions = actionMsg ? getActions(actionMsg) : [];
+  const MENU_CARD_W = 204, MENU_ROW_H = 48, MENU_GAP = 8, MENU_SIDE = 12;
+  const win = Dimensions.get('window');
+  const menuCardH = menuActions.length * MENU_ROW_H;
+  const actionMine = actionMsg ? actionMsg.user_id === viewerId : false;
+  let menuLeft = 0, menuTop = 0;
+  if (actionRect) {
+    // Horizontal: align the card to the bubble's side (right for own, left for others).
+    const rawLeft = actionMine ? (actionRect.x + actionRect.width - MENU_CARD_W) : actionRect.x;
+    menuLeft = Math.max(MENU_SIDE, Math.min(rawLeft, win.width - MENU_CARD_W - MENU_SIDE));
+    // Vertical: below by default; above if it wouldn't fit below.
+    const below = actionRect.y + actionRect.height + MENU_GAP;
+    const bottomLimit = win.height - insets.bottom - MENU_GAP;
+    menuTop = (below + menuCardH <= bottomLimit) ? below : (actionRect.y - menuCardH - MENU_GAP);
+    menuTop = Math.max(insets.top + MENU_GAP, Math.min(menuTop, bottomLimit - menuCardH));
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -863,6 +1033,114 @@ export default function ChatDetail({ navigation, route }) {
         )}
       </View>
 
+      {/* Long-press menu overlay — rendered INLINE in the same window as the
+          measured bubbles (NOT a Modal), so the lifted copy lines up exactly with
+          the original. A separate RN Modal lives in its own window and shifts the
+          anchor by the status-bar/safe-area inset. measureInWindow gives window
+          coordinates, so we subtract this SafeAreaView's top inset to convert them
+          into the overlay's local space. */}
+      {actionMsg && (
+        <View style={StyleSheet.absoluteFill}>
+        {/* Blurred, tap-anywhere-to-dismiss scrim (covers full screen incl. insets)
+            so the chat behind the held message is obscured, not just dimmed. */}
+        <Animated.View style={[styles.menuScrim, { top: -insets.top, bottom: -insets.bottom, opacity: menuOpacity }]}>
+          <BlurView
+            intensity={90}
+            tint={isDark ? 'dark' : 'light'}
+            experimentalBlurMethod="dimezisBlurView"
+            style={StyleSheet.absoluteFill}
+          />
+          <Pressable style={[StyleSheet.absoluteFill, styles.menuScrimTint]} onPress={dismissActions} />
+        </Animated.View>
+
+        {/* Lifted copy of the held message at full opacity, at its measured spot */}
+        {actionMsg && actionRect && (
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: actionRect.x,
+              top: actionRect.y - insets.top,
+              width: actionRect.width,
+              opacity: menuOpacity,
+              transform: [{ scale: menuScale }],
+            }}
+          >
+            {actionMsg.user_id === viewerId ? (
+              <MineBubble
+                body={actionMsg.body}
+                imageUrl={actionMsg.image_url}
+                time={formatTime(actionMsg.created_at)}
+                onPressImage={() => {}}
+                mentionNames={allMemberNames}
+                status={actionMsg._status}
+                onRetry={() => {}}
+                onLongPress={() => {}}
+                grouped={false}
+                deleted={!!actionMsg.deleted_at}
+                lifted
+                colors={colors}
+                styles={styles}
+              />
+            ) : (
+              <TheirBubble
+                body={actionMsg.body}
+                imageUrl={actionMsg.image_url}
+                time={formatTime(actionMsg.created_at)}
+                name={nameFor(actionMsg.user_id)}
+                userId={actionMsg.user_id}
+                photo={profileByUser[actionMsg.user_id]?.profile_photo_url}
+                isLeader={actionMsg.user_id === leaderUserId}
+                onPressImage={() => {}}
+                mentionNames={allMemberNames}
+                showHeader
+                grouped={false}
+                onLongPress={() => {}}
+                deleted={!!actionMsg.deleted_at}
+                lifted
+                colors={colors}
+                styles={styles}
+              />
+            )}
+          </Animated.View>
+        )}
+
+        {/* iOS-style labeled action card, anchored to the bubble's side */}
+        {actionMsg && (
+          <Animated.View
+            style={[
+              styles.menuCard,
+              {
+                top: menuTop - insets.top,
+                left: menuLeft,
+                width: MENU_CARD_W,
+                opacity: menuOpacity,
+                transform: [{ scale: menuScale }],
+              },
+            ]}
+          >
+            <View style={styles.menuCardClip}>
+              {menuActions.map((a, i) => (
+                <Pressable
+                  key={a.key}
+                  onPress={a.onPress}
+                  accessibilityLabel={a.label}
+                  style={({ pressed }) => [
+                    styles.menuRow,
+                    i < menuActions.length - 1 && styles.menuRowDivider,
+                    pressed && styles.menuRowPressed,
+                  ]}
+                >
+                  <Text style={[styles.menuRowLabel, a.destructive && styles.menuRowLabelDanger]}>{a.label}</Text>
+                  <Feather name={a.icon} size={20} color={a.destructive ? colors.red : colors.ink} />
+                </Pressable>
+              ))}
+            </View>
+          </Animated.View>
+        )}
+        </View>
+      )}
+
       {/* Attach photo bottom sheet */}
       <Modal
         visible={attachSheet}
@@ -943,11 +1221,20 @@ function Avatar({ uri, size }) {
   );
 }
 
-function SystemPill({ body, overdue, colors, styles }) {
+// Maps circle_messages.system_event -> which pill/text style variant to use.
+// Any event not listed here (incl. null / unknown / older messages) falls back
+// to the neutral default. Add new event types here as they're introduced.
+const SYSTEM_EVENT_STYLES = {
+  payout: { pill: 'systemPillPayout', text: 'systemTextPayout' },
+  // round_open | reminder | contribution | member_joined → neutral default
+};
+
+function SystemPill({ body, event, colors, styles }) {
+  const variant = SYSTEM_EVENT_STYLES[event] || null;
   return (
     <View style={styles.systemRow}>
-      <View style={[styles.systemPill, overdue && styles.systemPillOverdue]}>
-        <Text style={[styles.systemText, overdue && styles.systemTextOverdue]}>{body}</Text>
+      <View style={[styles.systemPill, variant && styles[variant.pill]]}>
+        <Text style={[styles.systemText, variant && styles[variant.text]]}>{body}</Text>
       </View>
     </View>
   );
@@ -986,21 +1273,43 @@ function MessageText({ body, mentionNames, baseStyle, mineStyle, styles }) {
   );
 }
 
-function MineBubble({ body, imageUrl, time, onPressImage, mentionNames, status, onRetry, grouped, colors, styles }) {
+function MineBubble({ body, imageUrl, time, onPressImage, mentionNames, status, onRetry, onLongPress, grouped, deleted, lifted, colors, styles }) {
   const hasText = !!(body && body.trim());
   const failed = status === 'failed';
   const sending = status === 'sending';
+  const wrapRef = useRef(null);
+  // Measure the bubble's on-screen rect so the floating menu can anchor to it.
+  const handleLong = () => {
+    const node = wrapRef.current;
+    if (node && node.measureInWindow) {
+      node.measureInWindow((x, y, width, height) => onLongPress && onLongPress({ x, y, width, height }));
+    } else {
+      onLongPress && onLongPress(null);
+    }
+  };
+  if (deleted) {
+    return (
+      <View style={[styles.mineWrap, grouped && styles.groupedTight, lifted && styles.liftedReset]}>
+        <View style={[styles.tombstoneBubble, lifted && styles.bubbleLift]}>
+          <Text style={styles.tombstoneText}>This message was deleted</Text>
+        </View>
+        <Text style={styles.timeRight}>{time}</Text>
+      </View>
+    );
+  }
   const bubble = (
-    <View style={[styles.mineBubble, imageUrl && { marginTop: 4 }, sending && { opacity: 0.7 }]}>
+    <View style={[styles.mineBubble, imageUrl && { marginTop: 4 }, sending && { opacity: 0.7 }, lifted && styles.bubbleLift]}>
       <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.mineText} mineStyle styles={styles} />
     </View>
   );
   return (
-    <View style={[styles.mineWrap, grouped && styles.groupedTight]}>
+    <View ref={wrapRef} collapsable={false} style={[styles.mineWrap, grouped && styles.groupedTight, lifted && styles.liftedReset]}>
       {imageUrl ? (
         <Pressable
           onPress={() => (failed ? onRetry() : onPressImage(imageUrl))}
-          style={[styles.imageWrapMine, sending && { opacity: 0.7 }]}
+          onLongPress={handleLong}
+          delayLongPress={300}
+          style={[styles.imageWrapMine, sending && { opacity: 0.7 }, lifted && styles.bubbleLift]}
         >
           <Image source={{ uri: imageUrl }} style={styles.msgImage} />
           {sending ? (
@@ -1010,7 +1319,11 @@ function MineBubble({ body, imageUrl, time, onPressImage, mentionNames, status, 
           ) : null}
         </Pressable>
       ) : null}
-      {hasText ? (failed ? <Pressable onPress={onRetry}>{bubble}</Pressable> : bubble) : null}
+      {hasText ? (
+        <Pressable onPress={failed ? onRetry : undefined} onLongPress={handleLong} delayLongPress={300}>
+          {bubble}
+        </Pressable>
+      ) : null}
       {failed ? (
         <Pressable onPress={onRetry} hitSlop={6}>
           <Text style={styles.failedText}>Failed — tap to retry</Text>
@@ -1022,11 +1335,56 @@ function MineBubble({ body, imageUrl, time, onPressImage, mentionNames, status, 
   );
 }
 
-function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPressImage, mentionNames, showHeader, grouped, colors, styles }) {
+function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPressImage, mentionNames, showHeader, grouped, onLongPress, deleted, lifted, colors, styles }) {
   const palette = colorForUser(userId);
   const hasText = !!(body && body.trim());
+  const wrapRef = useRef(null);
+  const handleLong = () => {
+    const node = wrapRef.current;
+    if (node && node.measureInWindow) {
+      node.measureInWindow((x, y, width, height) => onLongPress && onLongPress({ x, y, width, height }));
+    } else {
+      onLongPress && onLongPress(null);
+    }
+  };
+  const Header = () => (
+    showHeader ? (
+      photo ? (
+        <Image source={{ uri: photo }} style={styles.msgAvatarImg} />
+      ) : (
+        <View style={[styles.msgAvatar, { backgroundColor: palette.bg }]}>
+          <Text style={[styles.msgAvatarText, { color: palette.text }]}>{getInitials(name)}</Text>
+        </View>
+      )
+    ) : (
+      <View style={styles.avatarSpacer} />
+    )
+  );
+  if (deleted) {
+    return (
+      <View style={[styles.theirRow, grouped && styles.groupedTight, lifted && styles.liftedReset]}>
+        <Header />
+        <View style={styles.theirCol}>
+          {showHeader && (
+            <View style={styles.nameRow}>
+              <Text style={[styles.senderName, isLeader && { color: colors.amberD }]}>{name}</Text>
+              {isLeader && (
+                <View style={styles.leaderBadge}>
+                  <Text style={styles.leaderBadgeText}>LEADER</Text>
+                </View>
+              )}
+            </View>
+          )}
+          <View style={[styles.tombstoneBubble, lifted && styles.bubbleLift]}>
+            <Text style={styles.tombstoneText}>This message was deleted</Text>
+          </View>
+          <Text style={styles.timeLeft}>{time}</Text>
+        </View>
+      </View>
+    );
+  }
   return (
-    <View style={[styles.theirRow, grouped && styles.groupedTight]}>
+    <View ref={wrapRef} collapsable={false} style={[styles.theirRow, grouped && styles.groupedTight, lifted && styles.liftedReset]}>
       {showHeader ? (
         photo ? (
           <Image source={{ uri: photo }} style={styles.msgAvatarImg} />
@@ -1050,14 +1408,21 @@ function TheirBubble({ body, imageUrl, time, name, userId, photo, isLeader, onPr
           </View>
         )}
         {imageUrl ? (
-          <Pressable onPress={() => onPressImage(imageUrl)} style={styles.imageWrapTheir}>
+          <Pressable
+            onPress={() => onPressImage(imageUrl)}
+            onLongPress={handleLong}
+            delayLongPress={300}
+            style={[styles.imageWrapTheir, lifted && styles.bubbleLift]}
+          >
             <Image source={{ uri: imageUrl }} style={styles.msgImage} />
           </Pressable>
         ) : null}
         {hasText ? (
-          <View style={[styles.theirBubble, imageUrl && { marginTop: 4 }]}>
-            <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.theirText} styles={styles} />
-          </View>
+          <Pressable onLongPress={handleLong} delayLongPress={300}>
+            <View style={[styles.theirBubble, imageUrl && { marginTop: 4 }, lifted && styles.bubbleLift]}>
+              <MessageText body={body} mentionNames={mentionNames} baseStyle={styles.theirText} styles={styles} />
+            </View>
+          </Pressable>
         ) : null}
         <Text style={styles.timeLeft}>{time}</Text>
       </View>
@@ -1104,13 +1469,11 @@ const makeStyles = (colors) => StyleSheet.create({
     borderWidth: colors.hairline, borderColor: colors.borderS,
     maxWidth: '85%',
   },
-  systemPillOverdue: {
-    backgroundColor: colors.redSub,
-    borderColor: colors.redB,
-  },
   // System/info pill text: fixed dark grey so it's clearly readable (not near-white).
   systemText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: '#444444', textAlign: 'center' },
-  systemTextOverdue: { color: colors.redD },
+  // 'payout' → subtle positive accent (light green tint + success-green text).
+  systemPillPayout: { backgroundColor: colors.greenSub, borderColor: colors.greenB },
+  systemTextPayout: { color: colors.posText },
 
   /* mine (right) */
   mineWrap: { alignItems: 'flex-end', marginTop: 8, marginBottom: 2 },
@@ -1258,6 +1621,49 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.greenSub,
     alignItems: 'center', justifyContent: 'center',
   },
+  /* long-press context menu (iOS-style labeled action card) */
+  // Container holds the BlurView; the blur itself obscures the background.
+  menuScrim: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  // Faint tint over the blur so the white card pops and details read even less.
+  menuScrimTint: { backgroundColor: 'rgba(0,0,0,0.15)' },
+  // Subtle lift for the held bubble copy floating above the scrim.
+  bubbleLift: {
+    shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  // The lifted copy is absolutely positioned at the bubble's measured rect, which
+  // already excludes margin — so drop the wrapper's own margins to land exactly
+  // on top of the original (no doubled/offset bubble behind the scrim).
+  liftedReset: { marginTop: 0, marginBottom: 0 },
+  // Outer: white surface + soft shadow (no overflow, so the shadow isn't clipped).
+  menuCard: {
+    position: 'absolute',
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 10 },
+    elevation: 12,
+  },
+  // Inner: rounds + clips the rows (pressed tint, dividers) to the card corners.
+  menuCardClip: { borderRadius: 16, overflow: 'hidden' },
+  menuRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingVertical: 14, paddingHorizontal: 16, minHeight: 48,
+  },
+  menuRowDivider: { borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.06)' },
+  menuRowPressed: { backgroundColor: 'rgba(0,0,0,0.04)' },
+  menuRowLabel: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink },
+  menuRowLabelDanger: { color: colors.red },
+
+  /* deleted-message tombstone */
+  tombstoneBubble: {
+    maxWidth: '85%',
+    backgroundColor: colors.elev,
+    borderRadius: 16,
+    paddingHorizontal: 14, paddingVertical: 10,
+  },
+  tombstoneText: { fontFamily: fonts.bodyMedium, fontStyle: 'italic', fontSize: 13, color: colors.ink3 },
   sheetRowTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   sheetRowSub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2 },
   sheetCancel: { marginTop: 6, height: 50, borderRadius: 14, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', borderWidth: colors.hairline, borderColor: colors.borderS },

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
+import { getScreenCache, setScreenCache } from '../lib/screenCache';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import CircleDetailSkeleton from '../components/skeletons/CircleDetailSkeleton';
@@ -174,12 +175,29 @@ export default function CircleDetail({ navigation, route }) {
       setCircle(circleRow);
       setMembers(mergedMembers);
       setContributions(enriched);
+      setScreenCache(`circleDetail:${circleId}`, {
+        circle: circleRow, members: mergedMembers, contributions: enriched,
+      });
     } catch (e) {
       console.error('[CircleDetail] load failed:', e);
       Alert.alert('Could not load circle', e.message || 'Please try again.');
     } finally {
       setLoading(false);
     }
+  }, [circleId]);
+
+  // Cache-first: paint last-known circle data instantly, then refresh in the
+  // background. Local UI (the `modal` state) is never cached, so it's preserved.
+  useEffect(() => {
+    let alive = true;
+    getScreenCache(`circleDetail:${circleId}`).then((cached) => {
+      if (!alive || !cached) return;
+      if (cached.circle) setCircle(cached.circle);
+      if (cached.members) setMembers(cached.members);
+      if (cached.contributions) setContributions(cached.contributions);
+      setLoading(false);
+    });
+    return () => { alive = false; };
   }, [circleId]);
 
   useFocusEffect(

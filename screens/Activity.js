@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { supabase } from '../lib/supabase';
+import { getScreenCache, setScreenCache } from '../lib/screenCache';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import Skeleton from '../components/Skeleton';
@@ -169,6 +170,7 @@ export default function Activity() {
 
       all.sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at));
       setTransactions(all);
+      setScreenCache(`activity:${userId}`, all);
     } catch (e) {
       console.error('[Activity] load failed:', e);
     } finally {
@@ -176,8 +178,25 @@ export default function Activity() {
     }
   }, []);
 
+  // Cache-first: render last-known transactions instantly, then refresh in the
+  // background. Only a true first run (no cache) shows the skeleton.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      const uid = data?.user?.id;
+      if (!uid) return;
+      const cached = await getScreenCache(`activity:${uid}`);
+      if (alive && cached && cached.length) {
+        setTransactions(cached);
+        setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
   useFocusEffect(
-    useCallback(() => { setLoading(true); load(); }, [load])
+    useCallback(() => { load(); }, [load])
   );
 
   // Auto-focus the search input when it opens
