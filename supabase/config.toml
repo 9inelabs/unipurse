@@ -9,3 +9,10 @@ entrypoint = "./functions/verify-bvn/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/verify-bvn/*.html" ]
+
+[functions.send-sms-hook]
+enabled = true
+# Called by the Supabase Auth server itself (signed with SEND_SMS_HOOK_SECRET),
+# not by an end user — there's no user JWT to verify here.
+verify_jwt = false
+entrypoint = "./functions/send-sms-hook/index.ts"

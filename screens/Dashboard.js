@@ -18,6 +18,7 @@ import { useProfile } from '../lib/useProfile';
 import { useDashboard } from '../lib/useDashboard';
 import { formatNaira, formatNairaK } from '../data/dashboardMockData';
 import Skeleton from '../components/Skeleton';
+import Reveal from '../components/Reveal';
 
 function getInitials(firstName, lastName) {
   const a = (firstName?.[0] || '').toUpperCase();
@@ -67,26 +68,38 @@ export default function Dashboard() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Header
-          profile={profile}
-          stats={stats}
-          navigation={navigation}
-          onChat={() => navigation.navigate('CircleChats')}
-        />
-        <HeroCard stats={stats} />
+        <Reveal index={0}>
+          <Header
+            profile={profile}
+            stats={stats}
+            navigation={navigation}
+            onChat={() => navigation.navigate('CircleChats')}
+          />
+        </Reveal>
+        <Reveal index={1}>
+          <HeroCard stats={stats} />
+        </Reveal>
         {stats.upcomingAmount > 0 && (
-          <UpcomingAlert stats={stats} navigation={navigation} />
+          <Reveal index={2}>
+            <UpcomingAlert stats={stats} navigation={navigation} />
+          </Reveal>
         )}
-        <ProtectionRow
-          stats={stats}
-          onPress={() => navigation.navigate('InsurancePool')}
-        />
-        <CirclesSection
-          circles={circles}
-          totalCircles={stats.totalCircles}
-          navigation={navigation}
-        />
-        <ActivitySection activity={activity} navigation={navigation} />
+        <Reveal index={3}>
+          <ProtectionRow
+            stats={stats}
+            onPress={() => navigation.navigate('InsurancePool')}
+          />
+        </Reveal>
+        <Reveal index={4}>
+          <CirclesSection
+            circles={circles}
+            totalCircles={stats.totalCircles}
+            navigation={navigation}
+          />
+        </Reveal>
+        <Reveal index={5}>
+          <ActivitySection activity={activity} navigation={navigation} />
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

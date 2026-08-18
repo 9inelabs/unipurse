@@ -18,6 +18,7 @@ import { getNextPayout } from '../lib/nextPayout';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import Skeleton from '../components/Skeleton';
+import Reveal from '../components/Reveal';
 import { formatNaira } from '../data/dashboardMockData';
 
 /* ─── helpers ─── */
@@ -242,31 +243,39 @@ export default function Circles() {
 
   const ListHeader = (
     <>
-      <Header
-        unreadCount={unreadCount}
-        onSearch={() => navigation.navigate('CircleSearch')}
-        onBell={() => navigation.navigate('Notifications')}
-      />
-      <SummaryCard summary={summary} />
+      <Reveal index={0}>
+        <Header
+          unreadCount={unreadCount}
+          onSearch={() => navigation.navigate('CircleSearch')}
+          onBell={() => navigation.navigate('Notifications')}
+        />
+      </Reveal>
+      <Reveal index={1}>
+        <SummaryCard summary={summary} />
+      </Reveal>
 
-      <View style={styles.actionsRow}>
-        <Pressable
-          style={({ pressed }) => [styles.primaryAction, pressed && { opacity: 0.85 }]}
-          onPress={() => navigation.navigate('CreateCircle')}
-        >
-          <Feather name="plus" size={16} color={colors.onGreen} />
-          <Text style={styles.primaryActionText}>Create Circle</Text>
-        </Pressable>
-        <Pressable
-          style={({ pressed }) => [styles.secondaryAction, pressed && { opacity: 0.85 }]}
-          onPress={() => navigation.navigate('JoinCircle')}
-        >
-          <Feather name="log-in" size={16} color={colors.ink} />
-          <Text style={styles.secondaryActionText}>Join Circle</Text>
-        </Pressable>
-      </View>
+      <Reveal index={2}>
+        <View style={styles.actionsRow}>
+          <Pressable
+            style={({ pressed }) => [styles.primaryAction, pressed && { opacity: 0.85 }]}
+            onPress={() => navigation.navigate('CreateCircle')}
+          >
+            <Feather name="plus" size={16} color={colors.onGreen} />
+            <Text style={styles.primaryActionText}>Create Circle</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.secondaryAction, pressed && { opacity: 0.85 }]}
+            onPress={() => navigation.navigate('JoinCircle')}
+          >
+            <Feather name="log-in" size={16} color={colors.ink} />
+            <Text style={styles.secondaryActionText}>Join Circle</Text>
+          </Pressable>
+        </View>
+      </Reveal>
 
-      <FilterTabs filter={filter} setFilter={setFilter} counts={counts} />
+      <Reveal index={3}>
+        <FilterTabs filter={filter} setFilter={setFilter} counts={counts} />
+      </Reveal>
     </>
   );
 
