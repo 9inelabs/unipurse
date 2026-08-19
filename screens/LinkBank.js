@@ -20,6 +20,7 @@ import PrimaryButton from '../components/PrimaryButton';
 import { NIGERIAN_BANKS, shortBankLabel } from '../data/nigerianBanks';
 import { fetchPaystackBanks } from '../lib/paystack';
 import { supabase } from '../lib/supabase';
+import Reveal from '../components/Reveal';
 
 export default function LinkBankScreen({ navigation }) {
   const { colors } = useTheme();
@@ -156,84 +157,94 @@ export default function LinkBankScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.content}>
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.backArrow}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.stepText}>STEP 5 OF 5</Text>
-        </View>
-
-        <View style={styles.progressRow}>
-          <View style={styles.stepPill}>
-            <Text style={styles.stepPillText}>05</Text>
+        <Reveal index={0}>
+          <View style={styles.topBar}>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => navigation.goBack()}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.backArrow}>‹</Text>
+            </TouchableOpacity>
+            <Text style={styles.stepText}>STEP 5 OF 5</Text>
           </View>
-          <View style={styles.progressBarBg}>
-            <View style={styles.progressBarFill} />
-          </View>
-        </View>
+        </Reveal>
 
-        <Text style={styles.title}>Link your bank</Text>
-        <Text style={styles.subtitle}>
-          Used for automatic contribution debits and receiving your payouts
-        </Text>
-
-        <View style={styles.field}>
-          <Text style={styles.label}>Bank</Text>
-          <Pressable
-            style={styles.bankSelector}
-            onPress={() => {
-              Keyboard.dismiss();
-              setPickerOpen(true);
-            }}
-            disabled={isLinking}
-          >
-            <View style={styles.bankSelectorLeft}>
-              <MaterialCommunityIcons
-                name="bank-outline"
-                size={20}
-                color={bank ? colors.ink : colors.ink3}
-              />
-              <Text
-                style={[
-                  styles.bankSelectorText,
-                  bank && { color: colors.ink },
-                ]}
-              >
-                {bank ? bank.name : 'Select Bank'}
-              </Text>
+        <Reveal index={1}>
+          <View style={styles.progressRow}>
+            <View style={styles.stepPill}>
+              <Text style={styles.stepPillText}>05</Text>
             </View>
-            <Feather name="chevron-down" size={18} color={colors.ink3} />
-          </Pressable>
-        </View>
+            <View style={styles.progressBarBg}>
+              <View style={styles.progressBarFill} />
+            </View>
+          </View>
+        </Reveal>
 
-        <View style={styles.field}>
-          <View style={styles.labelRow}>
-            <Text style={styles.label}>Account number</Text>
-            <Text style={styles.counter}>{accountNumber.length}/10</Text>
+        <Reveal index={2}>
+          <Text style={styles.title}>Link your bank</Text>
+          <Text style={styles.subtitle}>
+            Used for automatic contribution debits and receiving your payouts
+          </Text>
+        </Reveal>
+
+        <Reveal index={3}>
+          <View style={styles.field}>
+            <Text style={styles.label}>Bank</Text>
+            <Pressable
+              style={styles.bankSelector}
+              onPress={() => {
+                Keyboard.dismiss();
+                setPickerOpen(true);
+              }}
+              disabled={isLinking}
+            >
+              <View style={styles.bankSelectorLeft}>
+                <MaterialCommunityIcons
+                  name="bank-outline"
+                  size={20}
+                  color={bank ? colors.ink : colors.ink3}
+                />
+                <Text
+                  style={[
+                    styles.bankSelectorText,
+                    bank && { color: colors.ink },
+                  ]}
+                >
+                  {bank ? bank.name : 'Select Bank'}
+                </Text>
+              </View>
+              <Feather name="chevron-down" size={18} color={colors.ink3} />
+            </Pressable>
           </View>
-          <View
-            style={[
-              styles.accountInputWrap,
-              accountNumber.length === 10 && styles.accountInputWrapActive,
-              resolveError && styles.accountInputWrapError,
-            ]}
-          >
-            <TextInput
-              style={styles.accountInput}
-              value={formattedAccount}
-              onChangeText={handleAccountChange}
-              keyboardType="number-pad"
-              placeholder="0000 000 000"
-              placeholderTextColor={colors.ink3}
-              maxLength={12}
-              editable={!isLinking}
-            />
+        </Reveal>
+
+        <Reveal index={4}>
+          <View style={styles.field}>
+            <View style={styles.labelRow}>
+              <Text style={styles.label}>Account number</Text>
+              <Text style={styles.counter}>{accountNumber.length}/10</Text>
+            </View>
+            <View
+              style={[
+                styles.accountInputWrap,
+                accountNumber.length === 10 && styles.accountInputWrapActive,
+                resolveError && styles.accountInputWrapError,
+              ]}
+            >
+              <TextInput
+                style={styles.accountInput}
+                value={formattedAccount}
+                onChangeText={handleAccountChange}
+                keyboardType="number-pad"
+                placeholder="0000 000 000"
+                placeholderTextColor={colors.ink3}
+                maxLength={12}
+                editable={!isLinking}
+              />
+            </View>
           </View>
-        </View>
+        </Reveal>
 
         {isResolving && (
           <View style={styles.lookupRow}>
@@ -263,36 +274,40 @@ export default function LinkBankScreen({ navigation }) {
           </View>
         )}
 
-        <View style={styles.callout}>
-          <Feather name="alert-triangle" size={16} color={colors.amberD} />
-          <Text style={styles.calloutText}>
-            Your account is debited{' '}
-            <Text style={styles.calloutBold}>
-              only on contribution dates
-            </Text>{' '}
-            you've authorised. You can pause auto-debit any time.
-          </Text>
-        </View>
-
-        <Pressable
-          style={styles.checkboxRow}
-          onPress={() => setConfirmed(!confirmed)}
-          disabled={isLinking}
-        >
-          <View
-            style={[
-              styles.checkbox,
-              confirmed && styles.checkboxChecked,
-            ]}
-          >
-            {confirmed && (
-              <Feather name="check" size={14} color={colors.onGreen} />
-            )}
+        <Reveal index={5}>
+          <View style={styles.callout}>
+            <Feather name="alert-triangle" size={16} color={colors.amberD} />
+            <Text style={styles.calloutText}>
+              Your account is debited{' '}
+              <Text style={styles.calloutBold}>
+                only on contribution dates
+              </Text>{' '}
+              you've authorised. You can pause auto-debit any time.
+            </Text>
           </View>
-          <Text style={styles.checkboxLabel}>
-            I confirm this account belongs to me and my details are correct
-          </Text>
-        </Pressable>
+        </Reveal>
+
+        <Reveal index={6}>
+          <Pressable
+            style={styles.checkboxRow}
+            onPress={() => setConfirmed(!confirmed)}
+            disabled={isLinking}
+          >
+            <View
+              style={[
+                styles.checkbox,
+                confirmed && styles.checkboxChecked,
+              ]}
+            >
+              {confirmed && (
+                <Feather name="check" size={14} color={colors.onGreen} />
+              )}
+            </View>
+            <Text style={styles.checkboxLabel}>
+              I confirm this account belongs to me and my details are correct
+            </Text>
+          </Pressable>
+        </Reveal>
 
         {saveError && <Text style={styles.saveErrorText}>{saveError}</Text>}
 

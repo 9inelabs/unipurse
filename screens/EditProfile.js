@@ -15,6 +15,7 @@ import { useProfile } from '../lib/useProfile';
 import { useToast } from '../components/Toast';
 import AvatarActionSheet from '../components/AvatarActionSheet';
 import SelectSheet from '../components/SelectSheet';
+import Reveal from '../components/Reveal';
 
 /* ─────────────────────────── constants ─────────────────────────── */
 
@@ -296,163 +297,177 @@ export default function EditProfile({ navigation }) {
           keyboardShouldPersistTaps="handled"
         >
           {/* Avatar + Change photo */}
-          <View style={styles.avatarBlock}>
-            <View style={styles.avatarWrap}>
-              {hasPhoto ? (
-                <Image source={{ uri: profile.profile_photo_url }} style={styles.avatar} />
-              ) : (
-                <LinearGradient
-                  colors={['#74ff5e', '#5fe048']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.avatar}
+          <Reveal index={0}>
+            <View style={styles.avatarBlock}>
+              <View style={styles.avatarWrap}>
+                {hasPhoto ? (
+                  <Image source={{ uri: profile.profile_photo_url }} style={styles.avatar} />
+                ) : (
+                  <LinearGradient
+                    colors={['#74ff5e', '#5fe048']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.avatar}
+                  >
+                    <Text style={styles.avatarText}>{initials}</Text>
+                  </LinearGradient>
+                )}
+                {avatarBusy && (
+                  <View style={styles.avatarBusyOverlay}>
+                    <ActivityIndicator color="#fff" />
+                  </View>
+                )}
+                <Pressable
+                  style={styles.avatarEditBadge}
+                  onPress={() => setSheetVisible(true)}
+                  hitSlop={8}
                 >
-                  <Text style={styles.avatarText}>{initials}</Text>
-                </LinearGradient>
-              )}
-              {avatarBusy && (
-                <View style={styles.avatarBusyOverlay}>
-                  <ActivityIndicator color="#fff" />
-                </View>
-              )}
-              <Pressable
-                style={styles.avatarEditBadge}
-                onPress={() => setSheetVisible(true)}
-                hitSlop={8}
-              >
-                <Feather name="edit-2" size={11} color={colors.onGreen} />
+                  <Feather name="edit-2" size={11} color={colors.onGreen} />
+                </Pressable>
+              </View>
+              <Pressable onPress={() => setSheetVisible(true)} hitSlop={6}>
+                <Text style={styles.changePhotoText}>Change photo</Text>
               </Pressable>
             </View>
-            <Pressable onPress={() => setSheetVisible(true)} hitSlop={6}>
-              <Text style={styles.changePhotoText}>Change photo</Text>
-            </Pressable>
-          </View>
+          </Reveal>
 
           {/* Name section — locked because it's derived from the user's BVN
               at sign-up. Editing here would let users mismatch from their
               bank record, which breaks identity verification. */}
-          <Text style={styles.lockedHeader}>FROM YOUR BVN — CONTACT SUPPORT TO CORRECT</Text>
+          <Reveal index={1}>
+            <Text style={styles.lockedHeader}>FROM YOUR BVN — CONTACT SUPPORT TO CORRECT</Text>
 
-          <FormField label="First name" styles={styles}>
-            <LockedField
-              value={profile.first_name || '—'}
-              onPress={handleLockedTap}
-              styles={styles}
-              colors={colors}
-            />
-          </FormField>
+            <FormField label="First name" styles={styles}>
+              <LockedField
+                value={profile.first_name || '—'}
+                onPress={handleLockedTap}
+                styles={styles}
+                colors={colors}
+              />
+            </FormField>
 
-          <FormField label="Last name" styles={styles}>
-            <LockedField
-              value={profile.last_name || '—'}
-              onPress={handleLockedTap}
-              styles={styles}
-              colors={colors}
-            />
-          </FormField>
+            <FormField label="Last name" styles={styles}>
+              <LockedField
+                value={profile.last_name || '—'}
+                onPress={handleLockedTap}
+                styles={styles}
+                colors={colors}
+              />
+            </FormField>
+          </Reveal>
 
           {/* Middle name — editable. BVN doesn't always include it; the user
               can fill it in if they want. */}
-          <FormField label="Middle name" styles={styles}>
-            <TextInput
-              value={form.middle_name}
-              onChangeText={(v) => setForm({ ...form, middle_name: v })}
-              placeholder="Middle name (optional)"
-              placeholderTextColor={colors.ink3}
-              style={styles.input}
-              maxLength={50}
-              autoCapitalize="words"
-            />
-          </FormField>
+          <Reveal index={2}>
+            <FormField label="Middle name" styles={styles}>
+              <TextInput
+                value={form.middle_name}
+                onChangeText={(v) => setForm({ ...form, middle_name: v })}
+                placeholder="Middle name (optional)"
+                placeholderTextColor={colors.ink3}
+                style={styles.input}
+                maxLength={50}
+                autoCapitalize="words"
+              />
+            </FormField>
+          </Reveal>
 
           {/* Gender — sheet picker */}
-          <FormField label="Gender" styles={styles}>
-            <Pressable
-              onPress={() => setGenderSheetVisible(true)}
-              style={({ pressed }) => [styles.input, styles.selectInput, pressed && { opacity: 0.85 }]}
-            >
-              <Text style={[
-                styles.selectText,
-                !form.gender && { color: colors.ink3 },
-              ]}>
-                {genderLabel(form.gender) || 'Select gender'}
-              </Text>
-              <Feather name="chevron-right" size={18} color={colors.ink3} />
-            </Pressable>
-          </FormField>
+          <Reveal index={3}>
+            <FormField label="Gender" styles={styles}>
+              <Pressable
+                onPress={() => setGenderSheetVisible(true)}
+                style={({ pressed }) => [styles.input, styles.selectInput, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={[
+                  styles.selectText,
+                  !form.gender && { color: colors.ink3 },
+                ]}>
+                  {genderLabel(form.gender) || 'Select gender'}
+                </Text>
+                <Feather name="chevron-right" size={18} color={colors.ink3} />
+              </Pressable>
+            </FormField>
+          </Reveal>
 
           {/* Home address */}
-          <FormField label="Home address" styles={styles}>
-            <TextInput
-              value={form.home_address}
-              onChangeText={(v) => setForm({ ...form, home_address: v })}
-              placeholder="Street, area"
-              placeholderTextColor={colors.ink3}
-              style={styles.input}
-              maxLength={200}
-              autoCapitalize="sentences"
-            />
-          </FormField>
+          <Reveal index={4}>
+            <FormField label="Home address" styles={styles}>
+              <TextInput
+                value={form.home_address}
+                onChangeText={(v) => setForm({ ...form, home_address: v })}
+                placeholder="Street, area"
+                placeholderTextColor={colors.ink3}
+                style={styles.input}
+                maxLength={200}
+                autoCapitalize="sentences"
+              />
+            </FormField>
+          </Reveal>
 
           {/* State — sheet picker */}
-          <FormField label="State" styles={styles}>
-            <Pressable
-              onPress={() => setStateSheetVisible(true)}
-              style={({ pressed }) => [styles.input, styles.selectInput, pressed && { opacity: 0.85 }]}
-            >
-              <Text style={[
-                styles.selectText,
-                !form.state && { color: colors.ink3 },
-              ]}>
-                {form.state || 'Select state'}
-              </Text>
-              <Feather name="chevron-right" size={18} color={colors.ink3} />
-            </Pressable>
-          </FormField>
+          <Reveal index={5}>
+            <FormField label="State" styles={styles}>
+              <Pressable
+                onPress={() => setStateSheetVisible(true)}
+                style={({ pressed }) => [styles.input, styles.selectInput, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={[
+                  styles.selectText,
+                  !form.state && { color: colors.ink3 },
+                ]}>
+                  {form.state || 'Select state'}
+                </Text>
+                <Feather name="chevron-right" size={18} color={colors.ink3} />
+              </Pressable>
+            </FormField>
+          </Reveal>
 
           {/* Bottom locked section — government identity fields */}
-          <Text style={styles.lockedHeader}>VERIFIED IDENTITY — LOCKED</Text>
+          <Reveal index={6}>
+            <Text style={styles.lockedHeader}>VERIFIED IDENTITY — LOCKED</Text>
 
-          {/* Date of birth */}
-          <FormField label="Date of birth" styles={styles}>
-            <LockedField
-              value={formatDob(profile.date_of_birth) || '—'}
-              onPress={handleLockedTap}
-              hint="Cannot be changed after KYC verification."
-              styles={styles}
-              colors={colors}
-            />
-          </FormField>
+            {/* Date of birth */}
+            <FormField label="Date of birth" styles={styles}>
+              <LockedField
+                value={formatDob(profile.date_of_birth) || '—'}
+                onPress={handleLockedTap}
+                hint="Cannot be changed after KYC verification."
+                styles={styles}
+                colors={colors}
+              />
+            </FormField>
 
-          {/* Phone number */}
-          <FormField label="Phone number" styles={styles}>
-            <LockedField
-              value={maskPhone(profile.phone)}
-              onPress={handleLockedTap}
-              styles={styles}
-              colors={colors}
-            />
-          </FormField>
+            {/* Phone number */}
+            <FormField label="Phone number" styles={styles}>
+              <LockedField
+                value={maskPhone(profile.phone)}
+                onPress={handleLockedTap}
+                styles={styles}
+                colors={colors}
+              />
+            </FormField>
 
-          {/* BVN */}
-          <FormField label="BVN" styles={styles}>
-            <LockedField
-              value={maskMiddle(profile.bvn) || '—'}
-              onPress={handleLockedTap}
-              styles={styles}
-              colors={colors}
-            />
-          </FormField>
+            {/* BVN */}
+            <FormField label="BVN" styles={styles}>
+              <LockedField
+                value={maskMiddle(profile.bvn) || '—'}
+                onPress={handleLockedTap}
+                styles={styles}
+                colors={colors}
+              />
+            </FormField>
 
-          {/* NIN */}
-          <FormField label="NIN" styles={styles}>
-            <LockedField
-              value={maskMiddle(profile.nin) || '—'}
-              onPress={handleLockedTap}
-              styles={styles}
-              colors={colors}
-            />
-          </FormField>
+            {/* NIN */}
+            <FormField label="NIN" styles={styles}>
+              <LockedField
+                value={maskMiddle(profile.nin) || '—'}
+                onPress={handleLockedTap}
+                styles={styles}
+                colors={colors}
+              />
+            </FormField>
+          </Reveal>
         </ScrollView>
       </KeyboardAvoidingView>
 

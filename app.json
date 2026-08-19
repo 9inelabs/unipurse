@@ -70,7 +70,8 @@
         {
           "faceIDPermission": "Use Face ID to log in to UniPurse"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "extra": {
       "eas": {

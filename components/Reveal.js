@@ -1,4 +1,4 @@
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import Animated, { Easing, FadeInUp } from 'react-native-reanimated';
 
 // Stagger step between sections, in ms. Section index 0 starts almost
 // immediately; each following index is delayed another STEP ms so a screen
@@ -21,7 +21,7 @@ export default function Reveal({ index = 0, style, children }) {
       style={style}
       entering={FadeInUp.duration(420)
         .delay(BASE_DELAY + index * STEP)
-        .easing((t) => 1 - Math.pow(1 - t, 3))}
+        .easing(Easing.out(Easing.cubic))}
     >
       {children}
     </Animated.View>

@@ -9,6 +9,7 @@ import { fonts } from '../theme/fonts';
 import BackButton from '../components/BackButton';
 import { fetchPublishedArticles, filterArticles } from '../lib/supportContent';
 import { ArticleRow, makeArticleListStyles } from './SupportArticleList';
+import Reveal from '../components/Reveal';
 
 export default function SupportSearch({ navigation, route }) {
   const { colors } = useTheme();
@@ -41,28 +42,30 @@ export default function SupportSearch({ navigation, route }) {
 
   return (
     <SafeAreaView style={listStyles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <BackButton />
-        <View style={styles.searchBar}>
-          <Feather name="search" size={16} color={colors.ink3} />
-          <TextInput
-            ref={inputRef}
-            style={styles.searchInput}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search for help..."
-            placeholderTextColor={colors.ink3}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {query.length > 0 && (
-            <Pressable onPress={() => setQuery('')} hitSlop={8}>
-              <Feather name="x" size={16} color={colors.ink3} />
-            </Pressable>
-          )}
+      <Reveal index={0}>
+        <View style={styles.header}>
+          <BackButton />
+          <View style={styles.searchBar}>
+            <Feather name="search" size={16} color={colors.ink3} />
+            <TextInput
+              ref={inputRef}
+              style={styles.searchInput}
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search for help..."
+              placeholderTextColor={colors.ink3}
+              returnKeyType="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {query.length > 0 && (
+              <Pressable onPress={() => setQuery('')} hitSlop={8}>
+                <Feather name="x" size={16} color={colors.ink3} />
+              </Pressable>
+            )}
+          </View>
         </View>
-      </View>
+      </Reveal>
 
       {loading ? (
         <View style={listStyles.center}><ActivityIndicator color={colors.green} /></View>

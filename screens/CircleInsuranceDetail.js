@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase';
 import { intervalDays } from '../lib/cycleMath';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 function formatNaira(n) {
   const v = Math.round(Number(n) || 0);
@@ -221,62 +222,70 @@ export default function CircleInsuranceDetail({ navigation, route }) {
         ListHeaderComponent={(
           <View style={styles.scrollHeader}>
             {/* Hero — circle's pool balance (brand-green gradient stays) */}
-            <LinearGradient
-              colors={['#74ff5e', '#5be346']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.heroCard}
-            >
-              <View style={styles.heroTopRow}>
-                <Text style={styles.heroLabel}>CIRCLE INSURANCE POOL</Text>
-                <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
-                  <View style={[styles.statusDot, { backgroundColor: statusFg }]} />
-                  <Text style={[styles.statusPillText, { color: statusFg }]}>{statusText}</Text>
+            <Reveal index={0}>
+              <LinearGradient
+                colors={['#74ff5e', '#5be346']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.heroCard}
+              >
+                <View style={styles.heroTopRow}>
+                  <Text style={styles.heroLabel}>CIRCLE INSURANCE POOL</Text>
+                  <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
+                    <View style={[styles.statusDot, { backgroundColor: statusFg }]} />
+                    <Text style={[styles.statusPillText, { color: statusFg }]}>{statusText}</Text>
+                  </View>
                 </View>
-              </View>
-              <Text style={styles.heroAmount}>
-                {formatNaira(circle.insurance_pool_balance)}
-              </Text>
-              <Text style={styles.heroSub}>
-                across {activeMemberCount} {activeMemberCount === 1 ? 'member' : 'members'} ·
-                round {circle.current_round || 1} of {circle.member_limit}
-              </Text>
-            </LinearGradient>
+                <Text style={styles.heroAmount}>
+                  {formatNaira(circle.insurance_pool_balance)}
+                </Text>
+                <Text style={styles.heroSub}>
+                  across {activeMemberCount} {activeMemberCount === 1 ? 'member' : 'members'} ·
+                  round {circle.current_round || 1} of {circle.member_limit}
+                </Text>
+              </LinearGradient>
+            </Reveal>
 
             {/* Your share */}
-            <View style={styles.card}>
-              <Text style={styles.cardLabel}>YOUR SHARE</Text>
-              <View style={styles.shareRow}>
-                <View>
-                  <Text style={styles.shareAmount}>{formatNaira(myShare)}</Text>
-                  <Text style={styles.shareSub}>
-                    {myRoundCount === 0
-                      ? 'No contributions yet'
-                      : `from ${myRoundCount} round${myRoundCount === 1 ? '' : 's'} · ${formatNaira(myShare / myRoundCount)} each`}
-                  </Text>
-                </View>
-                <View style={styles.refundablePill}>
-                  <Feather name="shield" size={13} color={colors.greenD} />
-                  <Text style={styles.refundablePillText}>Refundable</Text>
+            <Reveal index={1}>
+              <View style={styles.card}>
+                <Text style={styles.cardLabel}>YOUR SHARE</Text>
+                <View style={styles.shareRow}>
+                  <View>
+                    <Text style={styles.shareAmount}>{formatNaira(myShare)}</Text>
+                    <Text style={styles.shareSub}>
+                      {myRoundCount === 0
+                        ? 'No contributions yet'
+                        : `from ${myRoundCount} round${myRoundCount === 1 ? '' : 's'} · ${formatNaira(myShare / myRoundCount)} each`}
+                    </Text>
+                  </View>
+                  <View style={styles.refundablePill}>
+                    <Feather name="shield" size={13} color={colors.greenD} />
+                    <Text style={styles.refundablePillText}>Refundable</Text>
+                  </View>
                 </View>
               </View>
-            </View>
+            </Reveal>
 
             {/* Refund expected */}
-            <View style={styles.card}>
-              <Text style={styles.cardLabel}>REFUND EXPECTED</Text>
-              <View style={styles.refundRow}>
-                <Text style={styles.refundDate}>{formatDateLong(refundDate)}</Text>
-                {refundRel ? <Text style={styles.refundRel}>{refundRel}</Text> : null}
+            <Reveal index={2}>
+              <View style={styles.card}>
+                <Text style={styles.cardLabel}>REFUND EXPECTED</Text>
+                <View style={styles.refundRow}>
+                  <Text style={styles.refundDate}>{formatDateLong(refundDate)}</Text>
+                  {refundRel ? <Text style={styles.refundRel}>{refundRel}</Text> : null}
+                </View>
+                <View style={styles.cardDivider} />
+                <Text style={styles.refundExplain}>
+                  If the circle completes with no defaults, your full {formatNaira(myShare)} is sent to your linked bank account.
+                </Text>
               </View>
-              <View style={styles.cardDivider} />
-              <Text style={styles.refundExplain}>
-                If the circle completes with no defaults, your full {formatNaira(myShare)} is sent to your linked bank account.
-              </Text>
-            </View>
+            </Reveal>
 
             {/* Pool history */}
-            <Text style={styles.sectionTitle}>Pool history</Text>
+            <Reveal index={3}>
+              <Text style={styles.sectionTitle}>Pool history</Text>
+            </Reveal>
           </View>
         )}
         ListEmptyComponent={(
@@ -289,14 +298,16 @@ export default function CircleInsuranceDetail({ navigation, route }) {
         ListFooterComponent={(
           <View style={styles.scrollFooter}>
             {/* UCR backstop */}
-            <View style={styles.ucrCard}>
-              <Feather name="home" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
-              <Text style={styles.ucrText}>
-                Even if a default exceeds this pool, the{' '}
-                <Text style={styles.ucrTextBold}>UniPurse Central Reserve</Text>
-                {' '}covers the rest. Your refund is never reduced because someone else defaulted.
-              </Text>
-            </View>
+            <Reveal index={4}>
+              <View style={styles.ucrCard}>
+                <Feather name="home" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
+                <Text style={styles.ucrText}>
+                  Even if a default exceeds this pool, the{' '}
+                  <Text style={styles.ucrTextBold}>UniPurse Central Reserve</Text>
+                  {' '}covers the rest. Your refund is never reduced because someone else defaulted.
+                </Text>
+              </View>
+            </Reveal>
           </View>
         )}
       />

@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 export const ONBOARDING_FLAG = 'hasSeenOnboarding';
 
@@ -29,53 +30,59 @@ export default function TwoLayerProtection({ navigation }) {
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.content}>
           <View style={{ flex: 1, justifyContent: 'center' }}>
-            {/* Hero shield */}
-            <View style={styles.heroIcon}>
-              <Feather name="shield" size={34} color={colors.onGreen} />
-            </View>
-
-            <Text style={styles.title}>Your savings are{'\n'}double-protected</Text>
-            <Text style={styles.subtitle}>
-              Every UniPurse circle has two layers of cover, so a defaulted contribution never breaks your payout.
-            </Text>
-
-            {/* Layer 1 */}
-            <View style={[styles.layerCard, styles.layer1Card]}>
-              <View style={[styles.layerIcon, { backgroundColor: 'rgba(116,255,94,0.18)' }]}>
-                <Feather name="users" size={20} color={colors.posText} />
+            <Reveal index={0}>
+              {/* Hero shield */}
+              <View style={styles.heroIcon}>
+                <Feather name="shield" size={34} color={colors.onGreen} />
               </View>
-              <View style={{ flex: 1 }}>
-                <View style={styles.layerTopRow}>
-                  <Text style={[styles.layerLabel, { color: colors.posText }]}>Layer 1</Text>
-                  <View style={[styles.tag, { backgroundColor: 'rgba(116,255,94,0.18)' }]}>
-                    <Text style={[styles.tagText, { color: colors.posText }]}>YOUR CIRCLE</Text>
-                  </View>
+
+              <Text style={styles.title}>Your savings are{'\n'}double-protected</Text>
+              <Text style={styles.subtitle}>
+                Every UniPurse circle has two layers of cover, so a defaulted contribution never breaks your payout.
+              </Text>
+            </Reveal>
+
+            <Reveal index={1}>
+              {/* Layer 1 */}
+              <View style={[styles.layerCard, styles.layer1Card]}>
+                <View style={[styles.layerIcon, { backgroundColor: 'rgba(116,255,94,0.18)' }]}>
+                  <Feather name="users" size={20} color={colors.posText} />
                 </View>
-                <Text style={styles.layerTitle}>Circle insurance pool</Text>
-                <Text style={styles.layerBody}>
-                  10% of every contribution is pooled to cover anyone in your circle who misses a payment.
-                </Text>
-              </View>
-            </View>
-
-            {/* Layer 2 */}
-            <View style={[styles.layerCard, styles.layer2Card]}>
-              <View style={[styles.layerIcon, { backgroundColor: 'rgba(51,157,255,0.18)' }]}>
-                <Feather name="home" size={20} color={colors.blueD} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={styles.layerTopRow}>
-                  <Text style={[styles.layerLabel, { color: colors.blueD }]}>Layer 2</Text>
-                  <View style={[styles.tag, { backgroundColor: 'rgba(51,157,255,0.16)' }]}>
-                    <Text style={[styles.tagText, { color: colors.blueD }]}>UNIPURSE-FUNDED</Text>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.layerTopRow}>
+                    <Text style={[styles.layerLabel, { color: colors.posText }]}>Layer 1</Text>
+                    <View style={[styles.tag, { backgroundColor: 'rgba(116,255,94,0.18)' }]}>
+                      <Text style={[styles.tagText, { color: colors.posText }]}>YOUR CIRCLE</Text>
+                    </View>
                   </View>
+                  <Text style={styles.layerTitle}>Circle insurance pool</Text>
+                  <Text style={styles.layerBody}>
+                    10% of every contribution is pooled to cover anyone in your circle who misses a payment.
+                  </Text>
                 </View>
-                <Text style={styles.layerTitle}>UniPurse Central Reserve</Text>
-                <Text style={styles.layerBody}>
-                  If the pool runs short, the UCR — funded by UniPurse alone, never by members — covers the rest.
-                </Text>
               </View>
-            </View>
+            </Reveal>
+
+            <Reveal index={2}>
+              {/* Layer 2 */}
+              <View style={[styles.layerCard, styles.layer2Card]}>
+                <View style={[styles.layerIcon, { backgroundColor: 'rgba(51,157,255,0.18)' }]}>
+                  <Feather name="home" size={20} color={colors.blueD} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.layerTopRow}>
+                    <Text style={[styles.layerLabel, { color: colors.blueD }]}>Layer 2</Text>
+                    <View style={[styles.tag, { backgroundColor: 'rgba(51,157,255,0.16)' }]}>
+                      <Text style={[styles.tagText, { color: colors.blueD }]}>UNIPURSE-FUNDED</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.layerTitle}>UniPurse Central Reserve</Text>
+                  <Text style={styles.layerBody}>
+                    If the pool runs short, the UCR — funded by UniPurse alone, never by members — covers the rest.
+                  </Text>
+                </View>
+              </View>
+            </Reveal>
           </View>
         </View>
       </SafeAreaView>

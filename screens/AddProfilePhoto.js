@@ -17,6 +17,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { supabase } from '../lib/supabase';
+import Reveal from '../components/Reveal';
 
 export default function AddProfilePictureScreen({ navigation }) {
   const { colors } = useTheme();
@@ -145,77 +146,89 @@ export default function AddProfilePictureScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.content}>
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-            disabled={isUploading}
-          >
-            <Text style={styles.backArrow}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.stepText}>STEP 4 OF 5</Text>
-        </View>
-
-        <View style={styles.progressRow}>
-          <View style={styles.stepPill}>
-            <Text style={styles.stepPillText}>04</Text>
+        <Reveal index={0}>
+          <View style={styles.topBar}>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => navigation.goBack()}
+              activeOpacity={0.7}
+              disabled={isUploading}
+            >
+              <Text style={styles.backArrow}>‹</Text>
+            </TouchableOpacity>
+            <Text style={styles.stepText}>STEP 4 OF 5</Text>
           </View>
-          <View style={styles.progressBarBg}>
-            <View style={styles.progressBarFill} />
-          </View>
-        </View>
+        </Reveal>
 
-        <Text style={styles.title}>Add a profile photo</Text>
-        <Text style={styles.subtitle}>
-          Help group members recognise you. You can change it any time.
-        </Text>
-
-        <View style={styles.avatarWrap}>
-          <View style={styles.avatarRing}>
-            <View style={styles.avatarInner}>
-              {photoUri ? (
-                <Image source={{ uri: photoUri }} style={styles.avatarImage} />
-              ) : (
-                <Text style={styles.avatarInitials}>{initials}</Text>
-              )}
+        <Reveal index={1}>
+          <View style={styles.progressRow}>
+            <View style={styles.stepPill}>
+              <Text style={styles.stepPillText}>04</Text>
+            </View>
+            <View style={styles.progressBarBg}>
+              <View style={styles.progressBarFill} />
             </View>
           </View>
+        </Reveal>
+
+        <Reveal index={2}>
+          <Text style={styles.title}>Add a profile photo</Text>
+          <Text style={styles.subtitle}>
+            Help group members recognise you. You can change it any time.
+          </Text>
+        </Reveal>
+
+        <Reveal index={3}>
+          <View style={styles.avatarWrap}>
+            <View style={styles.avatarRing}>
+              <View style={styles.avatarInner}>
+                {photoUri ? (
+                  <Image source={{ uri: photoUri }} style={styles.avatarImage} />
+                ) : (
+                  <Text style={styles.avatarInitials}>{initials}</Text>
+                )}
+              </View>
+            </View>
+            <Pressable
+              style={styles.cameraBadge}
+              onPress={takePhoto}
+              hitSlop={8}
+              disabled={isUploading}
+            >
+              <Feather name="camera" size={18} color={colors.onGreen} />
+            </Pressable>
+          </View>
+        </Reveal>
+
+        <Reveal index={4}>
+          <Pressable style={styles.optionCard} onPress={takePhoto} disabled={isUploading}>
+            <View style={styles.optionIconBox}>
+              <Feather name="camera" size={22} color={colors.ink} />
+            </View>
+            <View style={styles.optionTextWrap}>
+              <Text style={styles.optionTitle}>Take a photo</Text>
+              <Text style={styles.optionSubtitle}>Use your camera right now</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={colors.ink3} />
+          </Pressable>
+        </Reveal>
+
+        <Reveal index={5}>
           <Pressable
-            style={styles.cameraBadge}
-            onPress={takePhoto}
-            hitSlop={8}
+            style={[styles.optionCard, { marginTop: 10 }]}
+            onPress={chooseFromGallery}
             disabled={isUploading}
           >
-            <Feather name="camera" size={18} color={colors.onGreen} />
+            <View style={styles.optionIconBox}>
+              <Feather name="image" size={22} color={colors.ink} />
+            </View>
+            <View style={styles.optionTextWrap}>
+              <Text style={styles.optionTitle}>Choose from gallery</Text>
+              <Text style={styles.optionSubtitle}>Pick an existing photo</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={colors.ink3} />
           </Pressable>
-        </View>
-
-        <Pressable style={styles.optionCard} onPress={takePhoto} disabled={isUploading}>
-          <View style={styles.optionIconBox}>
-            <Feather name="camera" size={22} color={colors.ink} />
-          </View>
-          <View style={styles.optionTextWrap}>
-            <Text style={styles.optionTitle}>Take a photo</Text>
-            <Text style={styles.optionSubtitle}>Use your camera right now</Text>
-          </View>
-          <Feather name="chevron-right" size={20} color={colors.ink3} />
-        </Pressable>
-
-        <Pressable
-          style={[styles.optionCard, { marginTop: 10 }]}
-          onPress={chooseFromGallery}
-          disabled={isUploading}
-        >
-          <View style={styles.optionIconBox}>
-            <Feather name="image" size={22} color={colors.ink} />
-          </View>
-          <View style={styles.optionTextWrap}>
-            <Text style={styles.optionTitle}>Choose from gallery</Text>
-            <Text style={styles.optionSubtitle}>Pick an existing photo</Text>
-          </View>
-          <Feather name="chevron-right" size={20} color={colors.ink3} />
-        </Pressable>
+        </Reveal>
 
         {error && <Text style={styles.errorText}>{error}</Text>}
 

@@ -10,6 +10,7 @@ import { Feather } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 function statusMeta(row, colors) {
   // Joinable only when forming AND has an open slot.
@@ -81,33 +82,37 @@ export default function CircleSearch({ navigation }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.iconBtn}>
-          <Feather name="chevron-left" size={20} color={colors.ink} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Find a circle</Text>
-        <View style={{ width: 36 }} />
-      </View>
-
-      <View style={styles.searchWrap}>
-        <Feather name="search" size={16} color={colors.ink3} />
-        <TextInput
-          style={styles.searchInput}
-          value={query}
-          onChangeText={onChange}
-          placeholder="Search circles by name"
-          placeholderTextColor={colors.ink3}
-          autoFocus
-          autoCorrect={false}
-          returnKeyType="search"
-          onSubmitEditing={() => runSearch(query)}
-        />
-        {query.length > 0 && (
-          <Pressable onPress={() => onChange('')} hitSlop={8}>
-            <Feather name="x" size={16} color={colors.ink3} />
+      <Reveal index={0}>
+        <View style={styles.header}>
+          <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.iconBtn}>
+            <Feather name="chevron-left" size={20} color={colors.ink} />
           </Pressable>
-        )}
-      </View>
+          <Text style={styles.headerTitle}>Find a circle</Text>
+          <View style={{ width: 36 }} />
+        </View>
+      </Reveal>
+
+      <Reveal index={1}>
+        <View style={styles.searchWrap}>
+          <Feather name="search" size={16} color={colors.ink3} />
+          <TextInput
+            style={styles.searchInput}
+            value={query}
+            onChangeText={onChange}
+            placeholder="Search circles by name"
+            placeholderTextColor={colors.ink3}
+            autoFocus
+            autoCorrect={false}
+            returnKeyType="search"
+            onSubmitEditing={() => runSearch(query)}
+          />
+          {query.length > 0 && (
+            <Pressable onPress={() => onChange('')} hitSlop={8}>
+              <Feather name="x" size={16} color={colors.ink3} />
+            </Pressable>
+          )}
+        </View>
+      </Reveal>
 
       <ScrollView
         contentContainerStyle={styles.listContent}

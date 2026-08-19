@@ -13,6 +13,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { supabase } from '../lib/supabase';
+import Reveal from '../components/Reveal';
 
 // Convert ISO date "1994-06-12" → "12/06/1994" for display
 function isoToDdmmyyyy(iso) {
@@ -139,81 +140,93 @@ export default function TellUsAboutYouScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.content}>
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.backArrow}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.stepText}>STEP 4 OF 5</Text>
-        </View>
-
-        <View style={styles.progressRow}>
-          <View style={styles.stepPill}>
-            <Text style={styles.stepPillText}>04</Text>
+        <Reveal index={0}>
+          <View style={styles.topBar}>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => navigation.goBack()}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.backArrow}>‹</Text>
+            </TouchableOpacity>
+            <Text style={styles.stepText}>STEP 4 OF 5</Text>
           </View>
-          <View style={styles.progressBarBg}>
-            <View style={styles.progressBarFill} />
-          </View>
-        </View>
+        </Reveal>
 
-        <Text style={styles.title}>Tell us about you</Text>
-        <Text style={styles.subtitle}>
-          {missingBvnData
-            ? 'We could not pull your details. Please go back and verify your BVN.'
-            : 'Some details are pulled from your BVN. Confirm they are correct.'}
-        </Text>
-
-        <View style={styles.nameRow}>
-          <View style={styles.halfField}>
-            <LabelWithLock text="First Name" locked colors={colors} styles={styles} />
-            <View style={styles.lockedInput}>
-              <Text style={styles.lockedText}>{firstName}</Text>
+        <Reveal index={1}>
+          <View style={styles.progressRow}>
+            <View style={styles.stepPill}>
+              <Text style={styles.stepPillText}>04</Text>
+            </View>
+            <View style={styles.progressBarBg}>
+              <View style={styles.progressBarFill} />
             </View>
           </View>
+        </Reveal>
 
-          <View style={styles.halfField}>
-            <LabelWithLock text="Last Name" locked colors={colors} styles={styles} />
-            <View style={styles.lockedInput}>
-              <Text style={styles.lockedText}>{lastName}</Text>
+        <Reveal index={2}>
+          <Text style={styles.title}>Tell us about you</Text>
+          <Text style={styles.subtitle}>
+            {missingBvnData
+              ? 'We could not pull your details. Please go back and verify your BVN.'
+              : 'Some details are pulled from your BVN. Confirm they are correct.'}
+          </Text>
+        </Reveal>
+
+        <Reveal index={3}>
+          <View style={styles.nameRow}>
+            <View style={styles.halfField}>
+              <LabelWithLock text="First Name" locked colors={colors} styles={styles} />
+              <View style={styles.lockedInput}>
+                <Text style={styles.lockedText}>{firstName}</Text>
+              </View>
+            </View>
+
+            <View style={styles.halfField}>
+              <LabelWithLock text="Last Name" locked colors={colors} styles={styles} />
+              <View style={styles.lockedInput}>
+                <Text style={styles.lockedText}>{lastName}</Text>
+              </View>
             </View>
           </View>
-        </View>
+        </Reveal>
 
-        <View style={styles.field}>
-          <LabelWithLock text="Date of Birth" locked colors={colors} styles={styles} />
-          <View style={styles.lockedInput}>
-            <Text style={styles.lockedText}>{dob}</Text>
+        <Reveal index={4}>
+          <View style={styles.field}>
+            <LabelWithLock text="Date of Birth" locked colors={colors} styles={styles} />
+            <View style={styles.lockedInput}>
+              <Text style={styles.lockedText}>{dob}</Text>
+            </View>
           </View>
-        </View>
+        </Reveal>
 
-        <View style={styles.field}>
-          <LabelWithLock text="Gender" colors={colors} styles={styles} />
-          <View style={styles.genderRow}>
-            {['Male', 'Female', 'Other'].map((g) => {
-              const value = g.toLowerCase();
-              const selected = gender === value;
-              return (
-                <Pressable
-                  key={g}
-                  onPress={() => {
-                    setGender(value);
-                    if (error) setError(null);
-                  }}
-                  disabled={isLoading}
-                  style={[
-                    styles.genderPill,
-                    selected && styles.genderPillActive,
-                  ]}
-                >
-                  <Text style={[styles.genderText, selected && styles.genderTextActive]}>{g}</Text>
-                </Pressable>
-              );
-            })}
+        <Reveal index={5}>
+          <View style={styles.field}>
+            <LabelWithLock text="Gender" colors={colors} styles={styles} />
+            <View style={styles.genderRow}>
+              {['Male', 'Female', 'Other'].map((g) => {
+                const value = g.toLowerCase();
+                const selected = gender === value;
+                return (
+                  <Pressable
+                    key={g}
+                    onPress={() => {
+                      setGender(value);
+                      if (error) setError(null);
+                    }}
+                    disabled={isLoading}
+                    style={[
+                      styles.genderPill,
+                      selected && styles.genderPillActive,
+                    ]}
+                  >
+                    <Text style={[styles.genderText, selected && styles.genderTextActive]}>{g}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
-        </View>
+        </Reveal>
 
         {error && <Text style={styles.errorText}>{error}</Text>}
 

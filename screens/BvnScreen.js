@@ -6,6 +6,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { supabase } from '../lib/supabase';
+import Reveal from '../components/Reveal';
 
 import BvnShield from '../assets/bvn-shield.svg';
 
@@ -59,67 +60,81 @@ export default function BvnScreen({ navigation }) {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
 
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-          hitSlop={8}
-        >
-          <Text style={styles.backArrow}>‹</Text>
-        </TouchableOpacity>
-        <Text style={styles.stepText}>STEP 3 OF 5</Text>
-      </View>
-
-      <View style={styles.progressRow}>
-        <View style={styles.stepPill}>
-          <Text style={styles.stepPillText}>03</Text>
+      <Reveal index={0}>
+        <View style={styles.topBar}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.backButton}
+            hitSlop={8}
+          >
+            <Text style={styles.backArrow}>‹</Text>
+          </TouchableOpacity>
+          <Text style={styles.stepText}>STEP 3 OF 5</Text>
         </View>
-        <View style={styles.progressBarBg}>
-          <View style={styles.progressBarFill} />
+      </Reveal>
+
+      <Reveal index={1}>
+        <View style={styles.progressRow}>
+          <View style={styles.stepPill}>
+            <Text style={styles.stepPillText}>03</Text>
+          </View>
+          <View style={styles.progressBarBg}>
+            <View style={styles.progressBarFill} />
+          </View>
         </View>
-      </View>
+      </Reveal>
 
-      <View style={styles.heroWrap}>
-        <BvnShield width={180} height={180} />
-      </View>
+      <Reveal index={2}>
+        <View style={styles.heroWrap}>
+          <BvnShield width={180} height={180} />
+        </View>
+      </Reveal>
 
-      <Text style={styles.headline}>Enter your BVN</Text>
-      <Text style={styles.subtext}>
-        Used only to verify your identity and protect every member in your savings circle.
-      </Text>
+      <Reveal index={3}>
+        <Text style={styles.headline}>Enter your BVN</Text>
+        <Text style={styles.subtext}>
+          Used only to verify your identity and protect every member in your savings circle.
+        </Text>
+      </Reveal>
 
-      <View style={styles.labelRow}>
-        <Text style={styles.label}>Bank Verification Number</Text>
-        <Text style={styles.counter}>{counter}</Text>
-      </View>
+      <Reveal index={4}>
+        <View style={styles.labelRow}>
+          <Text style={styles.label}>Bank Verification Number</Text>
+          <Text style={styles.counter}>{counter}</Text>
+        </View>
 
-      <TextInput
-        style={[styles.input, isValid && styles.inputFocused]}
-        value={displayValue}
-        onChangeText={handleBvnChange}
-        placeholder="2 2 1   4 4 8 8   3"
-        placeholderTextColor={colors.ink3}
-        keyboardType="number-pad"
-        maxLength={21}
-        editable={!isLoading}
-      />
+        <TextInput
+          style={[styles.input, isValid && styles.inputFocused]}
+          value={displayValue}
+          onChangeText={handleBvnChange}
+          placeholder="2 2 1   4 4 8 8   3"
+          placeholderTextColor={colors.ink3}
+          keyboardType="number-pad"
+          maxLength={21}
+          editable={!isLoading}
+        />
+      </Reveal>
 
       {error && <Text style={styles.errorText}>{error}</Text>}
 
-      <View style={styles.infoCard}>
-        <Text style={styles.infoIcon}>ⓘ</Text>
-        <Text style={styles.infoText}>
-          Your BVN is encrypted and{' '}
-          <Text style={styles.infoBold}>never shared</Text>
-          {' '}with other users. We use it only for identity verification with the central bank.
-        </Text>
-      </View>
+      <Reveal index={5}>
+        <View style={styles.infoCard}>
+          <Text style={styles.infoIcon}>ⓘ</Text>
+          <Text style={styles.infoText}>
+            Your BVN is encrypted and{' '}
+            <Text style={styles.infoBold}>never shared</Text>
+            {' '}with other users. We use it only for identity verification with the central bank.
+          </Text>
+        </View>
+      </Reveal>
 
-      <Text style={styles.helpText}>
-        Don't know your BVN? Dial{' '}
-        <Text style={styles.helpCode}>*565*0#</Text>
-        {' '}on any network
-      </Text>
+      <Reveal index={6}>
+        <Text style={styles.helpText}>
+          Don't know your BVN? Dial{' '}
+          <Text style={styles.helpCode}>*565*0#</Text>
+          {' '}on any network
+        </Text>
+      </Reveal>
 
       <View style={{ flex: 1 }} />
 

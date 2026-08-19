@@ -13,6 +13,7 @@ import { useProfile } from '../lib/useProfile';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
+import Reveal from '../components/Reveal';
 
 const STEP = { NIN: 'NIN', ADDRESS: 'ADDRESS', SELFIE: 'SELFIE', REVIEW: 'REVIEW' };
 const isPresent = (v) => !!(v && String(v).trim().length > 0);
@@ -200,16 +201,18 @@ export default function Tier2Upgrade({ navigation }) {
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* benefit banner */}
-        <View style={styles.benefitCard}>
-          <Feather name="zap" size={14} color={colors.posText} />
-          <Text style={styles.benefitText}>
-            Tier 2 lifts the ₦100,000/month cap — contribute and receive payouts with no
-            monthly limit.
-          </Text>
-        </View>
+        <Reveal index={0}>
+          <View style={styles.benefitCard}>
+            <Feather name="zap" size={14} color={colors.posText} />
+            <Text style={styles.benefitText}>
+              Tier 2 lifts the ₦100,000/month cap — contribute and receive payouts with no
+              monthly limit.
+            </Text>
+          </View>
+        </Reveal>
 
         {step === STEP.NIN && (
-          <>
+          <Reveal index={1}>
             <Text style={styles.stepTitle}>Enter your NIN</Text>
             <Text style={styles.stepSub}>Your 11-digit National Identification Number.</Text>
             <TextInput
@@ -222,11 +225,11 @@ export default function Tier2Upgrade({ navigation }) {
               style={styles.ninInput}
             />
             <Text style={styles.counter}>{nin.length}/11</Text>
-          </>
+          </Reveal>
         )}
 
         {step === STEP.ADDRESS && (
-          <>
+          <Reveal index={1}>
             <Text style={styles.stepTitle}>Address proof</Text>
             <Text style={styles.stepSub}>
               A utility bill or bank statement showing your address. A clear photo is fine.
@@ -249,11 +252,11 @@ export default function Tier2Upgrade({ navigation }) {
               <Text style={styles.optionText}>Choose from gallery</Text>
               <Feather name="chevron-right" size={18} color={colors.ink3} />
             </Pressable>
-          </>
+          </Reveal>
         )}
 
         {step === STEP.SELFIE && (
-          <>
+          <Reveal index={1}>
             <Text style={styles.stepTitle}>Take a selfie</Text>
             <Text style={styles.stepSub}>
               Look straight at the front camera in good lighting. This confirms it’s really you.
@@ -278,17 +281,17 @@ export default function Tier2Upgrade({ navigation }) {
                 <Text style={styles.retakeText}>Retake</Text>
               </Pressable>
             ) : null}
-          </>
+          </Reveal>
         )}
 
         {step === STEP.REVIEW && (
-          <>
+          <Reveal index={1}>
             <Text style={styles.stepTitle}>Review &amp; submit</Text>
             <Text style={styles.stepSub}>Check everything looks right before sending for review.</Text>
             <ReviewRow label="NIN" value={ninOnFile ? 'On file' : `••• ••• ${nin.slice(-2)}`} colors={colors} styles={styles} done />
             <ReviewRow label="Address proof" value={addressUri ? 'Added' : 'Missing'} colors={colors} styles={styles} done={!!addressUri} />
             <ReviewRow label="Selfie" value={selfieUri ? 'Added' : 'Missing'} colors={colors} styles={styles} done={!!selfieUri} />
-          </>
+          </Reveal>
         )}
 
         {error ? <Text style={styles.error}>{error}</Text> : null}

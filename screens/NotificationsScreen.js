@@ -9,6 +9,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 /* ───────────── per-type icon + tint ─────────────
    The translucent tile backgrounds (rgba) read correctly over both the light
@@ -216,32 +217,34 @@ export default function NotificationsScreen({ navigation }) {
       </View>
 
       {/* Filter pills */}
-      <View style={styles.filterBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
-        >
-          {FILTERS.map(f => {
-            const active = filter === f.key;
-            const count = counts[f.key] || 0;
-            return (
-              <Pressable
-                key={f.key}
-                onPress={() => setFilter(f.key)}
-                style={[styles.pill, active && styles.pillActive]}
-              >
-                <Text style={[styles.pillText, active && styles.pillTextActive]}>{f.label}</Text>
-                {count > 0 && (
-                  <View style={[styles.pillCount, active && styles.pillCountActive]}>
-                    <Text style={[styles.pillCountText, active && styles.pillCountTextActive]}>{count}</Text>
-                  </View>
-                )}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
+      <Reveal index={0}>
+        <View style={styles.filterBar}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
+            {FILTERS.map(f => {
+              const active = filter === f.key;
+              const count = counts[f.key] || 0;
+              return (
+                <Pressable
+                  key={f.key}
+                  onPress={() => setFilter(f.key)}
+                  style={[styles.pill, active && styles.pillActive]}
+                >
+                  <Text style={[styles.pillText, active && styles.pillTextActive]}>{f.label}</Text>
+                  {count > 0 && (
+                    <View style={[styles.pillCount, active && styles.pillCountActive]}>
+                      <Text style={[styles.pillCountText, active && styles.pillCountTextActive]}>{count}</Text>
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </Reveal>
 
       <SectionList
         sections={sections}

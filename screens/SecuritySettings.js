@@ -19,6 +19,7 @@ import {
   enableBiometricLogin,
   disableBiometricLogin,
 } from '../lib/biometricAuth';
+import Reveal from '../components/Reveal';
 
 const PIN_LENGTH = 4;
 
@@ -160,96 +161,100 @@ export default function SecuritySettings({ navigation }) {
         showsVerticalScrollIndicator={false}
       >
         {/* AUTHENTICATION group */}
-        <Text style={styles.sectionLabel}>AUTHENTICATION</Text>
-        <View style={styles.card}>
-          {/* Transaction PIN — leads to Change PIN screen */}
-          <Pressable
-            onPress={() => navigation.navigate('ChangePin')}
-            style={({ pressed }) => [
-              styles.row,
-              styles.rowBorder,
-              pressed && { backgroundColor: 'rgba(0,0,0,0.025)' },
-            ]}
-          >
-            <View style={styles.rowIconBox}>
-              <Feather name="key" size={16} color={colors.ink} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Transaction PIN</Text>
-              <Text style={styles.rowSub}>Required for login &amp; payouts</Text>
-            </View>
-            <View style={styles.changePinPill}>
-              <Text style={styles.changePinPillText}>CHANGE PIN</Text>
-            </View>
-            <Feather name="chevron-right" size={16} color={colors.ink3} />
-          </Pressable>
+        <Reveal index={0}>
+          <Text style={styles.sectionLabel}>AUTHENTICATION</Text>
+          <View style={styles.card}>
+            {/* Transaction PIN — leads to Change PIN screen */}
+            <Pressable
+              onPress={() => navigation.navigate('ChangePin')}
+              style={({ pressed }) => [
+                styles.row,
+                styles.rowBorder,
+                pressed && { backgroundColor: 'rgba(0,0,0,0.025)' },
+              ]}
+            >
+              <View style={styles.rowIconBox}>
+                <Feather name="key" size={16} color={colors.ink} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>Transaction PIN</Text>
+                <Text style={styles.rowSub}>Required for login &amp; payouts</Text>
+              </View>
+              <View style={styles.changePinPill}>
+                <Text style={styles.changePinPillText}>CHANGE PIN</Text>
+              </View>
+              <Feather name="chevron-right" size={16} color={colors.ink3} />
+            </Pressable>
 
-          {/* Biometric login toggle — only interactive when the device has
-              biometric hardware AND an enrolled fingerprint/face. */}
-          <View style={[styles.row, styles.rowBorder]}>
-            <View style={styles.rowIconBox}>
-              <MaterialCommunityIcons name="face-recognition" size={16} color={colors.ink} />
+            {/* Biometric login toggle — only interactive when the device has
+                biometric hardware AND an enrolled fingerprint/face. */}
+            <View style={[styles.row, styles.rowBorder]}>
+              <View style={styles.rowIconBox}>
+                <MaterialCommunityIcons name="face-recognition" size={16} color={colors.ink} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>{bioName} login</Text>
+                <Text style={styles.rowSub}>
+                  {bioCap.available
+                    ? `Unlock the app with ${bioName} instead of typing your PIN`
+                    : `Set up ${bioName} in your device settings to use this`}
+                </Text>
+              </View>
+              {bioBusy ? (
+                <ActivityIndicator color={colors.green} style={{ marginRight: 6 }} />
+              ) : (
+                <Switch
+                  value={bioEnabled}
+                  onValueChange={handleBiometricToggle}
+                  disabled={!bioCap.available}
+                  trackColor={{ true: colors.green, false: '#cfcfc9' }}
+                  thumbColor="#0a2a05"
+                />
+              )}
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>{bioName} login</Text>
-              <Text style={styles.rowSub}>
-                {bioCap.available
-                  ? `Unlock the app with ${bioName} instead of typing your PIN`
-                  : `Set up ${bioName} in your device settings to use this`}
-              </Text>
-            </View>
-            {bioBusy ? (
-              <ActivityIndicator color={colors.green} style={{ marginRight: 6 }} />
-            ) : (
+
+            {/* Two-step verification toggle */}
+            <View style={styles.row}>
+              <View style={styles.rowIconBox}>
+                <Feather name="shield" size={16} color={colors.ink} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>Two-step verification</Text>
+                <Text style={styles.rowSub}>SMS code on every new device</Text>
+              </View>
               <Switch
-                value={bioEnabled}
-                onValueChange={handleBiometricToggle}
-                disabled={!bioCap.available}
+                value={twoStepOn}
+                onValueChange={handleTwoStepToggle}
                 trackColor={{ true: colors.green, false: '#cfcfc9' }}
                 thumbColor="#0a2a05"
               />
-            )}
-          </View>
-
-          {/* Two-step verification toggle */}
-          <View style={styles.row}>
-            <View style={styles.rowIconBox}>
-              <Feather name="shield" size={16} color={colors.ink} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Two-step verification</Text>
-              <Text style={styles.rowSub}>SMS code on every new device</Text>
-            </View>
-            <Switch
-              value={twoStepOn}
-              onValueChange={handleTwoStepToggle}
-              trackColor={{ true: colors.green, false: '#cfcfc9' }}
-              thumbColor="#0a2a05"
-            />
           </View>
-        </View>
+        </Reveal>
 
         {/* APP LOCK group */}
-        <Text style={[styles.sectionLabel, { marginTop: 18 }]}>APP LOCK</Text>
-        <View style={styles.card}>
-          <Pressable
-            onPress={() => comingSoon('Auto-lock')}
-            style={({ pressed }) => [
-              styles.row,
-              pressed && { backgroundColor: 'rgba(0,0,0,0.025)' },
-            ]}
-          >
-            <View style={styles.rowIconBox}>
-              <Feather name="lock" size={16} color={colors.ink} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Auto-lock after</Text>
-              <Text style={styles.rowSub}>App locks when idle</Text>
-            </View>
-            <Text style={styles.rowValue}>5 min</Text>
-            <Feather name="chevron-right" size={16} color={colors.ink3} />
-          </Pressable>
-        </View>
+        <Reveal index={1}>
+          <Text style={[styles.sectionLabel, { marginTop: 18 }]}>APP LOCK</Text>
+          <View style={styles.card}>
+            <Pressable
+              onPress={() => comingSoon('Auto-lock')}
+              style={({ pressed }) => [
+                styles.row,
+                pressed && { backgroundColor: 'rgba(0,0,0,0.025)' },
+              ]}
+            >
+              <View style={styles.rowIconBox}>
+                <Feather name="lock" size={16} color={colors.ink} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>Auto-lock after</Text>
+                <Text style={styles.rowSub}>App locks when idle</Text>
+              </View>
+              <Text style={styles.rowValue}>5 min</Text>
+              <Feather name="chevron-right" size={16} color={colors.ink3} />
+            </Pressable>
+          </View>
+        </Reveal>
       </ScrollView>
 
       {/* Enrollment PIN entry — confirm the current PIN once, then we store it

@@ -10,6 +10,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { useToast } from '../components/Toast';
+import Reveal from '../components/Reveal';
 
 const STEPS = [
   'Our team reviews your submission and the evidence you attached.',
@@ -49,40 +50,46 @@ export default function TicketConfirmation({ navigation, route }) {
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Check hero */}
-        <View style={styles.heroBlock}>
-          <View style={[styles.ring, styles.ringOuter]} />
-          <View style={[styles.ring, styles.ringMid]} />
-          <Animated.View style={[styles.checkCircle, { transform: [{ scale }] }]}>
-            <Feather name="check" size={44} color={colors.onGreen} />
-          </Animated.View>
-        </View>
+        <Reveal index={0} style={{ alignItems: 'center' }}>
+          <View style={styles.heroBlock}>
+            <View style={[styles.ring, styles.ringOuter]} />
+            <View style={[styles.ring, styles.ringMid]} />
+            <Animated.View style={[styles.checkCircle, { transform: [{ scale }] }]}>
+              <Feather name="check" size={44} color={colors.onGreen} />
+            </Animated.View>
+          </View>
 
-        <Text style={styles.title}>Dispute submitted 🎯</Text>
-        <Text style={styles.subtitle}>
-          We'll review your case and respond within 2 hours. You'll be notified by push and email.
-        </Text>
+          <Text style={styles.title}>Dispute submitted 🎯</Text>
+          <Text style={styles.subtitle}>
+            We'll review your case and respond within 2 hours. You'll be notified by push and email.
+          </Text>
+        </Reveal>
 
         {/* Reference card */}
-        <View style={styles.refCard}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.refLabel}>TICKET REFERENCE</Text>
-            <Text style={styles.refValue}>{reference || 'Pending…'}</Text>
+        <Reveal index={1} style={{ alignSelf: 'stretch' }}>
+          <View style={styles.refCard}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.refLabel}>TICKET REFERENCE</Text>
+              <Text style={styles.refValue}>{reference || 'Pending…'}</Text>
+            </View>
+            <Pressable style={styles.copyBtn} onPress={copyRef} hitSlop={6}>
+              <Feather name="copy" size={16} color={colors.posText} />
+            </Pressable>
           </View>
-          <Pressable style={styles.copyBtn} onPress={copyRef} hitSlop={6}>
-            <Feather name="copy" size={16} color={colors.posText} />
-          </Pressable>
-        </View>
+        </Reveal>
 
         {/* What happens next */}
-        <Text style={styles.sectionLabel}>WHAT HAPPENS NEXT</Text>
-        <View style={styles.stepsCard}>
-          {STEPS.map((s, i) => (
-            <View key={i} style={[styles.stepRow, i < STEPS.length - 1 && styles.stepRowBorder]}>
-              <View style={styles.stepNum}><Text style={styles.stepNumText}>{i + 1}</Text></View>
-              <Text style={styles.stepText}>{s}</Text>
-            </View>
-          ))}
-        </View>
+        <Reveal index={2} style={{ alignSelf: 'stretch' }}>
+          <Text style={styles.sectionLabel}>WHAT HAPPENS NEXT</Text>
+          <View style={styles.stepsCard}>
+            {STEPS.map((s, i) => (
+              <View key={i} style={[styles.stepRow, i < STEPS.length - 1 && styles.stepRowBorder]}>
+                <View style={styles.stepNum}><Text style={styles.stepNumText}>{i + 1}</Text></View>
+                <Text style={styles.stepText}>{s}</Text>
+              </View>
+            ))}
+          </View>
+        </Reveal>
       </ScrollView>
 
       <View style={styles.footer}>

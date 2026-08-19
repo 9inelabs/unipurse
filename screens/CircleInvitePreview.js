@@ -21,6 +21,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { computeNetPayout } from '../lib/payoutMath';
 import { intervalLabel } from '../lib/cycleMath';
 import { supabase } from '../lib/supabase';
+import Reveal from '../components/Reveal';
 
 const INSURANCE_RATE = 0.1;
 const SERVICE_FEE_RATE = 0.02;
@@ -352,13 +353,15 @@ export default function CircleInvitePreview({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <HeaderBar
-        onBack={() => navigation.goBack()}
-        title="Circle Invite"
-        onShare={handleShare}
-        colors={colors}
-        styles={styles}
-      />
+      <Reveal index={0}>
+        <HeaderBar
+          onBack={() => navigation.goBack()}
+          title="Circle Invite"
+          onShare={handleShare}
+          colors={colors}
+          styles={styles}
+        />
+      </Reveal>
 
       <ScrollView
         contentContainerStyle={[
@@ -367,138 +370,150 @@ export default function CircleInvitePreview({ navigation, route }) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <LinearGradient
-          colors={['#1a1a1a', '#2d3a2d', '#4a8a4a', '#74ff5e']}
-          locations={[0, 0.4, 0.75, 1]}
-          start={{ x: 0, y: 0.1 }}
-          end={{ x: 1, y: 0.7 }}
-          style={styles.heroCard}
-        >
-          <View style={styles.heroIcon}>
-            <Feather name="users" size={20} color="#fff" />
-          </View>
-          <Text style={styles.heroName} numberOfLines={2}>
-            {circle.name}
-          </Text>
-        </LinearGradient>
-
-        <View style={styles.leaderBlock}>
-          {circle.leader_avatar_url ? (
-            <Image
-              source={{ uri: circle.leader_avatar_url }}
-              style={styles.leaderAvatarImage}
-            />
-          ) : (
-            <View style={styles.leaderAvatar}>
-              <Text style={styles.leaderAvatarText}>{getInitials(leaderName)}</Text>
+        <Reveal index={1}>
+          <LinearGradient
+            colors={['#1a1a1a', '#2d3a2d', '#4a8a4a', '#74ff5e']}
+            locations={[0, 0.4, 0.75, 1]}
+            start={{ x: 0, y: 0.1 }}
+            end={{ x: 1, y: 0.7 }}
+            style={styles.heroCard}
+          >
+            <View style={styles.heroIcon}>
+              <Feather name="users" size={20} color="#fff" />
             </View>
-          )}
-          <View style={styles.leaderPill}>
-            <Text style={styles.leaderPillText}>LEADER</Text>
-          </View>
-          <Text style={styles.leaderName}>{`Led by ${leaderName}`}</Text>
-          <Text style={styles.leaderStats}>
-            {`Trust score ${trustScore} · ${completedCycles} completed cycle${completedCycles === 1 ? '' : 's'}`}
-          </Text>
-        </View>
-
-        <View style={styles.chipsRow}>
-          <View style={styles.chip}>
-            <Feather name="users" size={11} color={colors.ink} />
-            <Text style={styles.chipText}>
-              {`${memberCount}/${memberLimit} members`}
+            <Text style={styles.heroName} numberOfLines={2}>
+              {circle.name}
             </Text>
-          </View>
-          <View style={styles.chip}>
-            <Text style={styles.chipNaira}>₦</Text>
-            <Text style={styles.chipText}>
-              {`${formatNaira(contribution)} / ${intervalLabel(circle)}`}
-            </Text>
-          </View>
-        </View>
+          </LinearGradient>
+        </Reveal>
 
-        <LinearGradient
-          colors={previewCardColors}
-          start={{ x: 1, y: 1 }}
-          end={{ x: 0, y: 0 }}
-          style={styles.previewCard}
-        >
-          <View style={styles.previewHeader}>
-            <View style={styles.previewHeaderLeft}>
-              <View style={styles.boltIcon}>
-                <Feather name="zap" size={14} color="#1fbf75" />
+        <Reveal index={2}>
+          <View style={styles.leaderBlock}>
+            {circle.leader_avatar_url ? (
+              <Image
+                source={{ uri: circle.leader_avatar_url }}
+                style={styles.leaderAvatarImage}
+              />
+            ) : (
+              <View style={styles.leaderAvatar}>
+                <Text style={styles.leaderAvatarText}>{getInitials(leaderName)}</Text>
               </View>
-              <Text style={styles.previewHeaderText}>
-                {`You're joining ${memberCount} other${memberCount === 1 ? '' : 's'}`}
+            )}
+            <View style={styles.leaderPill}>
+              <Text style={styles.leaderPillText}>LEADER</Text>
+            </View>
+            <Text style={styles.leaderName}>{`Led by ${leaderName}`}</Text>
+            <Text style={styles.leaderStats}>
+              {`Trust score ${trustScore} · ${completedCycles} completed cycle${completedCycles === 1 ? '' : 's'}`}
+            </Text>
+          </View>
+        </Reveal>
+
+        <Reveal index={3}>
+          <View style={styles.chipsRow}>
+            <View style={styles.chip}>
+              <Feather name="users" size={11} color={colors.ink} />
+              <Text style={styles.chipText}>
+                {`${memberCount}/${memberLimit} members`}
               </Text>
             </View>
-            <View style={styles.slotPill}>
-              <Text style={styles.slotPillText}>
-                {`SLOT #${yourSlot}${payoutDate ? ` · ${payoutDate}` : ''}`}
+            <View style={styles.chip}>
+              <Text style={styles.chipNaira}>₦</Text>
+              <Text style={styles.chipText}>
+                {`${formatNaira(contribution)} / ${intervalLabel(circle)}`}
               </Text>
             </View>
           </View>
+        </Reveal>
 
-          <View style={styles.previewRows}>
-            <View style={styles.previewRow}>
-              <Text style={styles.previewLabel}>Contribution per member</Text>
-              <Text style={styles.previewValue}>₦{formatNaira(contribution)}</Text>
+        <Reveal index={4}>
+          <LinearGradient
+            colors={previewCardColors}
+            start={{ x: 1, y: 1 }}
+            end={{ x: 0, y: 0 }}
+            style={styles.previewCard}
+          >
+            <View style={styles.previewHeader}>
+              <View style={styles.previewHeaderLeft}>
+                <View style={styles.boltIcon}>
+                  <Feather name="zap" size={14} color="#1fbf75" />
+                </View>
+                <Text style={styles.previewHeaderText}>
+                  {`You're joining ${memberCount} other${memberCount === 1 ? '' : 's'}`}
+                </Text>
+              </View>
+              <View style={styles.slotPill}>
+                <Text style={styles.slotPillText}>
+                  {`SLOT #${yourSlot}${payoutDate ? ` · ${payoutDate}` : ''}`}
+                </Text>
+              </View>
             </View>
-            <View style={styles.previewRow}>
-              <Text style={styles.previewLabel}>
-                {`Insurance pool (${Math.round(INSURANCE_RATE * 100)}%)`}
-              </Text>
-              <Text style={styles.previewValue}>-₦{formatNaira(insuranceCut)}</Text>
-            </View>
-            <View style={styles.previewRow}>
-              <Text style={styles.previewLabel}>{debitLabel}</Text>
-              <Text style={styles.previewValue}>₦{formatNaira(debit)}</Text>
-            </View>
-            <View style={styles.previewRowDivider}>
-              <Text style={styles.previewLabelBold}>Expected payout (net)</Text>
-              <Text style={styles.previewValueGreen}>
-                ₦{formatNaira(netPayout)}
-              </Text>
-            </View>
-          </View>
-        </LinearGradient>
 
-        <Text style={styles.agreementHeader}>YOU'RE AGREEING TO</Text>
-        <View style={styles.agreementList}>
-          <AgreementItem colors={colors} styles={styles}>
-            <Text style={styles.agreementText}>
-              Your bank is debited{' '}
-              <Text style={styles.agreementBold}>
-                ₦{formatNaira(debit)} {debitDayLabel}
-              </Text>
-            </Text>
-          </AgreementItem>
-          <AgreementItem colors={colors} styles={styles}>
-            <Text style={styles.agreementText}>
-              If you default, your BVN{' '}
-              <Text style={styles.agreementBold}>is reported after 14 days</Text>
-            </Text>
-          </AgreementItem>
-          <AgreementItem colors={colors} styles={styles}>
-            <Text style={styles.agreementText}>
-              You complete the full {memberLimit}-round cycle unless approved exit
-            </Text>
-          </AgreementItem>
-          <AgreementItem colors={colors} styles={styles}>
-            <Text style={styles.agreementText}>
-              {`${Math.round(INSURANCE_RATE * 100)}% goes into the `}
-              <Text style={styles.agreementBold}>insurance pool</Text>
-              , refunded if clean
-            </Text>
-          </AgreementItem>
-          <AgreementItem colors={colors} styles={styles}>
-            <Text style={styles.agreementText}>
-              {`${Math.round(SERVICE_FEE_RATE * 100)}% service fee on payout · receive `}
-              <Text style={styles.agreementBold}>₦{formatNaira(netPayout)}</Text>
-              {' net'}
-            </Text>
-          </AgreementItem>
-        </View>
+            <View style={styles.previewRows}>
+              <View style={styles.previewRow}>
+                <Text style={styles.previewLabel}>Contribution per member</Text>
+                <Text style={styles.previewValue}>₦{formatNaira(contribution)}</Text>
+              </View>
+              <View style={styles.previewRow}>
+                <Text style={styles.previewLabel}>
+                  {`Insurance pool (${Math.round(INSURANCE_RATE * 100)}%)`}
+                </Text>
+                <Text style={styles.previewValue}>-₦{formatNaira(insuranceCut)}</Text>
+              </View>
+              <View style={styles.previewRow}>
+                <Text style={styles.previewLabel}>{debitLabel}</Text>
+                <Text style={styles.previewValue}>₦{formatNaira(debit)}</Text>
+              </View>
+              <View style={styles.previewRowDivider}>
+                <Text style={styles.previewLabelBold}>Expected payout (net)</Text>
+                <Text style={styles.previewValueGreen}>
+                  ₦{formatNaira(netPayout)}
+                </Text>
+              </View>
+            </View>
+          </LinearGradient>
+        </Reveal>
+
+        <Reveal index={5}>
+          <>
+            <Text style={styles.agreementHeader}>YOU'RE AGREEING TO</Text>
+            <View style={styles.agreementList}>
+              <AgreementItem colors={colors} styles={styles}>
+                <Text style={styles.agreementText}>
+                  Your bank is debited{' '}
+                  <Text style={styles.agreementBold}>
+                    ₦{formatNaira(debit)} {debitDayLabel}
+                  </Text>
+                </Text>
+              </AgreementItem>
+              <AgreementItem colors={colors} styles={styles}>
+                <Text style={styles.agreementText}>
+                  If you default, your BVN{' '}
+                  <Text style={styles.agreementBold}>is reported after 14 days</Text>
+                </Text>
+              </AgreementItem>
+              <AgreementItem colors={colors} styles={styles}>
+                <Text style={styles.agreementText}>
+                  You complete the full {memberLimit}-round cycle unless approved exit
+                </Text>
+              </AgreementItem>
+              <AgreementItem colors={colors} styles={styles}>
+                <Text style={styles.agreementText}>
+                  {`${Math.round(INSURANCE_RATE * 100)}% goes into the `}
+                  <Text style={styles.agreementBold}>insurance pool</Text>
+                  , refunded if clean
+                </Text>
+              </AgreementItem>
+              <AgreementItem colors={colors} styles={styles}>
+                <Text style={styles.agreementText}>
+                  {`${Math.round(SERVICE_FEE_RATE * 100)}% service fee on payout · receive `}
+                  <Text style={styles.agreementBold}>₦{formatNaira(netPayout)}</Text>
+                  {' net'}
+                </Text>
+              </AgreementItem>
+            </View>
+          </>
+        </Reveal>
       </ScrollView>
 
       <View style={[styles.bottomButtonWrap, { bottom: insets.bottom + 16 }]}>

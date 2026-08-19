@@ -19,6 +19,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 const TABS = [
   { key: 'phone', label: 'By Phone' },
@@ -266,26 +267,30 @@ export default function AddMember({ navigation, route }) {
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
+        <Reveal index={0}>
+          <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
+        </Reveal>
 
-        <View style={styles.tabBar}>
-          {TABS.map((tab) => (
-            <Pressable
-              key={tab.key}
-              onPress={() => setActiveTab(tab.key)}
-              style={[styles.tab, activeTab === tab.key && styles.tabActive]}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  activeTab === tab.key && styles.tabTextActive,
-                ]}
+        <Reveal index={1}>
+          <View style={styles.tabBar}>
+            {TABS.map((tab) => (
+              <Pressable
+                key={tab.key}
+                onPress={() => setActiveTab(tab.key)}
+                style={[styles.tab, activeTab === tab.key && styles.tabActive]}
               >
-                {tab.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+                <Text
+                  style={[
+                    styles.tabText,
+                    activeTab === tab.key && styles.tabTextActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </Reveal>
 
         {activeTab === 'phone' ? (
           <ScrollView
@@ -293,96 +298,104 @@ export default function AddMember({ navigation, route }) {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <View
-              style={[
-                styles.searchInputWrap,
-                inputFocused && styles.searchInputWrapFocused,
-              ]}
-            >
-              <Feather name="search" size={16} color={colors.ink3} />
-              <TextInput
-                style={styles.searchInput}
-                value={query}
-                onChangeText={handleQueryChange}
-                onFocus={() => setInputFocused(true)}
-                onBlur={() => setInputFocused(false)}
-                placeholder="0803 or +234 803"
-                placeholderTextColor={colors.ink3}
-                keyboardType="phone-pad"
-                autoCorrect={false}
-              />
-              {query.length > 0 && (
-                <Pressable onPress={() => handleQueryChange('')} hitSlop={8}>
-                  <Feather name="x-circle" size={16} color={colors.ink3} />
-                </Pressable>
-              )}
-            </View>
+            <Reveal index={2}>
+              <View
+                style={[
+                  styles.searchInputWrap,
+                  inputFocused && styles.searchInputWrapFocused,
+                ]}
+              >
+                <Feather name="search" size={16} color={colors.ink3} />
+                <TextInput
+                  style={styles.searchInput}
+                  value={query}
+                  onChangeText={handleQueryChange}
+                  onFocus={() => setInputFocused(true)}
+                  onBlur={() => setInputFocused(false)}
+                  placeholder="0803 or +234 803"
+                  placeholderTextColor={colors.ink3}
+                  keyboardType="phone-pad"
+                  autoCorrect={false}
+                />
+                {query.length > 0 && (
+                  <Pressable onPress={() => handleQueryChange('')} hitSlop={8}>
+                    <Feather name="x-circle" size={16} color={colors.ink3} />
+                  </Pressable>
+                )}
+              </View>
+            </Reveal>
 
             {showResultsSection && (
-              <>
-                <Text style={styles.sectionLabel}>RESULTS</Text>
-                {searching && results.length === 0 ? (
-                  <View style={styles.helperRow}>
-                    <Text style={styles.helperText}>Searching…</Text>
-                  </View>
-                ) : results.length === 0 && !showSMSRow ? (
-                  <View style={styles.helperRow}>
-                    <Text style={styles.helperText}>
-                      {normalizedQuery.length < 3
-                        ? 'Type at least 3 digits to search'
-                        : 'No matching members yet'}
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={{ gap: 8 }}>
-                    {results.map((profile) => {
-                      const status = existingMemberIds.has(profile.id)
-                        ? 'member'
-                        : pendingInvites.some(
-                            (i) => i.invited_user_id === profile.id
-                          )
-                        ? 'pending'
-                        : 'eligible';
-                      return (
-                        <ResultRow
-                          key={profile.id}
-                          profile={profile}
-                          status={status}
-                          onInvite={() => handleInvite(profile)}
+              <Reveal index={3}>
+                <>
+                  <Text style={styles.sectionLabel}>RESULTS</Text>
+                  {searching && results.length === 0 ? (
+                    <View style={styles.helperRow}>
+                      <Text style={styles.helperText}>Searching…</Text>
+                    </View>
+                  ) : results.length === 0 && !showSMSRow ? (
+                    <View style={styles.helperRow}>
+                      <Text style={styles.helperText}>
+                        {normalizedQuery.length < 3
+                          ? 'Type at least 3 digits to search'
+                          : 'No matching members yet'}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={{ gap: 8 }}>
+                      {results.map((profile) => {
+                        const status = existingMemberIds.has(profile.id)
+                          ? 'member'
+                          : pendingInvites.some(
+                              (i) => i.invited_user_id === profile.id
+                            )
+                          ? 'pending'
+                          : 'eligible';
+                        return (
+                          <ResultRow
+                            key={profile.id}
+                            profile={profile}
+                            status={status}
+                            onInvite={() => handleInvite(profile)}
+                            colors={colors}
+                            styles={styles}
+                          />
+                        );
+                      })}
+                      {showSMSRow && (
+                        <SMSInviteRow
+                          phone={formatPhoneAsTyped(query)}
+                          onInvite={() => handleSMSInvite(query)}
                           colors={colors}
                           styles={styles}
                         />
-                      );
-                    })}
-                    {showSMSRow && (
-                      <SMSInviteRow
-                        phone={formatPhoneAsTyped(query)}
-                        onInvite={() => handleSMSInvite(query)}
-                        colors={colors}
-                        styles={styles}
-                      />
-                    )}
-                  </View>
-                )}
-              </>
+                      )}
+                    </View>
+                  )}
+                </>
+              </Reveal>
             )}
 
             {pendingInvites.length > 0 && (
-              <>
-                <View style={[styles.pendingHeaderRow, { marginTop: 22 }]}>
-                  <Text style={styles.pendingTitle}>Pending invites</Text>
-                  <Text style={styles.pendingCount}>{pendingInvites.length}</Text>
-                </View>
-                <View style={{ gap: 8 }}>
-                  {pendingInvites.map((invite) => (
-                    <PendingInviteRow key={invite.id} invite={invite} colors={colors} styles={styles} />
-                  ))}
-                </View>
-              </>
+              <Reveal index={4}>
+                <>
+                  <View style={[styles.pendingHeaderRow, { marginTop: 22 }]}>
+                    <Text style={styles.pendingTitle}>Pending invites</Text>
+                    <Text style={styles.pendingCount}>{pendingInvites.length}</Text>
+                  </View>
+                  <View style={{ gap: 8 }}>
+                    {pendingInvites.map((invite) => (
+                      <PendingInviteRow key={invite.id} invite={invite} colors={colors} styles={styles} />
+                    ))}
+                  </View>
+                </>
+              </Reveal>
             )}
           </ScrollView>
         ) : (
-          <ComingSoonTab tab={activeTab} colors={colors} styles={styles} />
+          <Reveal index={2} style={{ flex: 1 }}>
+            <ComingSoonTab tab={activeTab} colors={colors} styles={styles} />
+          </Reveal>
         )}
       </SafeAreaView>
 

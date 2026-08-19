@@ -14,6 +14,7 @@ import { useToast } from '../components/Toast';
 import {
   STEP_ORDER, stepState, statusLabel, statusTone, categoryLabel,
 } from '../lib/disputes';
+import Reveal from '../components/Reveal';
 
 const STEP_META = {
   submitted:    { label: 'Submitted' },
@@ -185,93 +186,103 @@ export default function DisputeDetail({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <BackButton />
-        <Text style={styles.headerTitle}>Dispute detail</Text>
-        <View style={{ width: 39 }} />
-      </View>
+      <Reveal index={0}>
+        <View style={styles.header}>
+          <BackButton />
+          <Text style={styles.headerTitle}>Dispute detail</Text>
+          <View style={{ width: 39 }} />
+        </View>
+      </Reveal>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {/* Summary card */}
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryTop}>
-            <Text style={styles.refText}>{dispute.reference || '—'}</Text>
-            <View style={[styles.pill, { backgroundColor: pill.bg }]}>
-              <Text style={[styles.pillText, { color: pill.fg }]}>{statusLabel(dispute.status).toUpperCase()}</Text>
+        <Reveal index={1}>
+          <View style={styles.summaryCard}>
+            <View style={styles.summaryTop}>
+              <Text style={styles.refText}>{dispute.reference || '—'}</Text>
+              <View style={[styles.pill, { backgroundColor: pill.bg }]}>
+                <Text style={[styles.pillText, { color: pill.fg }]}>{statusLabel(dispute.status).toUpperCase()}</Text>
+              </View>
             </View>
+            <Text style={styles.summaryTitle}>{title}</Text>
+            <Text style={styles.summarySub}>
+              {circleName ? `${circleName} · ` : ''}submitted {fmtDate(dispute.created_at)}
+            </Text>
           </View>
-          <Text style={styles.summaryTitle}>{title}</Text>
-          <Text style={styles.summarySub}>
-            {circleName ? `${circleName} · ` : ''}submitted {fmtDate(dispute.created_at)}
-          </Text>
-        </View>
+        </Reveal>
 
         {/* Progress timeline */}
-        <Text style={styles.sectionLabel}>PROGRESS</Text>
-        <View style={styles.timeline}>
-          {STEP_ORDER.map((key, i) => {
-            const state = stepState(i, dispute.status);
-            const meta = STEP_META[key];
-            const isLast = i === STEP_ORDER.length - 1;
-            let sub;
-            if (key === 'submitted' && state !== 'pending') sub = fmtDateTime(dispute.created_at);
-            else if (state === 'pending') sub = 'Pending';
-            else if (key === 'resolved' && dispute.resolution) sub = dispute.resolution;
-            else sub = meta.desc;
-            return (
-              <View key={key} style={styles.stepRow}>
-                <View style={styles.stepRail}>
-                  <View style={[
-                    styles.node,
-                    state === 'done' && styles.nodeDone,
-                    state === 'current' && styles.nodeCurrent,
-                  ]}>
-                    {state === 'done' && <Feather name="check" size={12} color={colors.onGreen} />}
-                    {state === 'current' && <Feather name="clock" size={12} color="#fff" />}
-                  </View>
-                  {!isLast && <View style={[styles.connector, state === 'done' && styles.connectorDone]} />}
-                </View>
-                <View style={[styles.stepBody, !isLast && { paddingBottom: 18 }]}>
-                  <Text style={[styles.stepTitle, state === 'pending' && styles.stepTitlePending]}>{meta.label}</Text>
-                  <Text style={styles.stepSub}>{sub}</Text>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-
-        {/* Conversation (added info + support responses) */}
-        {messages.length > 0 && (
-          <View style={styles.thread}>
-            {messages.map((m) => {
-              const mine = m.sender_type === 'user';
+        <Reveal index={2}>
+          <Text style={styles.sectionLabel}>PROGRESS</Text>
+          <View style={styles.timeline}>
+            {STEP_ORDER.map((key, i) => {
+              const state = stepState(i, dispute.status);
+              const meta = STEP_META[key];
+              const isLast = i === STEP_ORDER.length - 1;
+              let sub;
+              if (key === 'submitted' && state !== 'pending') sub = fmtDateTime(dispute.created_at);
+              else if (state === 'pending') sub = 'Pending';
+              else if (key === 'resolved' && dispute.resolution) sub = dispute.resolution;
+              else sub = meta.desc;
               return (
-                <View key={m.id} style={[styles.msgRow, mine ? { alignItems: 'flex-end' } : { alignItems: 'flex-start' }]}>
-                  <View style={[mine ? styles.msgMine : styles.msgTheir]}>
-                    <Text style={mine ? styles.msgMineText : styles.msgTheirText}>{m.body}</Text>
+                <View key={key} style={styles.stepRow}>
+                  <View style={styles.stepRail}>
+                    <View style={[
+                      styles.node,
+                      state === 'done' && styles.nodeDone,
+                      state === 'current' && styles.nodeCurrent,
+                    ]}>
+                      {state === 'done' && <Feather name="check" size={12} color={colors.onGreen} />}
+                      {state === 'current' && <Feather name="clock" size={12} color="#fff" />}
+                    </View>
+                    {!isLast && <View style={[styles.connector, state === 'done' && styles.connectorDone]} />}
                   </View>
-                  <Text style={styles.msgTime}>{mine ? 'You' : 'Support'} · {fmtDateTime(m.created_at)}</Text>
+                  <View style={[styles.stepBody, !isLast && { paddingBottom: 18 }]}>
+                    <Text style={[styles.stepTitle, state === 'pending' && styles.stepTitlePending]}>{meta.label}</Text>
+                    <Text style={styles.stepSub}>{sub}</Text>
+                  </View>
                 </View>
               );
             })}
           </View>
+        </Reveal>
+
+        {/* Conversation (added info + support responses) */}
+        {messages.length > 0 && (
+          <Reveal index={3}>
+            <View style={styles.thread}>
+              {messages.map((m) => {
+                const mine = m.sender_type === 'user';
+                return (
+                  <View key={m.id} style={[styles.msgRow, mine ? { alignItems: 'flex-end' } : { alignItems: 'flex-start' }]}>
+                    <View style={[mine ? styles.msgMine : styles.msgTheir]}>
+                      <Text style={mine ? styles.msgMineText : styles.msgTheirText}>{m.body}</Text>
+                    </View>
+                    <Text style={styles.msgTime}>{mine ? 'You' : 'Support'} · {fmtDateTime(m.created_at)}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </Reveal>
         )}
 
         {/* Add more information */}
         {!resolved && (
-          <View style={styles.infoRow}>
-            <TextInput
-              style={styles.infoInput}
-              value={info}
-              onChangeText={setInfo}
-              placeholder="Add more information..."
-              placeholderTextColor={colors.ink3}
-              multiline
-            />
-            <Pressable onPress={sendInfo} disabled={!info.trim() || sending} style={styles.infoSend} hitSlop={6}>
-              <Feather name="send" size={18} color={info.trim() ? colors.posText : colors.ink3} />
-            </Pressable>
-          </View>
+          <Reveal index={4}>
+            <View style={styles.infoRow}>
+              <TextInput
+                style={styles.infoInput}
+                value={info}
+                onChangeText={setInfo}
+                placeholder="Add more information..."
+                placeholderTextColor={colors.ink3}
+                multiline
+              />
+              <Pressable onPress={sendInfo} disabled={!info.trim() || sending} style={styles.infoSend} hitSlop={6}>
+                <Feather name="send" size={18} color={info.trim() ? colors.posText : colors.ink3} />
+              </Pressable>
+            </View>
+          </Reveal>
         )}
       </ScrollView>
 

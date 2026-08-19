@@ -9,6 +9,7 @@ import { Feather } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 const MSG_MAX = 160;
 
@@ -172,83 +173,89 @@ export default function SendReminder({ navigation, route }) {
           </View>
         ) : (
           <>
-            <Text style={styles.sectionLabel}>SEND TO</Text>
+            <Reveal index={0}>
+              <Text style={styles.sectionLabel}>SEND TO</Text>
 
-            <Pressable
-              onPress={toggleAll}
-              style={[styles.row, styles.rowAll, allSelected && styles.rowSelected]}
-            >
-              <Check checked={allSelected} styles={styles} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>All unpaid members</Text>
-                <Text style={styles.rowSub}>
-                  {unpaid.length} member{unpaid.length === 1 ? '' : 's'} haven't paid Round {circle?.current_round || 1}
-                </Text>
-              </View>
-            </Pressable>
+              <Pressable
+                onPress={toggleAll}
+                style={[styles.row, styles.rowAll, allSelected && styles.rowSelected]}
+              >
+                <Check checked={allSelected} styles={styles} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>All unpaid members</Text>
+                  <Text style={styles.rowSub}>
+                    {unpaid.length} member{unpaid.length === 1 ? '' : 's'} haven't paid Round {circle?.current_round || 1}
+                  </Text>
+                </View>
+              </Pressable>
 
-            {unpaid.map((m) => {
-              const checked = selected.has(m.userId);
-              const due = dueLabel(m.dueDate);
-              const palette = colorForUser(m.userId);
-              return (
-                <Pressable
-                  key={m.userId}
-                  onPress={() => toggleOne(m.userId)}
-                  style={[styles.row, checked && styles.rowSelected]}
-                >
-                  <Check checked={checked} styles={styles} />
-                  {m.photo ? (
-                    <Image source={{ uri: m.photo }} style={styles.avatarImg} />
-                  ) : (
-                    <View style={[styles.avatar, { backgroundColor: palette.bg }]}>
-                      <Text style={[styles.avatarText, { color: palette.text }]}>{getInitials(m.name)}</Text>
+              {unpaid.map((m) => {
+                const checked = selected.has(m.userId);
+                const due = dueLabel(m.dueDate);
+                const palette = colorForUser(m.userId);
+                return (
+                  <Pressable
+                    key={m.userId}
+                    onPress={() => toggleOne(m.userId)}
+                    style={[styles.row, checked && styles.rowSelected]}
+                  >
+                    <Check checked={checked} styles={styles} />
+                    {m.photo ? (
+                      <Image source={{ uri: m.photo }} style={styles.avatarImg} />
+                    ) : (
+                      <View style={[styles.avatar, { backgroundColor: palette.bg }]}>
+                        <Text style={[styles.avatarText, { color: palette.text }]}>{getInitials(m.name)}</Text>
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowTitle}>{m.name}</Text>
+                      <Text style={styles.rowSub}>
+                        {due.tone === 'late' ? 'Overdue' : 'Due soon'}
+                      </Text>
                     </View>
-                  )}
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowTitle}>{m.name}</Text>
-                    <Text style={styles.rowSub}>
-                      {due.tone === 'late' ? 'Overdue' : 'Due soon'}
-                    </Text>
-                  </View>
-                  <View style={[
-                    styles.statusTag,
-                    due.tone === 'late' ? styles.statusLate : styles.statusPending,
-                  ]}>
-                    <Text style={[
-                      styles.statusTagText,
-                      due.tone === 'late' ? { color: colors.redD } : { color: colors.amberD },
-                    ]}>{due.text}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+                    <View style={[
+                      styles.statusTag,
+                      due.tone === 'late' ? styles.statusLate : styles.statusPending,
+                    ]}>
+                      <Text style={[
+                        styles.statusTagText,
+                        due.tone === 'late' ? { color: colors.redD } : { color: colors.amberD },
+                      ]}>{due.text}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </Reveal>
 
-            <View style={styles.msgHeader}>
-              <Text style={styles.sectionLabel}>MESSAGE</Text>
-              <Text style={styles.counter}>{message.length} / {MSG_MAX}</Text>
-            </View>
-            <TextInput
-              style={styles.msgInput}
-              value={message}
-              onChangeText={(t) => setMessage(t.slice(0, MSG_MAX))}
-              placeholder="Type a reminder message. Use {name} to personalise."
-              placeholderTextColor={colors.ink3}
-              multiline
-              maxLength={MSG_MAX}
-            />
-            <Text style={styles.hint}>Tip: {'{name}'} is replaced with each member's name.</Text>
+            <Reveal index={1}>
+              <View style={styles.msgHeader}>
+                <Text style={styles.sectionLabel}>MESSAGE</Text>
+                <Text style={styles.counter}>{message.length} / {MSG_MAX}</Text>
+              </View>
+              <TextInput
+                style={styles.msgInput}
+                value={message}
+                onChangeText={(t) => setMessage(t.slice(0, MSG_MAX))}
+                placeholder="Type a reminder message. Use {name} to personalise."
+                placeholderTextColor={colors.ink3}
+                multiline
+                maxLength={MSG_MAX}
+              />
+              <Text style={styles.hint}>Tip: {'{name}'} is replaced with each member's name.</Text>
+            </Reveal>
 
-            <Text style={[styles.sectionLabel, { marginTop: 18 }]}>DELIVERY CHANNELS</Text>
-            <View style={styles.channelRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.channelTitle}>In-app push</Text>
-                <Text style={styles.channelSub}>Free · always sent</Text>
+            <Reveal index={2}>
+              <Text style={[styles.sectionLabel, { marginTop: 18 }]}>DELIVERY CHANNELS</Text>
+              <View style={styles.channelRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.channelTitle}>In-app push</Text>
+                  <Text style={styles.channelSub}>Free · always sent</Text>
+                </View>
+                <View style={styles.toggleOn}>
+                  <View style={styles.toggleKnob} />
+                </View>
               </View>
-              <View style={styles.toggleOn}>
-                <View style={styles.toggleKnob} />
-              </View>
-            </View>
+            </Reveal>
           </>
         )}
       </ScrollView>

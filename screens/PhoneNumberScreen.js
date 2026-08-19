@@ -7,6 +7,7 @@ import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import PremiumAlert from '../components/PremiumAlert';
 import { supabase } from '../lib/supabase';
+import Reveal from '../components/Reveal';
 
 export default function PhoneNumberScreen({ navigation }) {
   const { colors } = useTheme();
@@ -111,69 +112,79 @@ export default function PhoneNumberScreen({ navigation }) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* TOP: back button + step counter */}
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backButton}
-            hitSlop={8}
-          >
-            <Text style={styles.backArrow}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.stepText}>STEP 1 OF 5</Text>
-        </View>
+        <Reveal index={0}>
+          <View style={styles.topBar}>
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              style={styles.backButton}
+              hitSlop={8}
+            >
+              <Text style={styles.backArrow}>‹</Text>
+            </TouchableOpacity>
+            <Text style={styles.stepText}>STEP 1 OF 5</Text>
+          </View>
+        </Reveal>
 
         {/* Progress indicator: 01 pill + green progress bar */}
-        <View style={styles.progressRow}>
-          <View style={styles.stepPill}>
-            <Text style={styles.stepPillText}>01</Text>
+        <Reveal index={1}>
+          <View style={styles.progressRow}>
+            <View style={styles.stepPill}>
+              <Text style={styles.stepPillText}>01</Text>
+            </View>
+            <View style={styles.progressBarBg}>
+              <View style={styles.progressBarFill} />
+            </View>
           </View>
-          <View style={styles.progressBarBg}>
-            <View style={styles.progressBarFill} />
-          </View>
-        </View>
+        </Reveal>
 
         {/* MIDDLE: headline + subtext + input */}
         <View style={styles.content}>
-          <Text style={styles.headline}>What's your number?</Text>
-          <Text style={styles.subtext}>
-            We'll send you a 6-digit verification code by SMS
-          </Text>
+          <Reveal index={2}>
+            <Text style={styles.headline}>What's your number?</Text>
+            <Text style={styles.subtext}>
+              We'll send you a 6-digit verification code by SMS
+            </Text>
+          </Reveal>
 
-          {/* Mobile Number label */}
-          <Text style={styles.label}>Mobile Number</Text>
+          <Reveal index={3}>
+            {/* Mobile Number label */}
+            <Text style={styles.label}>Mobile Number</Text>
 
-          {/* Input row: country code + phone number */}
-          <View style={styles.inputRow}>
-            {/* Country code box (static for now) */}
-            <View style={styles.countryBox}>
-              <Text style={styles.flag}>🇳🇬</Text>
-              <Text style={styles.countryCode}>+234</Text>
-              <Text style={styles.countryArrow}>⌄</Text>
+            {/* Input row: country code + phone number */}
+            <View style={styles.inputRow}>
+              {/* Country code box (static for now) */}
+              <View style={styles.countryBox}>
+                <Text style={styles.flag}>🇳🇬</Text>
+                <Text style={styles.countryCode}>+234</Text>
+                <Text style={styles.countryArrow}>⌄</Text>
+              </View>
+
+              {/* Phone number input */}
+              <TextInput
+                style={[styles.phoneInput, isValid && styles.phoneInputFocused]}
+                value={phone}
+                onChangeText={handlePhoneChange}
+                placeholder="0700 *** ****"
+                placeholderTextColor={colors.ink3}
+                keyboardType="phone-pad"
+                maxLength={14}
+                editable={!isLoading}
+              />
             </View>
-
-            {/* Phone number input */}
-            <TextInput
-              style={[styles.phoneInput, isValid && styles.phoneInputFocused]}
-              value={phone}
-              onChangeText={handlePhoneChange}
-              placeholder="0700 *** ****"
-              placeholderTextColor={colors.ink3}
-              keyboardType="phone-pad"
-              maxLength={14}
-              editable={!isLoading}
-            />
-          </View>
+          </Reveal>
 
           {/* Error message (only shows when there's an error) */}
           {error && <Text style={styles.errorText}>{error}</Text>}
 
           {/* Terms text */}
-          <Text style={styles.termsText}>
-            By continuing, you agree to{' '}
-            <Text style={styles.termsLink}>Terms of Service</Text>
-            {' '}and{' '}
-            <Text style={styles.termsLink}>Privacy Policy</Text>
-          </Text>
+          <Reveal index={4}>
+            <Text style={styles.termsText}>
+              By continuing, you agree to{' '}
+              <Text style={styles.termsLink}>Terms of Service</Text>
+              {' '}and{' '}
+              <Text style={styles.termsLink}>Privacy Policy</Text>
+            </Text>
+          </Reveal>
         </View>
 
         {/* BOTTOM: Send Code button + security note */}

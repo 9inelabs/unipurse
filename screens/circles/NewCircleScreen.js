@@ -17,6 +17,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { decode as decodeBase64 } from 'base64-arraybuffer';
 import WizardHeader from '../../components/WizardHeader';
 import PrimaryButton from '../../components/PrimaryButton';
+import Reveal from '../../components/Reveal';
 import { useNewCircle } from './NewCircleContext';
 import { supabase } from '../../lib/supabase';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -122,58 +123,62 @@ export default function NewCircleScreen({ navigation }) {
       <View style={styles.container}>
         <WizardHeader title="New Circle" step={1} totalSteps={4} />
 
-        <View style={styles.titleBlock}>
-          <Text style={styles.title}>Circle Identity</Text>
-          <Text style={styles.subtitle}>
-            Give your contribution circle a name people will recognise
-          </Text>
-        </View>
+        <Reveal index={0}>
+          <View style={styles.titleBlock}>
+            <Text style={styles.title}>Circle Identity</Text>
+            <Text style={styles.subtitle}>
+              Give your contribution circle a name people will recognise
+            </Text>
+          </View>
+        </Reveal>
 
-        <View style={styles.formRow}>
-          <TouchableOpacity
-            onPress={handlePickAvatar}
-            activeOpacity={0.8}
-            style={styles.avatar}
-            disabled={uploading}
-            accessibilityRole="button"
-            accessibilityLabel="Choose circle avatar"
-          >
-            {draft.avatarUri ? (
-              <Image source={{ uri: draft.avatarUri }} style={styles.avatarImage} />
-            ) : (
-              <Feather name="image" size={32} color={colors.ink3} />
-            )}
-            {uploading && (
-              <View style={styles.avatarOverlay}>
-                <ActivityIndicator size="small" color="#fff" />
+        <Reveal index={1}>
+          <View style={styles.formRow}>
+            <TouchableOpacity
+              onPress={handlePickAvatar}
+              activeOpacity={0.8}
+              style={styles.avatar}
+              disabled={uploading}
+              accessibilityRole="button"
+              accessibilityLabel="Choose circle avatar"
+            >
+              {draft.avatarUri ? (
+                <Image source={{ uri: draft.avatarUri }} style={styles.avatarImage} />
+              ) : (
+                <Feather name="image" size={32} color={colors.ink3} />
+              )}
+              {uploading && (
+                <View style={styles.avatarOverlay}>
+                  <ActivityIndicator size="small" color="#fff" />
+                </View>
+              )}
+              <View style={styles.avatarBadge}>
+                <Feather name="camera" size={14} color={colors.onGreen} />
               </View>
-            )}
-            <View style={styles.avatarBadge}>
-              <Feather name="camera" size={14} color={colors.onGreen} />
-            </View>
-          </TouchableOpacity>
+            </TouchableOpacity>
 
-          <View style={styles.inputColumn}>
-            <View style={styles.inputLabelRow}>
-              <Text style={styles.inputLabel}>Circle Name</Text>
-              <Text style={styles.charCount}>
-                {name.length} / {MAX_NAME}
-              </Text>
-            </View>
+            <View style={styles.inputColumn}>
+              <View style={styles.inputLabelRow}>
+                <Text style={styles.inputLabel}>Circle Name</Text>
+                <Text style={styles.charCount}>
+                  {name.length} / {MAX_NAME}
+                </Text>
+              </View>
 
-            <View style={styles.inputBox}>
-              <TextInput
-                value={name}
-                onChangeText={(t) => setName(t.slice(0, MAX_NAME))}
-                placeholder="Friends of Ella"
-                placeholderTextColor={colors.ink3}
-                maxLength={MAX_NAME}
-                style={styles.input}
-                returnKeyType="done"
-              />
+              <View style={styles.inputBox}>
+                <TextInput
+                  value={name}
+                  onChangeText={(t) => setName(t.slice(0, MAX_NAME))}
+                  placeholder="Friends of Ella"
+                  placeholderTextColor={colors.ink3}
+                  maxLength={MAX_NAME}
+                  style={styles.input}
+                  returnKeyType="done"
+                />
+              </View>
             </View>
           </View>
-        </View>
+        </Reveal>
 
         <View style={styles.cta}>
           <PrimaryButton

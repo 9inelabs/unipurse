@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -241,13 +242,15 @@ export default function MemberDetail({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <Header
-        onBack={() => navigation.goBack()}
-        showRemove={canRemove}
-        onRemove={handleRemove}
-        colors={colors}
-        styles={styles}
-      />
+      <Reveal index={0}>
+        <Header
+          onBack={() => navigation.goBack()}
+          showRemove={canRemove}
+          onRemove={handleRemove}
+          colors={colors}
+          styles={styles}
+        />
+      </Reveal>
 
       <FlatList
         data={recentContribs}
@@ -270,57 +273,63 @@ export default function MemberDetail({ navigation, route }) {
         )}
         ListHeaderComponent={
           <>
-            <View style={styles.profileBlock}>
-              <View style={styles.avatarRing}>
-                {profile.profile_photo_url ? (
-                  <Image source={{ uri: profile.profile_photo_url }} style={styles.avatarImg} />
-                ) : (
-                  <View style={[styles.avatar, { backgroundColor: palette.bg }]}>
-                    <Text style={[styles.avatarText, { color: palette.text }]}>
-                      {getInitials(fullName)}
-                    </Text>
-                  </View>
-                )}
-              </View>
-              <Text style={styles.name}>{fullName}</Text>
-              {profile.phone_number ? (
-                <Text style={styles.phone}>{maskPhone(profile.phone_number)}</Text>
-              ) : null}
-              {memberSinceLabel ? (
-                <Text style={styles.memberSince}>Member since {memberSinceLabel}</Text>
-              ) : null}
-            </View>
-
-            <View style={styles.trustCard}>
-              <View style={styles.trustTopRow}>
-                <Text style={styles.trustLabel}>TRUST SCORE</Text>
-                <View style={styles.starsRow}>
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <Feather
-                      key={i}
-                      name="star"
-                      size={14}
-                      color={i <= starCount ? colors.amber : colors.border}
-                      style={{ marginLeft: 2 }}
-                    />
-                  ))}
+            <Reveal index={1}>
+              <View style={styles.profileBlock}>
+                <View style={styles.avatarRing}>
+                  {profile.profile_photo_url ? (
+                    <Image source={{ uri: profile.profile_photo_url }} style={styles.avatarImg} />
+                  ) : (
+                    <View style={[styles.avatar, { backgroundColor: palette.bg }]}>
+                      <Text style={[styles.avatarText, { color: palette.text }]}>
+                        {getInitials(fullName)}
+                      </Text>
+                    </View>
+                  )}
                 </View>
+                <Text style={styles.name}>{fullName}</Text>
+                {profile.phone_number ? (
+                  <Text style={styles.phone}>{maskPhone(profile.phone_number)}</Text>
+                ) : null}
+                {memberSinceLabel ? (
+                  <Text style={styles.memberSince}>Member since {memberSinceLabel}</Text>
+                ) : null}
               </View>
-              <View style={styles.trustScoreRow}>
-                <Text style={styles.trustScore}>
-                  {trustScore != null ? trustScore : '—'}
-                </Text>
-                <Text style={styles.trustScoreMax}>/100</Text>
-              </View>
-              <Text style={styles.trustNote}>
-                {trackRecordLabel(trustScore)}
-                {memberships.length > 0
-                  ? ` · ${cyclesCompleted} ${cyclesCompleted === 1 ? 'cycle' : 'cycles'} completed on time · ${missedPayments} missed payment${missedPayments === 1 ? '' : 's'}`
-                  : ''}
-              </Text>
-            </View>
+            </Reveal>
 
-            <Text style={styles.sectionLabel}>RECENT CONTRIBUTIONS</Text>
+            <Reveal index={2}>
+              <View style={styles.trustCard}>
+                <View style={styles.trustTopRow}>
+                  <Text style={styles.trustLabel}>TRUST SCORE</Text>
+                  <View style={styles.starsRow}>
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <Feather
+                        key={i}
+                        name="star"
+                        size={14}
+                        color={i <= starCount ? colors.amber : colors.border}
+                        style={{ marginLeft: 2 }}
+                      />
+                    ))}
+                  </View>
+                </View>
+                <View style={styles.trustScoreRow}>
+                  <Text style={styles.trustScore}>
+                    {trustScore != null ? trustScore : '—'}
+                  </Text>
+                  <Text style={styles.trustScoreMax}>/100</Text>
+                </View>
+                <Text style={styles.trustNote}>
+                  {trackRecordLabel(trustScore)}
+                  {memberships.length > 0
+                    ? ` · ${cyclesCompleted} ${cyclesCompleted === 1 ? 'cycle' : 'cycles'} completed on time · ${missedPayments} missed payment${missedPayments === 1 ? '' : 's'}`
+                    : ''}
+                </Text>
+              </View>
+            </Reveal>
+
+            <Reveal index={3}>
+              <Text style={styles.sectionLabel}>RECENT CONTRIBUTIONS</Text>
+            </Reveal>
           </>
         }
         ListEmptyComponent={

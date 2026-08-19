@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -256,104 +257,114 @@ export default function CircleAnalytics({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <Header onBack={() => navigation.goBack()} onExport={handleExport} colors={colors} styles={styles} />
+      <Reveal index={0}>
+        <Header onBack={() => navigation.goBack()} onExport={handleExport} colors={colors} styles={styles} />
+      </Reveal>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Top stats strip */}
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>ON-TIME</Text>
-            <Text style={[styles.statValue, { color: onTimeColor(onTimePct || 0) }]}>
-              {formatPercent(onTimePct)}
-            </Text>
+        <Reveal index={1}>
+          <View style={styles.statsRow}>
+            <View style={styles.statCard}>
+              <Text style={styles.statLabel}>ON-TIME</Text>
+              <Text style={[styles.statValue, { color: onTimeColor(onTimePct || 0) }]}>
+                {formatPercent(onTimePct)}
+              </Text>
+            </View>
+            <View style={styles.statCard}>
+              <Text style={styles.statLabel}>AVG PAY-IN</Text>
+              <Text style={[styles.statValue, { color: colors.ink }]}>
+                {formatDuration(avgPayInMs)}
+              </Text>
+            </View>
+            <View style={styles.statCard}>
+              <Text style={styles.statLabel}>DEFAULTS</Text>
+              <Text style={[styles.statValue, { color: defaultsColor(defaultsCount, colors) }]}>
+                {defaultsCount}
+              </Text>
+            </View>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>AVG PAY-IN</Text>
-            <Text style={[styles.statValue, { color: colors.ink }]}>
-              {formatDuration(avgPayInMs)}
-            </Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>DEFAULTS</Text>
-            <Text style={[styles.statValue, { color: defaultsColor(defaultsCount, colors) }]}>
-              {defaultsCount}
-            </Text>
-          </View>
-        </View>
+        </Reveal>
 
         {/* Collection speed */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Collection speed</Text>
-          <Text style={styles.sectionLink}>
-            {roundsWithDuration.length} {roundsWithDuration.length === 1 ? 'round' : 'rounds'}
-          </Text>
-        </View>
-        <View style={styles.chartCard}>
-          <View style={styles.chartWrap}>
-            {roundStats.map((r) => {
-              const isCurrent = r.round === currentRound;
-              let heightPx = BAR_MIN_PX;
-              if (r.duration != null) {
-                if (roundsWithDuration.length === 1) {
-                  heightPx = BAR_AREA_HEIGHT;
-                } else {
-                  const normalized = 1 - (r.duration - minDuration) / durationRange;
-                  heightPx = BAR_MIN_PX + normalized * (BAR_AREA_HEIGHT - BAR_MIN_PX);
-                }
-              }
-              return (
-                <View key={r.round} style={styles.barColumn}>
-                  <View style={styles.barArea}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        {
-                          height: heightPx,
-                          backgroundColor: isCurrent ? colors.green : colors.border,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={styles.barLabel}>R{r.round}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <View style={styles.chartFooter}>
-            <Text style={styles.chartFooterText}>
-              Fastest:{' '}
-              <Text style={styles.chartFooterStrong}>
-                Round {fastestRound.round} · {formatDuration(fastestRound.duration)}
+        <Reveal index={2}>
+          <>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>Collection speed</Text>
+              <Text style={styles.sectionLink}>
+                {roundsWithDuration.length} {roundsWithDuration.length === 1 ? 'round' : 'rounds'}
               </Text>
-            </Text>
-            {slowestRound.round !== fastestRound.round && (
-              <Text style={styles.chartFooterText}>
-                Slowest:{' '}
-                <Text style={styles.chartFooterStrong}>
-                  Round {slowestRound.round} · {formatDuration(slowestRound.duration)}
+            </View>
+            <View style={styles.chartCard}>
+              <View style={styles.chartWrap}>
+                {roundStats.map((r) => {
+                  const isCurrent = r.round === currentRound;
+                  let heightPx = BAR_MIN_PX;
+                  if (r.duration != null) {
+                    if (roundsWithDuration.length === 1) {
+                      heightPx = BAR_AREA_HEIGHT;
+                    } else {
+                      const normalized = 1 - (r.duration - minDuration) / durationRange;
+                      heightPx = BAR_MIN_PX + normalized * (BAR_AREA_HEIGHT - BAR_MIN_PX);
+                    }
+                  }
+                  return (
+                    <View key={r.round} style={styles.barColumn}>
+                      <View style={styles.barArea}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            {
+                              height: heightPx,
+                              backgroundColor: isCurrent ? colors.green : colors.border,
+                            },
+                          ]}
+                        />
+                      </View>
+                      <Text style={styles.barLabel}>R{r.round}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={styles.chartFooter}>
+                <Text style={styles.chartFooterText}>
+                  Fastest:{' '}
+                  <Text style={styles.chartFooterStrong}>
+                    Round {fastestRound.round} · {formatDuration(fastestRound.duration)}
+                  </Text>
                 </Text>
-              </Text>
-            )}
-          </View>
-        </View>
+                {slowestRound.round !== fastestRound.round && (
+                  <Text style={styles.chartFooterText}>
+                    Slowest:{' '}
+                    <Text style={styles.chartFooterStrong}>
+                      Round {slowestRound.round} · {formatDuration(slowestRound.duration)}
+                    </Text>
+                  </Text>
+                )}
+              </View>
+            </View>
+          </>
+        </Reveal>
 
         {/* Member reliability */}
         {memberStats.length > 0 && (
-          <>
-            <Text style={[styles.sectionTitle, { marginTop: 22 }]}>Member reliability</Text>
-            <View style={styles.reliabilityCard}>
-              {memberStats.map((m, idx) => (
-                <ReliabilityRow
-                  key={m.id}
-                  rank={idx + 1}
-                  member={m}
-                  isLast={idx === memberStats.length - 1}
-                  colors={colors}
-                  styles={styles}
-                />
-              ))}
-            </View>
-          </>
+          <Reveal index={3}>
+            <>
+              <Text style={[styles.sectionTitle, { marginTop: 22 }]}>Member reliability</Text>
+              <View style={styles.reliabilityCard}>
+                {memberStats.map((m, idx) => (
+                  <ReliabilityRow
+                    key={m.id}
+                    rank={idx + 1}
+                    member={m}
+                    isLast={idx === memberStats.length - 1}
+                    colors={colors}
+                    styles={styles}
+                  />
+                ))}
+              </View>
+            </>
+          </Reveal>
         )}
       </ScrollView>
     </SafeAreaView>

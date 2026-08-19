@@ -15,6 +15,7 @@ import PrimaryButton from '../components/PrimaryButton';
 import SelectSheet from '../components/SelectSheet';
 import { useToast } from '../components/Toast';
 import { DISPUTE_CATEGORIES, categoryLabel } from '../lib/disputes';
+import Reveal from '../components/Reveal';
 
 const BUCKET = 'support-attachments';
 const MAX_EVIDENCE = 4;
@@ -138,67 +139,79 @@ export default function DisputeForm({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <BackButton />
-        <Text style={styles.headerTitle}>Report a problem</Text>
-        <View style={{ width: 39 }} />
-      </View>
+      <Reveal index={0}>
+        <View style={styles.header}>
+          <BackButton />
+          <Text style={styles.headerTitle}>Report a problem</Text>
+          <View style={{ width: 39 }} />
+        </View>
+      </Reveal>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <Text style={styles.intro}>
-          Tell us what went wrong and we'll open a ticket. The more detail you add, the faster we can help.
-        </Text>
+        <Reveal index={1}>
+          <Text style={styles.intro}>
+            Tell us what went wrong and we'll open a ticket. The more detail you add, the faster we can help.
+          </Text>
+        </Reveal>
 
         {/* Category */}
-        <Text style={styles.label}>Category</Text>
-        <Pressable style={styles.selectField} onPress={() => setCatSheet(true)}>
-          <Text style={[styles.selectValue, !category && styles.selectPlaceholder]}>
-            {category ? categoryLabel(category) : 'Choose a category'}
-          </Text>
-          <Feather name="chevron-down" size={18} color={colors.ink3} />
-        </Pressable>
+        <Reveal index={2}>
+          <Text style={styles.label}>Category</Text>
+          <Pressable style={styles.selectField} onPress={() => setCatSheet(true)}>
+            <Text style={[styles.selectValue, !category && styles.selectPlaceholder]}>
+              {category ? categoryLabel(category) : 'Choose a category'}
+            </Text>
+            <Feather name="chevron-down" size={18} color={colors.ink3} />
+          </Pressable>
+        </Reveal>
 
         {/* Optional circle */}
-        <Text style={styles.label}>Related circle <Text style={styles.optional}>(optional)</Text></Text>
-        <Pressable style={styles.selectField} onPress={() => setCircleSheet(true)}>
-          <Text style={[styles.selectValue, !circleId && styles.selectPlaceholder]}>
-            {circleId ? (circleOptions.find((o) => o.value === circleId)?.label || 'Circle') : 'None (general issue)'}
-          </Text>
-          <Feather name="chevron-down" size={18} color={colors.ink3} />
-        </Pressable>
+        <Reveal index={3}>
+          <Text style={styles.label}>Related circle <Text style={styles.optional}>(optional)</Text></Text>
+          <Pressable style={styles.selectField} onPress={() => setCircleSheet(true)}>
+            <Text style={[styles.selectValue, !circleId && styles.selectPlaceholder]}>
+              {circleId ? (circleOptions.find((o) => o.value === circleId)?.label || 'Circle') : 'None (general issue)'}
+            </Text>
+            <Feather name="chevron-down" size={18} color={colors.ink3} />
+          </Pressable>
+        </Reveal>
 
         {/* Description */}
-        <Text style={styles.label}>Describe the issue</Text>
-        <TextInput
-          style={styles.textArea}
-          value={description}
-          onChangeText={(t) => { setDescription(t); if (error) setError(null); }}
-          placeholder="e.g. My payout from Family Savings hasn't arrived…"
-          placeholderTextColor={colors.ink3}
-          multiline
-          textAlignVertical="top"
-        />
+        <Reveal index={4}>
+          <Text style={styles.label}>Describe the issue</Text>
+          <TextInput
+            style={styles.textArea}
+            value={description}
+            onChangeText={(t) => { setDescription(t); if (error) setError(null); }}
+            placeholder="e.g. My payout from Family Savings hasn't arrived…"
+            placeholderTextColor={colors.ink3}
+            multiline
+            textAlignVertical="top"
+          />
+        </Reveal>
 
         {/* Evidence */}
-        <Text style={styles.label}>Attach evidence <Text style={styles.optional}>(optional)</Text></Text>
-        <View style={styles.evidenceRow}>
-          {evidence.map((a, i) => (
-            <View key={i} style={styles.thumbWrap}>
-              <Image source={{ uri: a.uri }} style={styles.thumb} />
-              <Pressable style={styles.thumbRemove} onPress={() => removeEvidence(i)} hitSlop={6}>
-                <Feather name="x" size={12} color="#fff" />
+        <Reveal index={5}>
+          <Text style={styles.label}>Attach evidence <Text style={styles.optional}>(optional)</Text></Text>
+          <View style={styles.evidenceRow}>
+            {evidence.map((a, i) => (
+              <View key={i} style={styles.thumbWrap}>
+                <Image source={{ uri: a.uri }} style={styles.thumb} />
+                <Pressable style={styles.thumbRemove} onPress={() => removeEvidence(i)} hitSlop={6}>
+                  <Feather name="x" size={12} color="#fff" />
+                </Pressable>
+              </View>
+            ))}
+            {evidence.length < MAX_EVIDENCE && (
+              <Pressable style={styles.addTile} onPress={addEvidence}>
+                <Feather name="plus" size={20} color={colors.ink3} />
+                <Text style={styles.addTileText}>Add</Text>
               </Pressable>
-            </View>
-          ))}
-          {evidence.length < MAX_EVIDENCE && (
-            <Pressable style={styles.addTile} onPress={addEvidence}>
-              <Feather name="plus" size={20} color={colors.ink3} />
-              <Text style={styles.addTileText}>Add</Text>
-            </Pressable>
-          )}
-        </View>
+            )}
+          </View>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+        </Reveal>
       </ScrollView>
 
       <View style={styles.footer}>

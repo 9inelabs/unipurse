@@ -12,6 +12,7 @@ import { Feather } from '@expo/vector-icons';
 
 import WizardHeader from '../../components/WizardHeader';
 import PrimaryButton from '../../components/PrimaryButton';
+import Reveal from '../../components/Reveal';
 import { useNewCircle, formatNaira } from './NewCircleContext';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fonts } from '../../theme/fonts';
@@ -46,116 +47,128 @@ export default function ProtectionPolicyScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
       >
         {/* Hero: Protected by the UniPurse Pool */}
-        <LinearGradient
-          colors={isDark ? ['#15231a', colors.surface] : [colors.amberSub, colors.surface]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
-        >
-          <View style={styles.heroHeader}>
-            <View style={styles.heroIcon}>
-              <Feather name="shield" size={20} color={colors.surface} />
+        <Reveal index={0}>
+          <LinearGradient
+            colors={isDark ? ['#15231a', colors.surface] : [colors.amberSub, colors.surface]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.heroCard}
+          >
+            <View style={styles.heroHeader}>
+              <View style={styles.heroIcon}>
+                <Feather name="shield" size={20} color={colors.surface} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.heroTitle}>Protected by the UniPurse Pool</Text>
+                <Text style={styles.heroSubtitle}>Member protection · automatic</Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.heroTitle}>Protected by the UniPurse Pool</Text>
-              <Text style={styles.heroSubtitle}>Member protection · automatic</Text>
-            </View>
-          </View>
-          <Text style={styles.heroBody}>
-            <Text style={styles.heroBodyBold}>
-              {`${insurancePct}% of every contribution`}
+            <Text style={styles.heroBody}>
+              <Text style={styles.heroBodyBold}>
+                {`${insurancePct}% of every contribution`}
+              </Text>
+              {` is held in a shared insurance pool that auto-covers any missed payments. If the cycle ends with no defaults, every member gets their share refunded.`}
             </Text>
-            {` is held in a shared insurance pool that auto-covers any missed payments. If the cycle ends with no defaults, every member gets their share refunded.`}
-          </Text>
-        </LinearGradient>
+          </LinearGradient>
+        </Reveal>
 
         {/* Insurance Rate */}
-        <Text style={styles.sectionLabel}>INSURANCE RATE</Text>
-        <View style={styles.rowCard}>
-          <View style={[styles.rowIcon, { backgroundColor: colors.amber }]}>
-            <Feather name="lock" size={14} color={colors.surface} />
+        <Reveal index={1}>
+          <Text style={styles.sectionLabel}>INSURANCE RATE</Text>
+          <View style={styles.rowCard}>
+            <View style={[styles.rowIcon, { backgroundColor: colors.amber }]}>
+              <Feather name="lock" size={14} color={colors.surface} />
+            </View>
+            <Text style={styles.rowText}>
+              <Text style={styles.rowTextBold}>{`${insurancePct}%`}</Text>
+              {` of every contribution · ${formatNaira(calc.insuranceCut)} per member per ${periodWord}`}
+            </Text>
           </View>
-          <Text style={styles.rowText}>
-            <Text style={styles.rowTextBold}>{`${insurancePct}%`}</Text>
-            {` of every contribution · ${formatNaira(calc.insuranceCut)} per member per ${periodWord}`}
-          </Text>
-        </View>
+        </Reveal>
 
         {/* Default Recovery */}
-        <Text style={styles.sectionLabel}>DEFAULT RECOVERY (ALWAYS ON)</Text>
-        <View style={{ gap: 5 }}>
-          {RECOVERY_STEPS.map((step) => (
-            <View key={step} style={styles.rowCard}>
-              <View style={[styles.rowIcon, { backgroundColor: colors.green }]}>
-                <Feather name="check" size={14} color={colors.onGreen} />
+        <Reveal index={2}>
+          <Text style={styles.sectionLabel}>DEFAULT RECOVERY (ALWAYS ON)</Text>
+          <View style={{ gap: 5 }}>
+            {RECOVERY_STEPS.map((step) => (
+              <View key={step} style={styles.rowCard}>
+                <View style={[styles.rowIcon, { backgroundColor: colors.green }]}>
+                  <Feather name="check" size={14} color={colors.onGreen} />
+                </View>
+                <Text style={styles.rowText}>{step}</Text>
               </View>
-              <Text style={styles.rowText}>{step}</Text>
-            </View>
-          ))}
-        </View>
+            ))}
+          </View>
+        </Reveal>
 
         {/* UCR card */}
-        <View style={styles.ucrCard}>
-          <View style={styles.ucrHeader}>
-            <View style={styles.ucrIcon}>
-              <Feather name="briefcase" size={18} color={colors.surface} />
+        <Reveal index={3}>
+          <View style={styles.ucrCard}>
+            <View style={styles.ucrHeader}>
+              <View style={styles.ucrIcon}>
+                <Feather name="briefcase" size={18} color={colors.surface} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={styles.ucrTitleRow}>
+                  <Text style={styles.ucrTitle}>And if the pool isn't enough</Text>
+                  <View style={styles.ucrBadge}>
+                    <Text style={styles.ucrBadgeText}>UCR</Text>
+                  </View>
+                </View>
+                <Text style={styles.ucrBody}>
+                  The UniPurse Central Reserve covers any shortfall. Funded by UniPurse alone, never
+                  from members' contributions.
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              onPress={() => {
+                // TODO: navigate to UCR explainer screen (89 · UCR protection explainer)
+              }}
+              activeOpacity={0.7}
+              style={styles.ucrLink}
+            >
+              <Text style={styles.ucrLinkText}>Learn how the UCR works</Text>
+              <Feather name="chevron-right" size={12} color={colors.blueD} />
+            </TouchableOpacity>
+          </View>
+        </Reveal>
+
+        {/* Locked terms notice */}
+        <Reveal index={4}>
+          <View style={styles.noticeCard}>
+            <View style={{ marginTop: 2 }}>
+              <Feather name="info" size={16} color={colors.blueD} />
             </View>
             <View style={{ flex: 1 }}>
-              <View style={styles.ucrTitleRow}>
-                <Text style={styles.ucrTitle}>And if the pool isn't enough</Text>
-                <View style={styles.ucrBadge}>
-                  <Text style={styles.ucrBadgeText}>UCR</Text>
-                </View>
-              </View>
-              <Text style={styles.ucrBody}>
-                The UniPurse Central Reserve covers any shortfall. Funded by UniPurse alone, never
-                from members' contributions.
+              <Text style={styles.noticeTitle}>
+                Heads up — circle terms are locked once you create
+              </Text>
+              <Text style={styles.noticeBody}>
+                To keep things fair for every member, the details you've set — contribution amount,
+                frequency, schedule, payout order, member count, and insurance rate{' '}
+                <Text style={styles.noticeBold}>cannot</Text> be edited once the circle is created.
+                They stay fixed until the full cycle is completed. You can still manage your circle
+                day to day: send reminders, assign payout slots, and disburse payouts. Only the core
+                terms are locked.
+              </Text>
+              <Text style={styles.noticeBody}>
+                Please review everything carefully before continuing. As the circle leader, you're
+                responsible for member eligibility.{' '}
+                <Text style={styles.noticeBold}>Only invite people you trust.</Text>
               </Text>
             </View>
           </View>
-          <TouchableOpacity
-            onPress={() => {
-              // TODO: navigate to UCR explainer screen (89 · UCR protection explainer)
-            }}
-            activeOpacity={0.7}
-            style={styles.ucrLink}
-          >
-            <Text style={styles.ucrLinkText}>Learn how the UCR works</Text>
-            <Feather name="chevron-right" size={12} color={colors.blueD} />
-          </TouchableOpacity>
-        </View>
+        </Reveal>
 
-        {/* Locked terms notice */}
-        <View style={styles.noticeCard}>
-          <View style={{ marginTop: 2 }}>
-            <Feather name="info" size={16} color={colors.blueD} />
+        <Reveal index={5}>
+          <View style={styles.cta}>
+            <PrimaryButton
+              label="Continue"
+              onPress={() => navigation.navigate('InviteMembers')}
+            />
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.noticeTitle}>
-              Heads up — circle terms are locked once you create
-            </Text>
-            <Text style={styles.noticeBody}>
-              To keep things fair for every member, the details you've set — contribution amount,
-              frequency, schedule, payout order, member count, and insurance rate{' '}
-              <Text style={styles.noticeBold}>cannot</Text> be edited once the circle is created.
-              They stay fixed until the full cycle is completed. You can still manage your circle
-              day to day: send reminders, assign payout slots, and disburse payouts. Only the core
-              terms are locked.
-            </Text>
-            <Text style={styles.noticeBody}>
-              Please review everything carefully before continuing. As the circle leader, you're
-              responsible for member eligibility.{' '}
-              <Text style={styles.noticeBold}>Only invite people you trust.</Text>
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.cta}>
-          <PrimaryButton
-            label="Continue"
-            onPress={() => navigation.navigate('InviteMembers')}
-          />
-        </View>
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

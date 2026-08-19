@@ -11,6 +11,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -289,57 +290,69 @@ export default function AssignPayoutOrder({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <Header
-        onBack={() => navigation.goBack()}
-        onRandomise={showRandomise ? handleRandomise : null}
-        colors={colors}
-        styles={styles}
-      />
+      <Reveal index={0}>
+        <Header
+          onBack={() => navigation.goBack()}
+          onRandomise={showRandomise ? handleRandomise : null}
+          colors={colors}
+          styles={styles}
+        />
+      </Reveal>
 
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
-        <InfoBanner status={circle.status} colors={colors} styles={styles} />
+        <Reveal index={1}>
+          <InfoBanner status={circle.status} colors={colors} styles={styles} />
+        </Reveal>
 
         {lockedSlots.length > 0 && (
-          <View style={styles.lockedSection}>
-            {lockedSlots.map(slot => (
-              <LockedRow key={slot.id} slot={slot} colors={colors} styles={styles} />
-            ))}
-          </View>
+          <Reveal index={2}>
+            <View style={styles.lockedSection}>
+              {lockedSlots.map(slot => (
+                <LockedRow key={slot.id} slot={slot} colors={colors} styles={styles} />
+              ))}
+            </View>
+          </Reveal>
         )}
 
-        <View style={{ gap: 8 }}>
-          {draggableSlots.map((item, idx) => (
-            <ReorderRow
-              key={item.id}
-              item={item}
-              slotNumber={staticSize + 1 + idx}
-              isFirst={idx === 0}
-              isLast={idx === draggableSlots.length - 1}
-              onMoveUp={() => moveSlot(idx, -1)}
-              onMoveDown={() => moveSlot(idx, 1)}
-              colors={colors}
-              styles={styles}
-            />
-          ))}
-        </View>
+        <Reveal index={3}>
+          <View style={{ gap: 8 }}>
+            {draggableSlots.map((item, idx) => (
+              <ReorderRow
+                key={item.id}
+                item={item}
+                slotNumber={staticSize + 1 + idx}
+                isFirst={idx === 0}
+                isLast={idx === draggableSlots.length - 1}
+                onMoveUp={() => moveSlot(idx, -1)}
+                onMoveDown={() => moveSlot(idx, 1)}
+                colors={colors}
+                styles={styles}
+              />
+            ))}
+          </View>
+        </Reveal>
 
         {canAutoAssign && (
-          <Pressable
-            onPress={handleAutoAssign}
-            style={({ pressed }) => [styles.autoAssignBtn, pressed && { opacity: 0.85 }]}
-          >
-            <Feather name="shuffle" size={16} color={colors.ink} />
-            <Text style={styles.autoAssignBtnText}>Auto-assign remaining slots</Text>
-          </Pressable>
+          <Reveal index={4}>
+            <Pressable
+              onPress={handleAutoAssign}
+              style={({ pressed }) => [styles.autoAssignBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Feather name="shuffle" size={16} color={colors.ink} />
+              <Text style={styles.autoAssignBtnText}>Auto-assign remaining slots</Text>
+            </Pressable>
+          </Reveal>
         )}
 
         {unassignedMembers.length > 0 && !canAutoAssign && (
-          <Text style={styles.unassignedNote}>
-            {unassignedMembers.length} unassigned member{unassignedMembers.length === 1 ? '' : 's'} waiting for an open slot
-          </Text>
+          <Reveal index={4}>
+            <Text style={styles.unassignedNote}>
+              {unassignedMembers.length} unassigned member{unassignedMembers.length === 1 ? '' : 's'} waiting for an open slot
+            </Text>
+          </Reveal>
         )}
       </ScrollView>
 

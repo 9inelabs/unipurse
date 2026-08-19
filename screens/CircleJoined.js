@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import PrimaryButton from '../components/PrimaryButton';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 function formatNaira(n) {
   return Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
@@ -34,56 +35,66 @@ export default function CircleJoined({ navigation, route }) {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.content}>
         {/* Celebratory icon */}
-        <LinearGradient
-          colors={['#74ff5e', '#1fbf75']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.iconCircle}
-        >
-          <Feather name="check" size={48} color="#fff" />
-        </LinearGradient>
+        <Reveal index={0}>
+          <LinearGradient
+            colors={['#74ff5e', '#1fbf75']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.iconCircle}
+          >
+            <Feather name="check" size={48} color="#fff" />
+          </LinearGradient>
+        </Reveal>
 
         {/* Title + subtitle */}
-        <Text style={styles.title}>You're all set!</Text>
-        <Text style={styles.subtitle}>
-          Welcome to{' '}
-          <Text style={styles.subtitleBold}>{circleName || 'your new circle'}</Text>
-        </Text>
+        <Reveal index={1}>
+          <>
+            <Text style={styles.title}>You're all set!</Text>
+            <Text style={styles.subtitle}>
+              Welcome to{' '}
+              <Text style={styles.subtitleBold}>{circleName || 'your new circle'}</Text>
+            </Text>
+          </>
+        </Reveal>
 
         {/* Stats card */}
         {(yourSlot != null || payoutAmount != null) && (
-          <View style={styles.statsCard}>
-            {yourSlot != null && (
-              <View style={styles.statRow}>
-                <Text style={styles.statLabel}>YOUR SLOT</Text>
-                <Text style={styles.statValue}>#{yourSlot}</Text>
-              </View>
-            )}
-            {payoutAmount != null && (
-              <View
-                style={[
-                  styles.statRow,
-                  yourSlot != null && styles.statRowDivider,
-                ]}
-              >
-                <Text style={styles.statLabel}>EXPECTED PAYOUT</Text>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={styles.statValueGreen}>
-                    ₦{formatNaira(payoutAmount)}
-                  </Text>
-                  {payoutDate ? (
-                    <Text style={styles.statDate}>{payoutDate}</Text>
-                  ) : null}
+          <Reveal index={2}>
+            <View style={styles.statsCard}>
+              {yourSlot != null && (
+                <View style={styles.statRow}>
+                  <Text style={styles.statLabel}>YOUR SLOT</Text>
+                  <Text style={styles.statValue}>#{yourSlot}</Text>
                 </View>
-              </View>
-            )}
-          </View>
+              )}
+              {payoutAmount != null && (
+                <View
+                  style={[
+                    styles.statRow,
+                    yourSlot != null && styles.statRowDivider,
+                  ]}
+                >
+                  <Text style={styles.statLabel}>EXPECTED PAYOUT</Text>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.statValueGreen}>
+                      ₦{formatNaira(payoutAmount)}
+                    </Text>
+                    {payoutDate ? (
+                      <Text style={styles.statDate}>{payoutDate}</Text>
+                    ) : null}
+                  </View>
+                </View>
+              )}
+            </View>
+          </Reveal>
         )}
 
         {/* Reassurance line */}
-        <Text style={styles.reassurance}>
-          We'll remind you before each contribution is due.
-        </Text>
+        <Reveal index={3}>
+          <Text style={styles.reassurance}>
+            We'll remind you before each contribution is due.
+          </Text>
+        </Reveal>
       </View>
 
       {/* Button at bottom */}

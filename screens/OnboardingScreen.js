@@ -6,6 +6,7 @@ import LottieView from 'lottie-react-native';
 
 import { lightColors } from '../theme/palettes';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 export default function Onboarding({ navigation }) {
   // Onboarding is intentionally LIGHT-ONLY — never themed to dark.
@@ -27,22 +28,26 @@ export default function Onboarding({ navigation }) {
       <StatusBar style="dark" />
       <View style={styles.content}>
         {/* Animated hero */}
-        <View style={styles.heroWrap}>
-          <LottieView
-            ref={animationRef}
-            source={require('../assets/onboarding-hero.json')}
-            autoPlay
-            loop
-            resizeMode="contain"
-            style={styles.lottie}
-          />
-        </View>
+        <Reveal index={0}>
+          <View style={styles.heroWrap}>
+            <LottieView
+              ref={animationRef}
+              source={require('../assets/onboarding-hero.json')}
+              autoPlay
+              loop
+              resizeMode="contain"
+              style={styles.lottie}
+            />
+          </View>
+        </Reveal>
 
         {/* Copy */}
-        <Text style={styles.title}>Run your Ajo with{'\n'}zero drama</Text>
-        <Text style={styles.subtitle}>
-          Create or join a savings group. Contributions are automatic. Payouts are guaranteed.
-        </Text>
+        <Reveal index={1}>
+          <Text style={styles.title}>Run your Ajo with{'\n'}zero drama</Text>
+          <Text style={styles.subtitle}>
+            Create or join a savings group. Contributions are automatic. Payouts are guaranteed.
+          </Text>
+        </Reveal>
 
         <View style={{ flex: 1 }} />
 

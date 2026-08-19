@@ -7,6 +7,7 @@ import { Feather } from '@expo/vector-icons';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 function nairaPlain(n) {
   return Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
@@ -41,49 +42,57 @@ export default function InsuranceRestored({ navigation, route }) {
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
-        <View style={styles.heroIcon}>
-          <Feather name="shield" size={30} color={colors.onGreen} />
-        </View>
-        <Text style={styles.title}>Insurance pool restored</Text>
-        <Text style={styles.subtitle}>
-          Good news — <Text style={styles.subtitleBold}>{memberName || 'A member'}</Text> repaid the contribution that insurance had covered. Your circle's pool is topped back up.
-        </Text>
-
-        <View style={styles.card}>
-          <Row label="Recovered from member" value={`₦${nairaPlain(recovered)}`} styles={styles} />
-          <Row label="Returned to insurance pool" value={`₦${nairaPlain(recovered)}`} styles={styles} />
-          <Row label="Recovery fee · kept by UniPurse" value={`₦${nairaPlain(fee)}`} styles={styles} />
-          <View style={styles.balanceRow}>
-            <Text style={styles.balanceLabel}>Pool balance now</Text>
-            <Text style={styles.balanceValue}>
-              {poolBalance != null ? `₦${nairaPlain(poolBalance)}` : '—'}
-            </Text>
+        <Reveal index={0}>
+          <View style={styles.heroIcon}>
+            <Feather name="shield" size={30} color={colors.onGreen} />
           </View>
-        </View>
-
-        <Text style={styles.sectionTitle}>What this means</Text>
-        <View style={styles.meaningGreen}>
-          <View style={styles.meaningIcon}><Feather name="shield" size={14} color={colors.posText} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.meaningTitle}>Your cover is full again</Text>
-            <Text style={styles.meaningBody}>
-              The pool is back to full strength to protect every member for the rest of this cycle.
-            </Text>
-          </View>
-        </View>
-        <View style={styles.meaningBlue}>
-          <Feather name="info" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
-          <Text style={styles.meaningBlueText}>
-            The recovery fee covers the cost of retrieving the funds — it is not taken from your contributions.
+          <Text style={styles.title}>Insurance pool restored</Text>
+          <Text style={styles.subtitle}>
+            Good news — <Text style={styles.subtitleBold}>{memberName || 'A member'}</Text> repaid the contribution that insurance had covered. Your circle's pool is topped back up.
           </Text>
-        </View>
+        </Reveal>
 
-        <Pressable onPress={viewPool} style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}>
-          <Text style={styles.primaryBtnText}>View insurance pool</Text>
-        </Pressable>
-        <Pressable onPress={() => navigation.goBack()} style={styles.linkBtn}>
-          <Text style={styles.linkBtnText}>Dismiss</Text>
-        </Pressable>
+        <Reveal index={1}>
+          <View style={styles.card}>
+            <Row label="Recovered from member" value={`₦${nairaPlain(recovered)}`} styles={styles} />
+            <Row label="Returned to insurance pool" value={`₦${nairaPlain(recovered)}`} styles={styles} />
+            <Row label="Recovery fee · kept by UniPurse" value={`₦${nairaPlain(fee)}`} styles={styles} />
+            <View style={styles.balanceRow}>
+              <Text style={styles.balanceLabel}>Pool balance now</Text>
+              <Text style={styles.balanceValue}>
+                {poolBalance != null ? `₦${nairaPlain(poolBalance)}` : '—'}
+              </Text>
+            </View>
+          </View>
+        </Reveal>
+
+        <Reveal index={2}>
+          <Text style={styles.sectionTitle}>What this means</Text>
+          <View style={styles.meaningGreen}>
+            <View style={styles.meaningIcon}><Feather name="shield" size={14} color={colors.posText} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.meaningTitle}>Your cover is full again</Text>
+              <Text style={styles.meaningBody}>
+                The pool is back to full strength to protect every member for the rest of this cycle.
+              </Text>
+            </View>
+          </View>
+          <View style={styles.meaningBlue}>
+            <Feather name="info" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
+            <Text style={styles.meaningBlueText}>
+              The recovery fee covers the cost of retrieving the funds — it is not taken from your contributions.
+            </Text>
+          </View>
+        </Reveal>
+
+        <Reveal index={3}>
+          <Pressable onPress={viewPool} style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}>
+            <Text style={styles.primaryBtnText}>View insurance pool</Text>
+          </Pressable>
+          <Pressable onPress={() => navigation.goBack()} style={styles.linkBtn}>
+            <Text style={styles.linkBtnText}>Dismiss</Text>
+          </Pressable>
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

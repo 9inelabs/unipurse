@@ -12,6 +12,7 @@ import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import { useProfile } from '../lib/useProfile';
 import { useToast } from '../components/Toast';
+import Reveal from '../components/Reveal';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -258,96 +259,104 @@ export default function TrustScoreDetail({ navigation }) {
         showsVerticalScrollIndicator={false}
       >
         {/* Hero ring */}
-        <View style={styles.heroBlock}>
-          <ScoreRing score={score} colors={colors} styles={styles} />
-          {lastUpdated ? (
-            <Text style={styles.lastUpdated}>Last updated {lastUpdated}</Text>
-          ) : null}
-        </View>
+        <Reveal index={0}>
+          <View style={styles.heroBlock}>
+            <ScoreRing score={score} colors={colors} styles={styles} />
+            {lastUpdated ? (
+              <Text style={styles.lastUpdated}>Last updated {lastUpdated}</Text>
+            ) : null}
+          </View>
+        </Reveal>
 
         {/* Score breakdown */}
-        <Text style={styles.sectionHeading}>Score breakdown</Text>
-        <View style={styles.breakdownCard}>
-          {breakdownLoading ? (
-            <ActivityIndicator color={colors.green} style={{ paddingVertical: 18 }} />
-          ) : (
-            <>
-              <BreakdownRow
-                label="On-time payments"
-                displayValue={breakdown.onTimePct == null ? '—' : `${breakdown.onTimePct}%`}
-                fillPct={onTimeFill}
-                styles={styles}
-              />
-              <BreakdownRow
-                label="Cycles completed"
-                displayValue={String(breakdown.cyclesDone)}
-                fillPct={cyclesFill}
-                styles={styles}
-              />
-              <BreakdownRow
-                label="Circles led"
-                displayValue={String(breakdown.circlesLed)}
-                fillPct={ledFill}
-                color="#3b82f6"
-                styles={styles}
-              />
-              <BreakdownRow
-                label="Disputes"
-                displayValue={String(breakdown.disputes)}
-                fillPct={disputesFill}
-                styles={styles}
-              />
-              <BreakdownRow
-                label="Tenure"
-                displayValue={`${breakdown.tenureMonths} month${breakdown.tenureMonths === 1 ? '' : 's'}`}
-                fillPct={tenureFill}
-                styles={styles}
-              />
-            </>
-          )}
-        </View>
+        <Reveal index={1}>
+          <Text style={styles.sectionHeading}>Score breakdown</Text>
+          <View style={styles.breakdownCard}>
+            {breakdownLoading ? (
+              <ActivityIndicator color={colors.green} style={{ paddingVertical: 18 }} />
+            ) : (
+              <>
+                <BreakdownRow
+                  label="On-time payments"
+                  displayValue={breakdown.onTimePct == null ? '—' : `${breakdown.onTimePct}%`}
+                  fillPct={onTimeFill}
+                  styles={styles}
+                />
+                <BreakdownRow
+                  label="Cycles completed"
+                  displayValue={String(breakdown.cyclesDone)}
+                  fillPct={cyclesFill}
+                  styles={styles}
+                />
+                <BreakdownRow
+                  label="Circles led"
+                  displayValue={String(breakdown.circlesLed)}
+                  fillPct={ledFill}
+                  color="#3b82f6"
+                  styles={styles}
+                />
+                <BreakdownRow
+                  label="Disputes"
+                  displayValue={String(breakdown.disputes)}
+                  fillPct={disputesFill}
+                  styles={styles}
+                />
+                <BreakdownRow
+                  label="Tenure"
+                  displayValue={`${breakdown.tenureMonths} month${breakdown.tenureMonths === 1 ? '' : 's'}`}
+                  fillPct={tenureFill}
+                  styles={styles}
+                />
+              </>
+            )}
+          </View>
+        </Reveal>
 
         {/* Benefits */}
-        <Text style={styles.sectionHeading}>Benefits</Text>
-        <View style={styles.benefitsCard}>
-          {BENEFITS.map((b, i) => {
-            const unlocked = score >= b.threshold;
-            const isLast = i === BENEFITS.length - 1;
-            return (
-              <View
-                key={b.label}
-                style={[styles.benefitRow, !isLast && styles.benefitRowBorder]}
-              >
-                <View style={[
-                  styles.benefitIcon,
-                  unlocked ? styles.benefitIconUnlocked : styles.benefitIconLocked,
-                ]}>
-                  {unlocked ? (
-                    <Feather name="check" size={14} color="#fff" />
-                  ) : (
-                    <Feather name="lock" size={12} color={colors.ink3} />
-                  )}
+        <Reveal index={2}>
+          <Text style={styles.sectionHeading}>Benefits</Text>
+          <View style={styles.benefitsCard}>
+            {BENEFITS.map((b, i) => {
+              const unlocked = score >= b.threshold;
+              const isLast = i === BENEFITS.length - 1;
+              return (
+                <View
+                  key={b.label}
+                  style={[styles.benefitRow, !isLast && styles.benefitRowBorder]}
+                >
+                  <View style={[
+                    styles.benefitIcon,
+                    unlocked ? styles.benefitIconUnlocked : styles.benefitIconLocked,
+                  ]}>
+                    {unlocked ? (
+                      <Feather name="check" size={14} color="#fff" />
+                    ) : (
+                      <Feather name="lock" size={12} color={colors.ink3} />
+                    )}
+                  </View>
+                  <Text style={[
+                    styles.benefitLabel,
+                    !unlocked && { color: colors.ink3 },
+                  ]}>
+                    {b.label}
+                  </Text>
+                  <Text style={styles.benefitThreshold}>{b.threshold}+</Text>
                 </View>
-                <Text style={[
-                  styles.benefitLabel,
-                  !unlocked && { color: colors.ink3 },
-                ]}>
-                  {b.label}
-                </Text>
-                <Text style={styles.benefitThreshold}>{b.threshold}+</Text>
-              </View>
-            );
-          })}
-        </View>
+              );
+            })}
+          </View>
+        </Reveal>
 
         {/* Export */}
-        <Pressable
-          onPress={handleExport}
-          style={({ pressed }) => [styles.exportBtn, pressed && { opacity: 0.85 }]}
-        >
-          <Feather name="download" size={16} color={colors.ink} />
-          <Text style={styles.exportText}>Email me my report</Text>
-        </Pressable>
+        <Reveal index={3}>
+          <Pressable
+            onPress={handleExport}
+            style={({ pressed }) => [styles.exportBtn, pressed && { opacity: 0.85 }]}
+          >
+            <Feather name="download" size={16} color={colors.ink} />
+            <Text style={styles.exportText}>Email me my report</Text>
+          </Pressable>
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

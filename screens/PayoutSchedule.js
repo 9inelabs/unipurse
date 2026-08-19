@@ -16,6 +16,7 @@ import { supabase } from '../lib/supabase';
 import { intervalDays, MS_PER_DAY } from '../lib/cycleMath';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 const SERVICE_FEE_RATE = 0.02;
 
@@ -211,30 +212,34 @@ export default function PayoutSchedule({ navigation, route }) {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {rounds.map((r) => (
-          <ScheduleRow
-            key={r.round}
-            round={r.round}
-            recipient={r.recipient}
-            status={r.status}
-            dateLabel={r.dateLabel}
-            dateIso={r.dateIso}
-            amount={netPayoutPerRound}
-            isViewer={r.recipient?.user_id === viewerId}
-            colors={colors}
-            styles={styles}
-          />
-        ))}
+        <Reveal index={0} style={{ gap: 10 }}>
+          {rounds.map((r) => (
+            <ScheduleRow
+              key={r.round}
+              round={r.round}
+              recipient={r.recipient}
+              status={r.status}
+              dateLabel={r.dateLabel}
+              dateIso={r.dateIso}
+              amount={netPayoutPerRound}
+              isViewer={r.recipient?.user_id === viewerId}
+              colors={colors}
+              styles={styles}
+            />
+          ))}
+        </Reveal>
 
-        <View style={styles.bonusCard}>
-          <View style={styles.bonusIcon}>
-            <Feather name="shield" size={14} color={colors.blue} />
+        <Reveal index={1}>
+          <View style={styles.bonusCard}>
+            <View style={styles.bonusIcon}>
+              <Feather name="shield" size={14} color={colors.blue} />
+            </View>
+            <Text style={styles.bonusText}>
+              <Text style={styles.bonusBold}>Clean cycle bonus:</Text>{' '}
+              If all {memberLimit} rounds complete without defaults, each member receives the insurance refund
+            </Text>
           </View>
-          <Text style={styles.bonusText}>
-            <Text style={styles.bonusBold}>Clean cycle bonus:</Text>{' '}
-            If all {memberLimit} rounds complete without defaults, each member receives the insurance refund
-          </Text>
-        </View>
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

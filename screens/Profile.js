@@ -17,6 +17,7 @@ import { useToast } from '../components/Toast';
 import AvatarActionSheet from '../components/AvatarActionSheet';
 import PremiumConfirmModal from '../components/PremiumConfirmModal';
 import { getTierInfo } from '../lib/tier';
+import Reveal from '../components/Reveal';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -353,80 +354,90 @@ export default function Profile() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.profileBlock}>
-          <View style={styles.avatarWrap}>
-            {hasPhoto ? (
-              <Image source={{ uri: profile.profile_photo_url }} style={styles.avatar} />
-            ) : (
-              <LinearGradient
-                colors={['#74ff5e', '#5fe048']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.avatar}
+        <Reveal index={0}>
+          <View style={styles.profileBlock}>
+            <View style={styles.avatarWrap}>
+              {hasPhoto ? (
+                <Image source={{ uri: profile.profile_photo_url }} style={styles.avatar} />
+              ) : (
+                <LinearGradient
+                  colors={['#74ff5e', '#5fe048']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.avatar}
+                >
+                  <Text style={styles.avatarText}>{initials}</Text>
+                </LinearGradient>
+              )}
+              {avatarBusy && (
+                <View style={styles.avatarBusyOverlay}>
+                  <ActivityIndicator color="#fff" />
+                </View>
+              )}
+              <Pressable
+                style={styles.avatarEditBadge}
+                onPress={() => setSheetVisible(true)}
+                hitSlop={8}
               >
-                <Text style={styles.avatarText}>{initials}</Text>
-              </LinearGradient>
-            )}
-            {avatarBusy && (
-              <View style={styles.avatarBusyOverlay}>
-                <ActivityIndicator color="#fff" />
-              </View>
-            )}
-            <Pressable
-              style={styles.avatarEditBadge}
-              onPress={() => setSheetVisible(true)}
-              hitSlop={8}
-            >
-              <Feather name="edit-2" size={11} color={colors.onGreen} />
-            </Pressable>
-          </View>
+                <Feather name="edit-2" size={11} color={colors.onGreen} />
+              </Pressable>
+            </View>
 
-          <Text style={styles.userName}>{fullName}</Text>
-          <Text style={styles.userPhone}>{phoneMasked}</Text>
+            <Text style={styles.userName}>{fullName}</Text>
+            <Text style={styles.userPhone}>{phoneMasked}</Text>
 
-          <View style={styles.badgeRow}>
-            <View style={[
-              styles.tierBadge,
-              tierBadgeTone === 'amber' && styles.tierBadgeAmber,
-            ]}>
-              <Feather
-                name="shield"
-                size={10}
-                color={tierBadgeTone === 'green' ? colors.greenD : colors.amberD}
-              />
-              <Text style={[
-                styles.tierBadgeText,
-                tierBadgeTone === 'amber' && { color: colors.amberD },
+            <View style={styles.badgeRow}>
+              <View style={[
+                styles.tierBadge,
+                tierBadgeTone === 'amber' && styles.tierBadgeAmber,
               ]}>
-                {tierLabel}
-              </Text>
-            </View>
-            <View style={styles.trustBadge}>
-              <Feather name="star" size={10} color={colors.amberD} />
-              <Text style={styles.trustBadgeText}>{trustScore} · {trustLabel}</Text>
+                <Feather
+                  name="shield"
+                  size={10}
+                  color={tierBadgeTone === 'green' ? colors.greenD : colors.amberD}
+                />
+                <Text style={[
+                  styles.tierBadgeText,
+                  tierBadgeTone === 'amber' && { color: colors.amberD },
+                ]}>
+                  {tierLabel}
+                </Text>
+              </View>
+              <View style={styles.trustBadge}>
+                <Feather name="star" size={10} color={colors.amberD} />
+                <Text style={styles.trustBadgeText}>{trustScore} · {trustLabel}</Text>
+              </View>
             </View>
           </View>
-        </View>
+        </Reveal>
 
-        <View style={styles.statsRow}>
-          <StatCard value={statsLoading ? '—' : String(stats.circles)} label="CIRCLES" />
-          <StatCard value={statsLoading ? '—' : String(stats.cyclesDone)} label="CYCLES DONE" />
-          <StatCard value={statsLoading ? '—' : formatNairaK(stats.totalSaved)} label="TOTAL SAVED" />
-        </View>
+        <Reveal index={1}>
+          <View style={styles.statsRow}>
+            <StatCard value={statsLoading ? '—' : String(stats.circles)} label="CIRCLES" />
+            <StatCard value={statsLoading ? '—' : String(stats.cyclesDone)} label="CYCLES DONE" />
+            <StatCard value={statsLoading ? '—' : formatNairaK(stats.totalSaved)} label="TOTAL SAVED" />
+          </View>
+        </Reveal>
 
-        <ThemeModeSelector />
+        <Reveal index={2}>
+          <ThemeModeSelector />
+        </Reveal>
 
-        {sections.map((section) => (
-          <SettingsSection key={section.title} section={section} />
+        {sections.map((section, i) => (
+          <Reveal key={section.title} index={3 + i}>
+            <SettingsSection section={section} />
+          </Reveal>
         ))}
 
-        <Pressable
-          style={({ pressed }) => [styles.signOutBtn, pressed && { opacity: 0.7 }]}
-          onPress={() => setSignOutVisible(true)}
-        >
-          <Feather name="log-out" size={16} color={colors.red} />
-          <Text style={styles.signOutText}>Sign out</Text>
-        </Pressable>
+        <Reveal index={3 + sections.length}>
+          <Pressable
+            style={({ pressed }) => [styles.signOutBtn, pressed && { opacity: 0.7 }]}
+            onPress={() => setSignOutVisible(true)}
+          >
+            <Feather name="log-out" size={16} color={colors.red} />
+            <Text style={styles.signOutText}>Sign out</Text>
+          </Pressable>
+        </Reveal>
       </ScrollView>
 
       {/* Avatar action sheet */}

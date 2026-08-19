@@ -6,6 +6,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { supabase } from '../lib/supabase';
+import Reveal from '../components/Reveal';
 
 import NinIcon from '../assets/nin-icon.svg';
 
@@ -73,74 +74,88 @@ export default function NinScreen({ navigation }) {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
 
-      <View style={styles.topBar}>
-        <View style={styles.topLeft}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backButton}
-            hitSlop={8}
-          >
-            <Text style={styles.backArrow}>‹</Text>
-          </TouchableOpacity>
-          <View style={styles.optionalPill}>
-            <Text style={styles.optionalText}>OPTIONAL</Text>
+      <Reveal index={0}>
+        <View style={styles.topBar}>
+          <View style={styles.topLeft}>
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              style={styles.backButton}
+              hitSlop={8}
+            >
+              <Text style={styles.backArrow}>‹</Text>
+            </TouchableOpacity>
+            <View style={styles.optionalPill}>
+              <Text style={styles.optionalText}>OPTIONAL</Text>
+            </View>
+          </View>
+          <Text style={styles.stepText}>STEP 3 OF 5</Text>
+        </View>
+      </Reveal>
+
+      <Reveal index={1}>
+        <View style={styles.progressRow}>
+          <View style={styles.stepPill}>
+            <Text style={styles.stepPillText}>03</Text>
+          </View>
+          <View style={styles.progressBarBg}>
+            <View style={styles.progressBarFill} />
           </View>
         </View>
-        <Text style={styles.stepText}>STEP 3 OF 5</Text>
-      </View>
+      </Reveal>
 
-      <View style={styles.progressRow}>
-        <View style={styles.stepPill}>
-          <Text style={styles.stepPillText}>03</Text>
+      <Reveal index={2}>
+        <View style={styles.heroWrap}>
+          <NinIcon width={200} height={140} />
         </View>
-        <View style={styles.progressBarBg}>
-          <View style={styles.progressBarFill} />
+      </Reveal>
+
+      <Reveal index={3}>
+        <Text style={styles.headline}>Add your NIN</Text>
+        <Text style={styles.subtext}>
+          Your National Identification Number helps us keep everyone in{' '}
+          <Text style={styles.brandText}>UniPurse</Text>
+          {' '}community safe.
+        </Text>
+      </Reveal>
+
+      <Reveal index={4}>
+        <View style={styles.labelRow}>
+          <Text style={styles.label}>National Identification Number</Text>
+          <Text style={styles.counter}>{counter}</Text>
         </View>
-      </View>
 
-      <View style={styles.heroWrap}>
-        <NinIcon width={200} height={140} />
-      </View>
-
-      <Text style={styles.headline}>Add your NIN</Text>
-      <Text style={styles.subtext}>
-        Your National Identification Number helps us keep everyone in{' '}
-        <Text style={styles.brandText}>UniPurse</Text>
-        {' '}community safe.
-      </Text>
-
-      <View style={styles.labelRow}>
-        <Text style={styles.label}>National Identification Number</Text>
-        <Text style={styles.counter}>{counter}</Text>
-      </View>
-
-      <TextInput
-        style={[styles.input, isValid && styles.inputFocused]}
-        value={displayValue}
-        onChangeText={handleNinChange}
-        placeholder="1 2 3   4 5 6   7 8 9 0   1"
-        placeholderTextColor={colors.ink3}
-        keyboardType="number-pad"
-        maxLength={17}
-        editable={!isLoading}
-      />
+        <TextInput
+          style={[styles.input, isValid && styles.inputFocused]}
+          value={displayValue}
+          onChangeText={handleNinChange}
+          placeholder="1 2 3   4 5 6   7 8 9 0   1"
+          placeholderTextColor={colors.ink3}
+          keyboardType="number-pad"
+          maxLength={17}
+          editable={!isLoading}
+        />
+      </Reveal>
 
       {error && <Text style={styles.errorText}>{error}</Text>}
 
-      <View style={styles.infoCard}>
-        <Text style={styles.infoIcon}>ⓘ</Text>
-        <Text style={styles.infoText}>
-          Skipping this step limits circle creation and payouts above{' '}
-          <Text style={styles.infoBold}>₦50,000</Text>
-          . You can add this later in Settings.
-        </Text>
-      </View>
+      <Reveal index={5}>
+        <View style={styles.infoCard}>
+          <Text style={styles.infoIcon}>ⓘ</Text>
+          <Text style={styles.infoText}>
+            Skipping this step limits circle creation and payouts above{' '}
+            <Text style={styles.infoBold}>₦50,000</Text>
+            . You can add this later in Settings.
+          </Text>
+        </View>
+      </Reveal>
 
-      <Text style={styles.helpText}>
-        Don't know your NIN? Dial{' '}
-        <Text style={styles.helpCode}>*346#</Text>
-        {' '}on any network
-      </Text>
+      <Reveal index={6}>
+        <Text style={styles.helpText}>
+          Don't know your NIN? Dial{' '}
+          <Text style={styles.helpCode}>*346#</Text>
+          {' '}on any network
+        </Text>
+      </Reveal>
 
       <View style={{ flex: 1 }} />
 

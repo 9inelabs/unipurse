@@ -15,6 +15,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import PrimaryButton from '../components/PrimaryButton';
 import { supabase } from '../lib/supabase';
+import Reveal from '../components/Reveal';
 
 const PIN_LENGTH = 4;
 
@@ -117,82 +118,92 @@ export default function LoginScreen({ navigation }) {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backButton}
-            hitSlop={8}
-          >
-            <Text style={styles.backArrow}>‹</Text>
-          </TouchableOpacity>
-        </View>
+        <Reveal index={0}>
+          <View style={styles.topBar}>
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              style={styles.backButton}
+              hitSlop={8}
+            >
+              <Text style={styles.backArrow}>‹</Text>
+            </TouchableOpacity>
+          </View>
+        </Reveal>
 
         <View style={styles.content}>
-          <Text style={styles.headline}>Welcome back</Text>
-          <Text style={styles.subtext}>
-            Sign in with your phone number and PIN
-          </Text>
+          <Reveal index={1}>
+            <Text style={styles.headline}>Welcome back</Text>
+            <Text style={styles.subtext}>
+              Sign in with your phone number and PIN
+            </Text>
+          </Reveal>
 
-          {/* Phone */}
-          <Text style={styles.label}>Mobile Number</Text>
-          <View style={styles.inputRow}>
-            <View style={styles.countryBox}>
-              <Text style={styles.flag}>🇳🇬</Text>
-              <Text style={styles.countryCode}>+234</Text>
-              <Text style={styles.countryArrow}>⌄</Text>
+          <Reveal index={2}>
+            {/* Phone */}
+            <Text style={styles.label}>Mobile Number</Text>
+            <View style={styles.inputRow}>
+              <View style={styles.countryBox}>
+                <Text style={styles.flag}>🇳🇬</Text>
+                <Text style={styles.countryCode}>+234</Text>
+                <Text style={styles.countryArrow}>⌄</Text>
+              </View>
+              <TextInput
+                style={[styles.phoneInput, phoneValid && styles.phoneInputFocused]}
+                value={phone}
+                onChangeText={handlePhoneChange}
+                placeholder="0700 *** ****"
+                placeholderTextColor={colors.ink3}
+                keyboardType="phone-pad"
+                maxLength={14}
+                editable={!isLoading}
+              />
             </View>
+          </Reveal>
+
+          <Reveal index={3}>
+            {/* PIN */}
+            <Text style={[styles.label, { marginTop: 16 }]}>PIN</Text>
+            <Pressable
+              style={styles.pinDotsRow}
+              onPress={() => pinInputRef.current?.focus()}
+            >
+              {Array.from({ length: PIN_LENGTH }).map((_, i) => {
+                const filled = pin.length > i;
+                return (
+                  <View
+                    key={i}
+                    style={[
+                      styles.dot,
+                      filled && styles.dotFilled,
+                      error && styles.dotError,
+                    ]}
+                  />
+                );
+              })}
+            </Pressable>
             <TextInput
-              style={[styles.phoneInput, phoneValid && styles.phoneInputFocused]}
-              value={phone}
-              onChangeText={handlePhoneChange}
-              placeholder="0700 *** ****"
-              placeholderTextColor={colors.ink3}
-              keyboardType="phone-pad"
-              maxLength={14}
+              ref={pinInputRef}
+              value={pin}
+              onChangeText={handlePinChange}
+              keyboardType="number-pad"
+              maxLength={PIN_LENGTH}
+              caretHidden
+              contextMenuHidden
+              style={styles.hiddenInput}
               editable={!isLoading}
             />
-          </View>
-
-          {/* PIN */}
-          <Text style={[styles.label, { marginTop: 16 }]}>PIN</Text>
-          <Pressable
-            style={styles.pinDotsRow}
-            onPress={() => pinInputRef.current?.focus()}
-          >
-            {Array.from({ length: PIN_LENGTH }).map((_, i) => {
-              const filled = pin.length > i;
-              return (
-                <View
-                  key={i}
-                  style={[
-                    styles.dot,
-                    filled && styles.dotFilled,
-                    error && styles.dotError,
-                  ]}
-                />
-              );
-            })}
-          </Pressable>
-          <TextInput
-            ref={pinInputRef}
-            value={pin}
-            onChangeText={handlePinChange}
-            keyboardType="number-pad"
-            maxLength={PIN_LENGTH}
-            caretHidden
-            contextMenuHidden
-            style={styles.hiddenInput}
-            editable={!isLoading}
-          />
+          </Reveal>
 
           {error && <Text style={styles.errorText}>{error}</Text>}
 
-          <View style={styles.signupRow}>
-            <Text style={styles.signupText}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.replace('PhoneNumber')}>
-              <Text style={styles.signupLink}>Sign up</Text>
-            </TouchableOpacity>
-          </View>
+          <Reveal index={4}>
+            <View style={styles.signupRow}>
+              <Text style={styles.signupText}>Don't have an account? </Text>
+              <TouchableOpacity onPress={() => navigation.replace('PhoneNumber')}>
+                <Text style={styles.signupLink}>Sign up</Text>
+              </TouchableOpacity>
+            </View>
+          </Reveal>
         </View>
 
         <View style={styles.footer}>

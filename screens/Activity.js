@@ -18,6 +18,7 @@ import { getScreenCache, setScreenCache } from '../lib/screenCache';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import Skeleton from '../components/Skeleton';
+import Reveal from '../components/Reveal';
 import { formatNaira } from '../data/dashboardMockData';
 
 const FILTERS = ['All', 'Contributions', 'Payouts', 'Refunds'];
@@ -272,41 +273,43 @@ export default function Activity() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header — title or search input */}
-      <View style={styles.header}>
-        {searchOpen ? (
-          <>
-            <TextInput
-              ref={searchInputRef}
-              style={styles.searchInput}
-              placeholder="Search transactions..."
-              placeholderTextColor={colors.ink3}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              returnKeyType="search"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            <Pressable
-              style={styles.iconBtn}
-              onPress={() => { setSearchOpen(false); setSearchQuery(''); }}
-              hitSlop={8}
-            >
-              <Feather name="x" size={18} color={colors.ink} />
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <Text style={styles.headerTitle}>Activity</Text>
-            <Pressable
-              style={styles.iconBtn}
-              onPress={() => setSearchOpen(true)}
-              hitSlop={8}
-            >
-              <Feather name="search" size={18} color={colors.ink} />
-            </Pressable>
-          </>
-        )}
-      </View>
+      <Reveal index={0}>
+        <View style={styles.header}>
+          {searchOpen ? (
+            <>
+              <TextInput
+                ref={searchInputRef}
+                style={styles.searchInput}
+                placeholder="Search transactions..."
+                placeholderTextColor={colors.ink3}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                returnKeyType="search"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Pressable
+                style={styles.iconBtn}
+                onPress={() => { setSearchOpen(false); setSearchQuery(''); }}
+                hitSlop={8}
+              >
+                <Feather name="x" size={18} color={colors.ink} />
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={styles.headerTitle}>Activity</Text>
+              <Pressable
+                style={styles.iconBtn}
+                onPress={() => setSearchOpen(true)}
+                hitSlop={8}
+              >
+                <Feather name="search" size={18} color={colors.ink} />
+              </Pressable>
+            </>
+          )}
+        </View>
+      </Reveal>
 
       <FlatList
         data={visibleList}
@@ -323,56 +326,62 @@ export default function Activity() {
         ListHeaderComponent={
           <>
             {/* Month summary card */}
-            <SummaryCard summary={summary} />
+            <Reveal index={1}>
+              <SummaryCard summary={summary} />
+            </Reveal>
 
             {/* See full transaction history */}
-            <Pressable
-              style={styles.historyPill}
-              onPress={() => navigation.navigate('TransactionHistory')}
-            >
-              <View style={styles.historyPillLeft}>
-                <View style={styles.historyPillIcon}>
-                  <Feather name="clock" size={15} color={colors.ink} />
+            <Reveal index={2}>
+              <Pressable
+                style={styles.historyPill}
+                onPress={() => navigation.navigate('TransactionHistory')}
+              >
+                <View style={styles.historyPillLeft}>
+                  <View style={styles.historyPillIcon}>
+                    <Feather name="clock" size={15} color={colors.ink} />
+                  </View>
+                  <Text style={styles.historyPillText}>See transaction history</Text>
                 </View>
-                <Text style={styles.historyPillText}>See transaction history</Text>
-              </View>
-              <Feather name="chevron-right" size={18} color={colors.ink3} />
-            </Pressable>
+                <Feather name="chevron-right" size={18} color={colors.ink3} />
+              </Pressable>
+            </Reveal>
 
             {/* Filter pills (horizontally scrollable so they don't squash) */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterRow}
-            >
-              {FILTERS.map((f) => {
-                const active = f === activeFilter;
-                return (
-                  <Pressable
-                    key={f}
-                    onPress={() => setActiveFilter(f)}
-                    style={[styles.filterPill, active && styles.filterPillActive]}
-                  >
-                    <Text
-                      style={[
-                        styles.filterPillText,
-                        active && styles.filterPillTextActive,
-                      ]}
+            <Reveal index={3}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterRow}
+              >
+                {FILTERS.map((f) => {
+                  const active = f === activeFilter;
+                  return (
+                    <Pressable
+                      key={f}
+                      onPress={() => setActiveFilter(f)}
+                      style={[styles.filterPill, active && styles.filterPillActive]}
                     >
-                      {f}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.filterPillCount,
-                        active && styles.filterPillCountActive,
-                      ]}
-                    >
-                      {counts[f]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+                      <Text
+                        style={[
+                          styles.filterPillText,
+                          active && styles.filterPillTextActive,
+                        ]}
+                      >
+                        {f}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.filterPillCount,
+                          active && styles.filterPillCountActive,
+                        ]}
+                      >
+                        {counts[f]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </Reveal>
           </>
         }
         ListEmptyComponent={

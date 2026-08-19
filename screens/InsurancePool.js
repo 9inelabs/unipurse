@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { intervalDays } from '../lib/cycleMath';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 function formatNaira(n) {
   const v = Math.round(Number(n) || 0);
@@ -166,115 +167,127 @@ export default function InsurancePool({ navigation }) {
           showsVerticalScrollIndicator={false}
         >
           {/* How your pool works */}
-          <View style={[styles.banner, styles.bannerAmber]}>
-            <View style={[styles.bannerIcon, { backgroundColor: colors.amber }]}>
-              <Feather name="shield" size={18} color="#fff" />
+          <Reveal index={0}>
+            <View style={[styles.banner, styles.bannerAmber]}>
+              <View style={[styles.bannerIcon, { backgroundColor: colors.amber }]}>
+                <Feather name="shield" size={18} color="#fff" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bannerTitle}>How your pool works</Text>
+                <Text style={styles.bannerBody}>
+                  10% of every contribution is held here. It protects your circles against defaults and is refunded to you at cycle end if unused.
+                </Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.bannerTitle}>How your pool works</Text>
-              <Text style={styles.bannerBody}>
-                10% of every contribution is held here. It protects your circles against defaults and is refunded to you at cycle end if unused.
-              </Text>
-            </View>
-          </View>
+          </Reveal>
 
           {/* UCR explainer */}
-          <View style={[styles.banner, styles.bannerBlue]}>
-            <View style={[styles.bannerIcon, { backgroundColor: colors.blue }]}>
-              <Feather name="home" size={18} color="#fff" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={styles.bannerTitleRow}>
-                <Text style={styles.bannerTitle}>And if the pool runs short</Text>
-                <View style={styles.ucrPill}>
-                  <Text style={styles.ucrPillText}>UCR</Text>
-                </View>
+          <Reveal index={1}>
+            <View style={[styles.banner, styles.bannerBlue]}>
+              <View style={[styles.bannerIcon, { backgroundColor: colors.blue }]}>
+                <Feather name="home" size={18} color="#fff" />
               </View>
-              <Text style={styles.bannerBody}>
-                The UniPurse Central Reserve — a UniPurse-funded reserve, never built from member contributions — steps in if a default is bigger than your pool can cover.
-              </Text>
+              <View style={{ flex: 1 }}>
+                <View style={styles.bannerTitleRow}>
+                  <Text style={styles.bannerTitle}>And if the pool runs short</Text>
+                  <View style={styles.ucrPill}>
+                    <Text style={styles.ucrPillText}>UCR</Text>
+                  </View>
+                </View>
+                <Text style={styles.bannerBody}>
+                  The UniPurse Central Reserve — a UniPurse-funded reserve, never built from member contributions — steps in if a default is bigger than your pool can cover.
+                </Text>
+              </View>
             </View>
-          </View>
+          </Reveal>
 
           {rows.length === 0 ? (
-            <View style={styles.emptyWrap}>
-              <Feather name="shield" size={28} color={colors.ink3} />
-              <Text style={styles.emptyText}>
-                You'll see your insurance pool here once you've made your first contribution.
-              </Text>
-            </View>
+            <Reveal index={2}>
+              <View style={styles.emptyWrap}>
+                <Feather name="shield" size={28} color={colors.ink3} />
+                <Text style={styles.emptyText}>
+                  You'll see your insurance pool here once you've made your first contribution.
+                </Text>
+              </View>
+            </Reveal>
           ) : (
             <>
               {/* Held per circle */}
-              <Text style={styles.sectionLabel}>Held per circle</Text>
-              <View style={styles.listCard}>
-                {rows.map((row, idx) => {
-                  const tint = deterministicTint(row.circle.id);
-                  const status = poolStatusLabel(row.used, row.circle.insurance_pool_balance, colors);
-                  return (
-                    <Pressable
-                      key={row.circle.id}
-                      onPress={() => navigation.navigate('CircleInsuranceDetail', { circleId: row.circle.id })}
-                      style={({ pressed }) => [
-                        styles.listRow,
-                        idx < rows.length - 1 && styles.listRowBorder,
-                        pressed && { backgroundColor: 'rgba(0,0,0,0.02)' },
-                      ]}
-                    >
-                      <View style={[styles.tintAvatar, { backgroundColor: tint.bg }]}>
-                        <Text style={[styles.tintAvatarText, { color: tint.fg }]}>
-                          {(row.circle.name || '?').charAt(0).toUpperCase()}
-                        </Text>
-                      </View>
-                      <Text style={styles.circleName} numberOfLines={1}>{row.circle.name}</Text>
-                      <View style={styles.listRowRight}>
-                        <Text style={styles.shareAmount}>{formatNaira(row.myShare)}</Text>
-                        <Text style={[styles.statusText, { color: status.color }]}>
-                          {status.text}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
+              <Reveal index={2}>
+                <Text style={styles.sectionLabel}>Held per circle</Text>
+                <View style={styles.listCard}>
+                  {rows.map((row, idx) => {
+                    const tint = deterministicTint(row.circle.id);
+                    const status = poolStatusLabel(row.used, row.circle.insurance_pool_balance, colors);
+                    return (
+                      <Pressable
+                        key={row.circle.id}
+                        onPress={() => navigation.navigate('CircleInsuranceDetail', { circleId: row.circle.id })}
+                        style={({ pressed }) => [
+                          styles.listRow,
+                          idx < rows.length - 1 && styles.listRowBorder,
+                          pressed && { backgroundColor: 'rgba(0,0,0,0.02)' },
+                        ]}
+                      >
+                        <View style={[styles.tintAvatar, { backgroundColor: tint.bg }]}>
+                          <Text style={[styles.tintAvatarText, { color: tint.fg }]}>
+                            {(row.circle.name || '?').charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                        <Text style={styles.circleName} numberOfLines={1}>{row.circle.name}</Text>
+                        <View style={styles.listRowRight}>
+                          <Text style={styles.shareAmount}>{formatNaira(row.myShare)}</Text>
+                          <Text style={[styles.statusText, { color: status.color }]}>
+                            {status.text}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
 
-                {/* Total held footer */}
-                <View style={styles.totalFooter}>
-                  <Text style={styles.totalLabel}>
-                    Total held · {rows.length} {rows.length === 1 ? 'circle' : 'circles'}
-                  </Text>
-                  <Text style={styles.totalAmount}>{formatNaira(totalHeld)}</Text>
+                  {/* Total held footer */}
+                  <View style={styles.totalFooter}>
+                    <Text style={styles.totalLabel}>
+                      Total held · {rows.length} {rows.length === 1 ? 'circle' : 'circles'}
+                    </Text>
+                    <Text style={styles.totalAmount}>{formatNaira(totalHeld)}</Text>
+                  </View>
                 </View>
-              </View>
+              </Reveal>
 
               {/* Projected refund */}
-              <Text style={styles.sectionLabel}>Projected refund</Text>
-              <View style={styles.refundCard}>
-                <Text style={styles.refundSummary}>
-                  If every circle finishes with no defaults, you could receive{' '}
-                  <Text style={styles.refundSummaryBold}>{formatNaira(totalHeld)}</Text>
-                  {' '}back at cycle end.
-                </Text>
-                <View style={styles.refundDivider} />
-                {rows.map((row, idx) => (
-                  <View
-                    key={row.circle.id}
-                    style={[styles.refundRow, idx < rows.length - 1 && styles.refundRowBorder]}
-                  >
-                    <Text style={styles.refundCircleName} numberOfLines={1}>{row.circle.name}</Text>
-                    <Text style={styles.refundDate}>
-                      Refund est. {formatRefundDate(row.refundDate)}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+              <Reveal index={3}>
+                <Text style={styles.sectionLabel}>Projected refund</Text>
+                <View style={styles.refundCard}>
+                  <Text style={styles.refundSummary}>
+                    If every circle finishes with no defaults, you could receive{' '}
+                    <Text style={styles.refundSummaryBold}>{formatNaira(totalHeld)}</Text>
+                    {' '}back at cycle end.
+                  </Text>
+                  <View style={styles.refundDivider} />
+                  {rows.map((row, idx) => (
+                    <View
+                      key={row.circle.id}
+                      style={[styles.refundRow, idx < rows.length - 1 && styles.refundRowBorder]}
+                    >
+                      <Text style={styles.refundCircleName} numberOfLines={1}>{row.circle.name}</Text>
+                      <Text style={styles.refundDate}>
+                        Refund est. {formatRefundDate(row.refundDate)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </Reveal>
 
               {/* Footnote */}
-              <View style={styles.footnote}>
-                <Feather name="info" size={14} color={colors.blueD} />
-                <Text style={styles.footnoteText}>
-                  Refunds are sent straight to your linked bank account — no action needed from you.
-                </Text>
-              </View>
+              <Reveal index={4}>
+                <View style={styles.footnote}>
+                  <Feather name="info" size={14} color={colors.blueD} />
+                  <Text style={styles.footnoteText}>
+                    Refunds are sent straight to your linked bank account — no action needed from you.
+                  </Text>
+                </View>
+              </Reveal>
             </>
           )}
         </ScrollView>

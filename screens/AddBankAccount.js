@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, TextInput, Pressable, ScrollView,
-  ActivityIndicator, Modal, FlatList, Keyboard, TouchableOpacity, Switch, Platform,
+  ActivityIndicator, Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { fetchPaystackBanks } from '../lib/paystack';
 import { useToast } from '../components/Toast';
+import SearchSelectField from '../components/SearchSelectField';
+import Reveal from '../components/Reveal';
 
 /* ─────────────────────────── screen ─────────────────────────── */
 
@@ -27,7 +29,6 @@ export default function AddBankAccount({ navigation }) {
   const [resolveError, setResolveError] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
   const [setPrimary, setSetPrimary] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [isLinking, setIsLinking] = useState(false);
 
   // Bank list
@@ -92,6 +93,20 @@ export default function AddBankAccount({ navigation }) {
       setIsResolving(false);
     }
   }, [bank, accountNumber]);
+
+  // Adapt {name, code} bank rows to the generic {id, label} shape SearchSelectField expects.
+  const bankItems = useMemo(
+    () => banks.map((b) => ({ id: b.code, label: b.name })),
+    [banks]
+  );
+  const selectedBankItem = useMemo(
+    () => (bank ? { id: bank.code, label: bank.name } : null),
+    [bank]
+  );
+  const handleBankChange = (item) => {
+    const found = banks.find((b) => b.code === item.id);
+    if (found) setBank(found);
+  };
 
   const formattedAccount = useMemo(() => {
     const s = accountNumber;
@@ -176,128 +191,138 @@ export default function AddBankAccount({ navigation }) {
         keyboardShouldPersistTaps="handled"
       >
         {/* Bank */}
-        <View style={styles.field}>
-          <Text style={styles.label}>Select bank</Text>
-          <Pressable
-            style={styles.bankSelector}
-            onPress={() => { Keyboard.dismiss(); setPickerOpen(true); }}
-            disabled={isLinking}
-          >
-            <View style={styles.bankSelectorLeft}>
-              <View style={styles.bankSelectorIcon}>
-                <MaterialCommunityIcons name="bank-outline" size={16} color="#fff" />
-              </View>
-              <Text style={[styles.bankSelectorText, bank && { color: colors.ink }]} numberOfLines={1}>
-                {bank ? bank.name : 'Select bank'}
-              </Text>
-            </View>
-            <Feather name="chevron-right" size={18} color={colors.ink3} />
-          </Pressable>
-        </View>
-
-        {/* Account number */}
-        <View style={styles.field}>
-          <Text style={styles.label}>Account number</Text>
-          <View
-            style={[
-              styles.accountInputWrap,
-              accountNumber.length === 10 && styles.accountInputWrapActive,
-              resolveError && styles.accountInputWrapError,
-            ]}
-          >
-            <TextInput
-              style={styles.accountInput}
-              value={formattedAccount}
-              onChangeText={handleAccountChange}
-              keyboardType="number-pad"
-              placeholder="0000 000 000"
-              placeholderTextColor={colors.ink3}
-              maxLength={12}
-              editable={!isLinking}
+        <Reveal index={0}>
+          <View style={styles.field}>
+            <Text style={styles.label}>Select bank</Text>
+            <SearchSelectField
+              items={bankItems}
+              loading={banksLoading}
+              value={selectedBankItem}
+              onChange={handleBankChange}
+              placeholder="Select bank"
             />
           </View>
-        </View>
+        </Reveal>
+
+        {/* Account number */}
+        <Reveal index={1}>
+          <View style={styles.field}>
+            <Text style={styles.label}>Account number</Text>
+            <View
+              style={[
+                styles.accountInputWrap,
+                accountNumber.length === 10 && styles.accountInputWrapActive,
+                resolveError && styles.accountInputWrapError,
+              ]}
+            >
+              <TextInput
+                style={styles.accountInput}
+                value={formattedAccount}
+                onChangeText={handleAccountChange}
+                keyboardType="number-pad"
+                placeholder="0000 000 000"
+                placeholderTextColor={colors.ink3}
+                maxLength={12}
+                editable={!isLinking}
+              />
+            </View>
+          </View>
+        </Reveal>
 
         {/* Looking up… */}
         {isResolving && (
-          <View style={styles.lookupRow}>
-            <ActivityIndicator size="small" color={colors.green} />
-            <Text style={styles.lookupText}>Looking up account…</Text>
-          </View>
+          <Reveal index={2}>
+            <View style={styles.lookupRow}>
+              <ActivityIndicator size="small" color={colors.green} />
+              <Text style={styles.lookupText}>Looking up account…</Text>
+            </View>
+          </Reveal>
         )}
 
         {/* Resolved name */}
         {resolvedName && !isResolving && (
-          <View style={styles.resolvedBox}>
-            <View style={styles.resolvedCheck}>
-              <Feather name="check" size={14} color="#fff" />
+          <Reveal index={2}>
+            <View style={styles.resolvedBox}>
+              <View style={styles.resolvedCheck}>
+                <Feather name="check" size={14} color="#fff" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.resolvedLabel}>ACCOUNT NAME</Text>
+                <Text style={styles.resolvedName} numberOfLines={1}>{resolvedName}</Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.resolvedLabel}>ACCOUNT NAME</Text>
-              <Text style={styles.resolvedName} numberOfLines={1}>{resolvedName}</Text>
-            </View>
-          </View>
+          </Reveal>
         )}
 
         {/* Resolve error */}
         {resolveError && !isResolving && (
-          <View style={styles.errorBox}>
-            <Feather name="alert-circle" size={16} color={colors.red} />
-            <Text style={styles.errorText}>{resolveError}</Text>
-          </View>
+          <Reveal index={2}>
+            <View style={styles.errorBox}>
+              <Feather name="alert-circle" size={16} color={colors.red} />
+              <Text style={styles.errorText}>{resolveError}</Text>
+            </View>
+          </Reveal>
         )}
 
         {/* Set as primary (locked-on if no existing accounts) */}
-        <View style={styles.primaryRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.primaryRowTitle}>Set as primary account</Text>
-            <Text style={styles.primaryRowSub}>
-              {hasExistingAccounts
-                ? 'Use for auto-debit and payouts'
-                : 'Your first account is always primary'}
-            </Text>
+        <Reveal index={3}>
+          <View style={styles.primaryRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.primaryRowTitle}>Set as primary account</Text>
+              <Text style={styles.primaryRowSub}>
+                {hasExistingAccounts
+                  ? 'Use for auto-debit and payouts'
+                  : 'Your first account is always primary'}
+              </Text>
+            </View>
+            <Switch
+              value={hasExistingAccounts ? setPrimary : true}
+              onValueChange={(v) => hasExistingAccounts && setSetPrimary(v)}
+              disabled={!hasExistingAccounts || isLinking}
+              trackColor={{ true: colors.green, false: colors.borderS }}
+              thumbColor="#fff"
+            />
           </View>
-          <Switch
-            value={hasExistingAccounts ? setPrimary : true}
-            onValueChange={(v) => hasExistingAccounts && setSetPrimary(v)}
-            disabled={!hasExistingAccounts || isLinking}
-            trackColor={{ true: colors.green, false: colors.borderS }}
-            thumbColor="#fff"
-          />
-        </View>
+        </Reveal>
 
         {/* Yellow KYC notice */}
-        <View style={styles.notice}>
-          <Feather name="shield" size={14} color={colors.amberD} style={{ marginTop: 1 }} />
-          <Text style={styles.noticeText}>
-            The account name must match your verified identity, or linking will fail.
-          </Text>
-        </View>
+        <Reveal index={4}>
+          <View style={styles.notice}>
+            <Feather name="shield" size={14} color={colors.amberD} style={{ marginTop: 1 }} />
+            <Text style={styles.noticeText}>
+              The account name must match your verified identity, or linking will fail.
+            </Text>
+          </View>
+        </Reveal>
 
         {/* Auto-debit callout */}
-        <View style={styles.callout}>
-          <Feather name="alert-triangle" size={14} color={colors.amberD} style={{ marginTop: 1 }} />
-          <Text style={styles.calloutText}>
-            Your account is debited{' '}
-            <Text style={styles.calloutBold}>only on contribution dates</Text>{' '}
-            you've authorised. You can pause auto-debit any time.
-          </Text>
-        </View>
+        <Reveal index={5}>
+          <View style={styles.callout}>
+            <Feather name="alert-triangle" size={14} color={colors.amberD} style={{ marginTop: 1 }} />
+            <Text style={styles.calloutText}>
+              Your account is debited{' '}
+              <Text style={styles.calloutBold}>only on contribution dates</Text>{' '}
+              you've authorised. You can pause auto-debit any time.
+            </Text>
+          </View>
+        </Reveal>
 
         {/* Confirm checkbox */}
-        <Pressable
-          style={styles.checkboxRow}
-          onPress={() => setConfirmed(!confirmed)}
-          disabled={isLinking}
-          hitSlop={6}
-        >
-          <View style={[styles.checkbox, confirmed && styles.checkboxChecked]}>
-            {confirmed && <Feather name="check" size={12} color="#fff" />}
-          </View>
-          <Text style={styles.checkboxLabel}>
-            I confirm this account belongs to me and my details are correct
-          </Text>
-        </Pressable>
+        <Reveal index={6}>
+          <Pressable
+            style={styles.checkboxRow}
+            onPress={() => setConfirmed(!confirmed)}
+            disabled={isLinking}
+            hitSlop={6}
+          >
+            <View style={[styles.checkbox, confirmed && styles.checkboxChecked]}>
+              {confirmed && <Feather name="check" size={12} color="#fff" />}
+            </View>
+            <Text style={styles.checkboxLabel}>
+              I confirm this account belongs to me and my details are correct
+            </Text>
+          </Pressable>
+        </Reveal>
       </ScrollView>
 
       {/* Bottom CTA */}
@@ -320,100 +345,7 @@ export default function AddBankAccount({ navigation }) {
           )}
         </Pressable>
       </View>
-
-      {/* Bank picker */}
-      <BankPickerModal
-        visible={pickerOpen}
-        banks={banks}
-        banksLoading={banksLoading}
-        onClose={() => setPickerOpen(false)}
-        onSelect={(b) => { setBank(b); setPickerOpen(false); }}
-        selectedCode={bank?.code}
-      />
     </SafeAreaView>
-  );
-}
-
-/* ─────────────────────────── bank picker ─────────────────────────── */
-
-function BankPickerModal({ visible, banks, banksLoading, onClose, onSelect, selectedCode }) {
-  const { colors } = useTheme();
-  const pickerStyles = useMemo(() => makePickerStyles(colors), [colors]);
-
-  const [query, setQuery] = useState('');
-  const [kbHeight, setKbHeight] = useState(0);
-
-  // Lift the sheet above the keyboard while the search field is focused,
-  // then drop it back when the keyboard dismisses.
-  useEffect(() => {
-    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvt, (e) => setKbHeight(e.endCoordinates?.height ?? 0));
-    const hideSub = Keyboard.addListener(hideEvt, () => setKbHeight(0));
-    return () => { showSub.remove(); hideSub.remove(); };
-  }, []);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return banks;
-    return banks.filter((b) => b.name.toLowerCase().includes(q));
-  }, [query, banks]);
-
-  return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={pickerStyles.backdrop}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} />
-        <SafeAreaView style={[pickerStyles.sheet, { marginBottom: kbHeight }]} edges={['bottom']}>
-          <View style={pickerStyles.handle} />
-          <View style={pickerStyles.header}>
-            <Text style={pickerStyles.title}>Select your bank</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={10}>
-              <Feather name="x" size={22} color={colors.ink} />
-            </TouchableOpacity>
-          </View>
-
-          <View style={pickerStyles.searchWrap}>
-            <Feather name="search" size={18} color={colors.ink3} />
-            <TextInput
-              style={pickerStyles.searchInput}
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search banks"
-              placeholderTextColor={colors.ink3}
-              autoCorrect={false}
-            />
-          </View>
-
-          {banksLoading ? (
-            <View style={pickerStyles.loadingState}>
-              <ActivityIndicator size="large" color={colors.green} />
-              <Text style={pickerStyles.loadingText}>Loading banks…</Text>
-            </View>
-          ) : (
-            <FlatList
-              data={filtered}
-              keyExtractor={(item) => item.code}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => {
-                const selected = item.code === selectedCode;
-                return (
-                  <Pressable style={pickerStyles.bankRow} onPress={() => onSelect(item)}>
-                    <View style={pickerStyles.bankIconBox}>
-                      <MaterialCommunityIcons name="bank-outline" size={18} color={colors.ink} />
-                    </View>
-                    <Text style={pickerStyles.bankName}>{item.name}</Text>
-                    {selected && <Feather name="check" size={18} color={colors.green} />}
-                  </Pressable>
-                );
-              }}
-              ListEmptyComponent={
-                <Text style={pickerStyles.emptyText}>No banks found</Text>
-              }
-            />
-          )}
-        </SafeAreaView>
-      </View>
-    </Modal>
   );
 }
 
@@ -442,21 +374,6 @@ const makeStyles = (colors) => StyleSheet.create({
     fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
     letterSpacing: -0.1, marginBottom: 6,
   },
-  bankSelector: {
-    height: 52, borderRadius: 12,
-    paddingHorizontal: 12,
-    backgroundColor: colors.surface,
-    borderWidth: colors.hairline, borderColor: colors.border,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  bankSelectorLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-  bankSelectorIcon: {
-    width: 26, height: 26, borderRadius: 8,
-    backgroundColor: '#1a7a4f',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  bankSelectorText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink3, letterSpacing: -0.2 },
-
   accountInputWrap: {
     height: 52, borderRadius: 12,
     paddingHorizontal: 14,
@@ -565,20 +482,4 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   ctaBtnDisabled: { backgroundColor: colors.elev },
   ctaText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onGreen, letterSpacing: -0.3 },
-});
-
-const makePickerStyles = (colors) => StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '85%', paddingHorizontal: 20, paddingTop: 8 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderS, alignSelf: 'center', marginBottom: 12 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  title: { fontFamily: fonts.heading, fontSize: 20, color: colors.ink, letterSpacing: -0.5 },
-  searchWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: colors.hairline, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, height: 48, marginBottom: 12 },
-  searchInput: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink, padding: 0 },
-  bankRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 4, borderBottomWidth: colors.hairline, borderBottomColor: colors.border },
-  bankIconBox: { width: 36, height: 36, borderRadius: 9, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  bankName: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink, flex: 1 },
-  emptyText: { textAlign: 'center', paddingVertical: 24, color: colors.ink3, fontFamily: fonts.bodyMedium },
-  loadingState: { paddingVertical: 40, alignItems: 'center', gap: 10 },
-  loadingText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink3 },
 });

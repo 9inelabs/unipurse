@@ -12,6 +12,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { useToast } from '../components/Toast';
 import PremiumConfirmModal from '../components/PremiumConfirmModal';
+import Reveal from '../components/Reveal';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -176,32 +177,34 @@ export default function BankAccountsList({ navigation }) {
       >
         {/* Empty state */}
         {accounts.length === 0 && (
-          <View style={styles.emptyCard}>
-            <View style={styles.emptyIcon}>
-              <MaterialCommunityIcons name="bank-outline" size={28} color={colors.ink2} />
+          <Reveal index={0}>
+            <View style={styles.emptyCard}>
+              <View style={styles.emptyIcon}>
+                <MaterialCommunityIcons name="bank-outline" size={28} color={colors.ink2} />
+              </View>
+              <Text style={styles.emptyTitle}>No bank account yet</Text>
+              <Text style={styles.emptyBody}>
+                Add a bank account to receive your circle payouts.
+              </Text>
             </View>
-            <Text style={styles.emptyTitle}>No bank account yet</Text>
-            <Text style={styles.emptyBody}>
-              Add a bank account to receive your circle payouts.
-            </Text>
-          </View>
+          </Reveal>
         )}
 
         {/* Primary */}
         {primary && (
-          <>
+          <Reveal index={1}>
             <Text style={styles.sectionLabel}>PRIMARY ACCOUNT</Text>
             <AccountCard
               account={primary}
               primary
               onMenuPress={() => setMenuFor(primary)}
             />
-          </>
+          </Reveal>
         )}
 
         {/* Others */}
         {others.length > 0 && (
-          <>
+          <Reveal index={2}>
             <Text style={[styles.sectionLabel, { marginTop: 16 }]}>OTHER ACCOUNTS</Text>
             {others.map((a) => (
               <AccountCard
@@ -210,34 +213,38 @@ export default function BankAccountsList({ navigation }) {
                 onMenuPress={() => setMenuFor(a)}
               />
             ))}
-          </>
+          </Reveal>
         )}
 
         {/* Inline add row — visible when not at limit */}
         {!atLimit && (
-          <Pressable
-            onPress={handleAddAccount}
-            style={({ pressed }) => [
-              styles.addInline,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <View style={styles.addInlinePlus}>
-              <Feather name="plus" size={16} color={colors.posText} />
-            </View>
-            <Text style={styles.addInlineText}>Add new bank account</Text>
-            <Feather name="chevron-right" size={18} color={colors.ink3} />
-          </Pressable>
+          <Reveal index={3}>
+            <Pressable
+              onPress={handleAddAccount}
+              style={({ pressed }) => [
+                styles.addInline,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <View style={styles.addInlinePlus}>
+                <Feather name="plus" size={16} color={colors.posText} />
+              </View>
+              <Text style={styles.addInlineText}>Add new bank account</Text>
+              <Feather name="chevron-right" size={18} color={colors.ink3} />
+            </Pressable>
+          </Reveal>
         )}
 
         {/* Info card */}
-        <View style={styles.infoCard}>
-          <MaterialCommunityIcons name="bank-outline" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
-          <Text style={styles.infoText}>
-            You can link up to <Text style={{ fontFamily: fonts.bodyBold }}>{MAX_ACCOUNTS} accounts</Text>.
-            Only the primary is used for automatic transactions.
-          </Text>
-        </View>
+        <Reveal index={4}>
+          <View style={styles.infoCard}>
+            <MaterialCommunityIcons name="bank-outline" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
+            <Text style={styles.infoText}>
+              You can link up to <Text style={{ fontFamily: fonts.bodyBold }}>{MAX_ACCOUNTS} accounts</Text>.
+              Only the primary is used for automatic transactions.
+            </Text>
+          </View>
+        </Reveal>
       </ScrollView>
 
       {/* Bottom CTA */}

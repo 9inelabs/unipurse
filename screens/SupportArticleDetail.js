@@ -9,6 +9,7 @@ import { fonts } from '../theme/fonts';
 import BackButton from '../components/BackButton';
 import { useToast } from '../components/Toast';
 import { fetchArticleById, bodyToBlocks } from '../lib/supportContent';
+import Reveal from '../components/Reveal';
 
 function fmtDate(iso) {
   if (!iso) return '';
@@ -45,11 +46,13 @@ export default function SupportArticleDetail({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <BackButton />
-        <Text style={styles.headerTitle} numberOfLines={1}>Help article</Text>
-        <View style={{ width: 39 }} />
-      </View>
+      <Reveal index={0}>
+        <View style={styles.header}>
+          <BackButton />
+          <Text style={styles.headerTitle} numberOfLines={1}>Help article</Text>
+          <View style={{ width: 39 }} />
+        </View>
+      </Reveal>
 
       {loading ? (
         <View style={styles.center}><ActivityIndicator color={colors.green} /></View>
@@ -57,44 +60,52 @@ export default function SupportArticleDetail({ navigation, route }) {
         <View style={styles.center}><Text style={styles.muted}>Article not found.</Text></View>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <Text style={styles.title}>{article.title}</Text>
-          {article.created_at ? <Text style={styles.updated}>Updated {fmtDate(article.created_at)}</Text> : null}
+          <Reveal index={1}>
+            <Text style={styles.title}>{article.title}</Text>
+            {article.created_at ? <Text style={styles.updated}>Updated {fmtDate(article.created_at)}</Text> : null}
+          </Reveal>
 
-          <View style={styles.body}>
-            {blocks.map((b, i) => {
-              if (b.type === 'h') return <Text key={i} style={styles.h}>{b.text}</Text>;
-              if (b.type === 'li') {
-                return (
-                  <View key={i} style={styles.liRow}>
-                    <View style={styles.bullet} />
-                    <Text style={styles.li}>{b.text}</Text>
-                  </View>
-                );
-              }
-              return <Text key={i} style={styles.p}>{b.text}</Text>;
-            })}
-          </View>
+          <Reveal index={2}>
+            <View style={styles.body}>
+              {blocks.map((b, i) => {
+                if (b.type === 'h') return <Text key={i} style={styles.h}>{b.text}</Text>;
+                if (b.type === 'li') {
+                  return (
+                    <View key={i} style={styles.liRow}>
+                      <View style={styles.bullet} />
+                      <Text style={styles.li}>{b.text}</Text>
+                    </View>
+                  );
+                }
+                return <Text key={i} style={styles.p}>{b.text}</Text>;
+              })}
+            </View>
+          </Reveal>
 
           {/* Was this helpful */}
-          <View style={styles.helpfulCard}>
-            <Text style={styles.helpfulText}>{rated ? 'Thanks for your feedback.' : 'Was this article helpful?'}</Text>
-            {!rated && (
-              <View style={styles.helpfulBtns}>
-                <Pressable style={styles.helpfulBtn} onPress={() => rate(true)} hitSlop={6}>
-                  <Feather name="thumbs-up" size={16} color={colors.posText} />
-                </Pressable>
-                <Pressable style={styles.helpfulBtn} onPress={() => rate(false)} hitSlop={6}>
-                  <Feather name="thumbs-down" size={16} color={colors.ink3} />
-                </Pressable>
-              </View>
-            )}
-          </View>
+          <Reveal index={3}>
+            <View style={styles.helpfulCard}>
+              <Text style={styles.helpfulText}>{rated ? 'Thanks for your feedback.' : 'Was this article helpful?'}</Text>
+              {!rated && (
+                <View style={styles.helpfulBtns}>
+                  <Pressable style={styles.helpfulBtn} onPress={() => rate(true)} hitSlop={6}>
+                    <Feather name="thumbs-up" size={16} color={colors.posText} />
+                  </Pressable>
+                  <Pressable style={styles.helpfulBtn} onPress={() => rate(false)} hitSlop={6}>
+                    <Feather name="thumbs-down" size={16} color={colors.ink3} />
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          </Reveal>
 
           {/* Still need help */}
-          <Pressable style={styles.chatCta} onPress={() => navigation.navigate('SupportChat')}>
-            <Feather name="message-square" size={16} color={colors.posText} />
-            <Text style={styles.chatCtaText}>Still need help? Chat with us</Text>
-          </Pressable>
+          <Reveal index={4}>
+            <Pressable style={styles.chatCta} onPress={() => navigation.navigate('SupportChat')}>
+              <Feather name="message-square" size={16} color={colors.posText} />
+              <Text style={styles.chatCtaText}>Still need help? Chat with us</Text>
+            </Pressable>
+          </Reveal>
         </ScrollView>
       )}
     </SafeAreaView>

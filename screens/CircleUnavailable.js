@@ -6,6 +6,7 @@ import { Feather } from '@expo/vector-icons';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 export default function CircleUnavailable({ navigation, route }) {
   const { colors } = useTheme();
@@ -23,47 +24,55 @@ export default function CircleUnavailable({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.iconBtn}>
-          <Feather name="chevron-left" size={20} color={colors.ink} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Circle</Text>
-        <View style={{ width: 36 }} />
-      </View>
+      <Reveal index={0}>
+        <View style={styles.header}>
+          <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.iconBtn}>
+            <Feather name="chevron-left" size={20} color={colors.ink} />
+          </Pressable>
+          <Text style={styles.headerTitle}>Circle</Text>
+          <View style={{ width: 36 }} />
+        </View>
+      </Reveal>
 
       <View style={styles.body}>
-        {avatarUrl ? (
-          <Image source={{ uri: avatarUrl }} style={styles.avatarImg} />
-        ) : (
-          <LinearGradient
-            colors={['#34d3c0', '#3b82c4']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatar}
-          >
-            <Feather name="users" size={30} color="#fff" />
-          </LinearGradient>
-        )}
+        <Reveal index={1}>
+          {avatarUrl ? (
+            <Image source={{ uri: avatarUrl }} style={styles.avatarImg} />
+          ) : (
+            <LinearGradient
+              colors={['#34d3c0', '#3b82c4']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.avatar}
+            >
+              <Feather name="users" size={30} color="#fff" />
+            </LinearGradient>
+          )}
 
-        {!!circleName && <Text style={styles.circleName}>{circleName}</Text>}
+          {!!circleName && <Text style={styles.circleName}>{circleName}</Text>}
 
-        <View style={styles.lockBadge}>
-          <Feather name="lock" size={12} color={colors.ink2} />
-          <Text style={styles.lockText}>
-            {full && status === 'forming' ? 'FULL' : 'COLLECTING'}
-          </Text>
-        </View>
-
-        <Text style={styles.headline}>{headline}</Text>
-        <Text style={styles.detail}>{detail}</Text>
-
-        {(memberLimit ?? 0) > 0 && (
-          <View style={styles.statCard}>
-            <Feather name="users" size={16} color={colors.ink2} />
-            <Text style={styles.statText}>
-              {memberCount}/{memberLimit} members
+          <View style={styles.lockBadge}>
+            <Feather name="lock" size={12} color={colors.ink2} />
+            <Text style={styles.lockText}>
+              {full && status === 'forming' ? 'FULL' : 'COLLECTING'}
             </Text>
           </View>
+        </Reveal>
+
+        <Reveal index={2}>
+          <Text style={styles.headline}>{headline}</Text>
+          <Text style={styles.detail}>{detail}</Text>
+        </Reveal>
+
+        {(memberLimit ?? 0) > 0 && (
+          <Reveal index={3}>
+            <View style={styles.statCard}>
+              <Feather name="users" size={16} color={colors.ink2} />
+              <Text style={styles.statText}>
+                {memberCount}/{memberLimit} members
+              </Text>
+            </View>
+          </Reveal>
         )}
       </View>
 

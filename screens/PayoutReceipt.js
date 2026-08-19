@@ -9,6 +9,7 @@ import { Feather } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 function naira(n) {
   return Number(n || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -122,68 +123,80 @@ export default function PayoutReceipt({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <Header onBack={() => navigation.goBack()} onShare={onShare} colors={colors} styles={styles} />
+      <Reveal index={0}>
+        <Header onBack={() => navigation.goBack()} onShare={onShare} colors={colors} styles={styles} />
+      </Reveal>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         {/* Hero */}
-        <LinearGradient
-          colors={isDark ? ['#15231a', colors.surface] : ['#eafff0', '#dafbe6']}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={styles.hero}
-        >
-          <View style={styles.heroPill}>
-            <Feather name="arrow-up-right" size={11} color={colors.posText} />
-            <Text style={styles.heroPillText}>PAYOUT RECEIVED</Text>
-          </View>
-          <View style={styles.amountRow}>
-            <Text style={styles.currency}>₦</Text>
-            <Text style={styles.amount}>{naira(data.amount)}</Text>
-          </View>
-          <View style={styles.settledPill}>
-            <Feather name="check" size={12} color={colors.onGreen} />
-            <Text style={styles.settledText}>SETTLED TO YOUR BANK</Text>
-          </View>
-          <Text style={styles.dateText}>{fmtDateTime(data.paidAt)}</Text>
-        </LinearGradient>
+        <Reveal index={1}>
+          <LinearGradient
+            colors={isDark ? ['#15231a', colors.surface] : ['#eafff0', '#dafbe6']}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={styles.hero}
+          >
+            <View style={styles.heroPill}>
+              <Feather name="arrow-up-right" size={11} color={colors.posText} />
+              <Text style={styles.heroPillText}>PAYOUT RECEIVED</Text>
+            </View>
+            <View style={styles.amountRow}>
+              <Text style={styles.currency}>₦</Text>
+              <Text style={styles.amount}>{naira(data.amount)}</Text>
+            </View>
+            <View style={styles.settledPill}>
+              <Feather name="check" size={12} color={colors.onGreen} />
+              <Text style={styles.settledText}>SETTLED TO YOUR BANK</Text>
+            </View>
+            <Text style={styles.dateText}>{fmtDateTime(data.paidAt)}</Text>
+          </LinearGradient>
+        </Reveal>
 
         {/* Flow circle -> bank */}
-        <View style={styles.flowCard}>
-          <View style={styles.flowEnd}>
-            <View style={styles.flowIconGreen}><Feather name="users" size={16} color={colors.posText} /></View>
-            <Text style={styles.flowName}>{data.circleName}</Text>
-            <Text style={styles.flowSub}>Circle</Text>
+        <Reveal index={2}>
+          <View style={styles.flowCard}>
+            <View style={styles.flowEnd}>
+              <View style={styles.flowIconGreen}><Feather name="users" size={16} color={colors.posText} /></View>
+              <Text style={styles.flowName}>{data.circleName}</Text>
+              <Text style={styles.flowSub}>Circle</Text>
+            </View>
+            <Text style={styles.flowDashes}>– – – – – –</Text>
+            <View style={styles.flowEnd}>
+              <View style={styles.flowIconBlue}><Feather name="user" size={16} color={colors.blueD} /></View>
+              <Text style={styles.flowName}>{data.memberName || 'Member'}</Text>
+              <Text style={styles.flowSub}>Recipient</Text>
+            </View>
           </View>
-          <Text style={styles.flowDashes}>– – – – – –</Text>
-          <View style={styles.flowEnd}>
-            <View style={styles.flowIconBlue}><Feather name="user" size={16} color={colors.blueD} /></View>
-            <Text style={styles.flowName}>{data.memberName || 'Member'}</Text>
-            <Text style={styles.flowSub}>Recipient</Text>
-          </View>
-        </View>
+        </Reveal>
 
         {/* Detail rows */}
-        <View style={styles.detailCard}>
-          <Row label="Movement type" value="Round Payout" bold colors={colors} styles={styles} />
-          <Row label="Circle" value={data.circleName} bold colors={colors} styles={styles} />
-          <Row label="Round" value={`${data.round} of ${data.memberLimit || '—'}`} bold colors={colors} styles={styles} />
-          <Row label="Your Slot" value={`SLOT #${data.slot || '—'}`} green colors={colors} styles={styles} />
-          <Row label="Reference" value={data.reference} muted last colors={colors} styles={styles} />
-        </View>
+        <Reveal index={3}>
+          <View style={styles.detailCard}>
+            <Row label="Movement type" value="Round Payout" bold colors={colors} styles={styles} />
+            <Row label="Circle" value={data.circleName} bold colors={colors} styles={styles} />
+            <Row label="Round" value={`${data.round} of ${data.memberLimit || '—'}`} bold colors={colors} styles={styles} />
+            <Row label="Your Slot" value={`SLOT #${data.slot || '—'}`} green colors={colors} styles={styles} />
+            <Row label="Reference" value={data.reference} muted last colors={colors} styles={styles} />
+          </View>
+        </Reveal>
 
         {/* Note */}
-        <View style={styles.noteCard}>
-          <Feather name="check" size={15} color={colors.posText} />
-          <Text style={styles.noteText}>
-            Money moved straight from the Circle to your linked bank account. UniPurse never held this money.
-          </Text>
-        </View>
+        <Reveal index={4}>
+          <View style={styles.noteCard}>
+            <Feather name="check" size={15} color={colors.posText} />
+            <Text style={styles.noteText}>
+              Money moved straight from the Circle to your linked bank account. UniPurse never held this money.
+            </Text>
+          </View>
+        </Reveal>
 
-        <Pressable onPress={backToCircle} style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}>
-          <Text style={styles.primaryBtnText}>Back to Circle</Text>
-        </Pressable>
-        <Pressable onPress={() => navigation.goBack()} style={styles.secondaryBtn}>
-          <Text style={styles.secondaryBtnText}>Submit a Dispute</Text>
-        </Pressable>
+        <Reveal index={5}>
+          <Pressable onPress={backToCircle} style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}>
+            <Text style={styles.primaryBtnText}>Back to Circle</Text>
+          </Pressable>
+          <Pressable onPress={() => navigation.goBack()} style={styles.secondaryBtn}>
+            <Text style={styles.secondaryBtnText}>Submit a Dispute</Text>
+          </Pressable>
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

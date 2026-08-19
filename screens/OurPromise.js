@@ -5,6 +5,7 @@ import { Feather } from '@expo/vector-icons';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 const POINTS = [
   {
@@ -57,43 +58,49 @@ export default function OurPromise({ navigation }) {
           showsVerticalScrollIndicator={false}
         >
           {/* Protected banner */}
-          <View style={styles.banner}>
-            <View style={styles.bannerIcon}>
-              <Feather name="shield" size={20} color={colors.onGreen} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.bannerTitle}>You are protected</Text>
-              <Text style={styles.bannerSub}>
-                Read our insurance and default-protection policy before continuing
-              </Text>
-            </View>
-          </View>
-
-          {/* Numbered points */}
-          {POINTS.map((p, i) => (
-            <View key={p.n} style={[styles.point, i !== POINTS.length - 1 && styles.pointBorder]}>
-              <View style={styles.numTile}>
-                <Text style={styles.numText}>{p.n}</Text>
+          <Reveal index={0}>
+            <View style={styles.banner}>
+              <View style={styles.bannerIcon}>
+                <Feather name="shield" size={20} color={colors.onGreen} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.pointTitle}>{p.title}</Text>
-                <Text style={styles.pointBody}>{p.body}</Text>
+                <Text style={styles.bannerTitle}>You are protected</Text>
+                <Text style={styles.bannerSub}>
+                  Read our insurance and default-protection policy before continuing
+                </Text>
               </View>
             </View>
-          ))}
+          </Reveal>
+
+          {/* Numbered points */}
+          <Reveal index={1}>
+            {POINTS.map((p, i) => (
+              <View key={p.n} style={[styles.point, i !== POINTS.length - 1 && styles.pointBorder]}>
+                <View style={styles.numTile}>
+                  <Text style={styles.numText}>{p.n}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.pointTitle}>{p.title}</Text>
+                  <Text style={styles.pointBody}>{p.body}</Text>
+                </View>
+              </View>
+            ))}
+          </Reveal>
 
           {/* Agreement */}
-          <Pressable onPress={() => setAgreed(a => !a)} style={styles.agreeRow}>
-            <View style={[styles.checkbox, agreed && styles.checkboxOn]}>
-              {agreed && <Feather name="check" size={14} color="#fff" />}
-            </View>
-            <Text style={styles.agreeText}>
-              I have read and agreed to the{' '}
-              <Text style={styles.link}>Insurance Policy</Text>,{' '}
-              <Text style={styles.link}>Terms of Service</Text> and{' '}
-              <Text style={styles.link}>Privacy Policy</Text>
-            </Text>
-          </Pressable>
+          <Reveal index={2}>
+            <Pressable onPress={() => setAgreed(a => !a)} style={styles.agreeRow}>
+              <View style={[styles.checkbox, agreed && styles.checkboxOn]}>
+                {agreed && <Feather name="check" size={14} color="#fff" />}
+              </View>
+              <Text style={styles.agreeText}>
+                I have read and agreed to the{' '}
+                <Text style={styles.link}>Insurance Policy</Text>,{' '}
+                <Text style={styles.link}>Terms of Service</Text> and{' '}
+                <Text style={styles.link}>Privacy Policy</Text>
+              </Text>
+            </Pressable>
+          </Reveal>
         </ScrollView>
       </SafeAreaView>
 

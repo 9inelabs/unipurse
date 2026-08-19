@@ -17,6 +17,7 @@ import { fonts } from '../theme/fonts';
 import { supabase } from '../lib/supabase';
 import { intervalLabel } from '../lib/cycleMath';
 import Skeleton from '../components/Skeleton';
+import Reveal from '../components/Reveal';
 
 function getInitials(name) {
   if (!name) return '??';
@@ -127,16 +128,18 @@ export default function JoinCircle({ navigation }) {
     // Top edge only — bottom is handled manually below with insets.bottom
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityLabel="Go back"
-        >
-          <Feather name="chevron-left" size={18} color={colors.ink} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Join a circle</Text>
-      </View>
+      <Reveal index={0}>
+        <View style={styles.header}>
+          <Pressable
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            accessibilityLabel="Go back"
+          >
+            <Feather name="chevron-left" size={18} color={colors.ink} />
+          </Pressable>
+          <Text style={styles.headerTitle}>Join a circle</Text>
+        </View>
+      </Reveal>
 
       <ScrollView
         contentContainerStyle={[
@@ -147,43 +150,49 @@ export default function JoinCircle({ navigation }) {
         keyboardShouldPersistTaps="handled"
       >
         {/* Search input */}
-        <View style={styles.searchInputRow}>
-          <Feather name="search" size={13} color={colors.ink3} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Enter circle code or invite link"
-            placeholderTextColor={colors.ink3}
-            style={styles.searchInput}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {hasQuery && (
-            <Pressable onPress={() => setQuery('')} hitSlop={8}>
-              <Feather name="x" size={14} color={colors.ink3} />
-            </Pressable>
-          )}
-        </View>
+        <Reveal index={1}>
+          <View style={styles.searchInputRow}>
+            <Feather name="search" size={13} color={colors.ink3} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Enter circle code or invite link"
+              placeholderTextColor={colors.ink3}
+              style={styles.searchInput}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+            />
+            {hasQuery && (
+              <Pressable onPress={() => setQuery('')} hitSlop={8}>
+                <Feather name="x" size={14} color={colors.ink3} />
+              </Pressable>
+            )}
+          </View>
+        </Reveal>
 
         {/* Tip (only when no query) */}
         {!hasQuery && (
-          <View style={styles.tipBox}>
-            <Text style={styles.tipText}>
-              💡 Tip: ask the circle leader for a code or a unipurse.app/i/... link
-            </Text>
-          </View>
+          <Reveal index={2}>
+            <View style={styles.tipBox}>
+              <Text style={styles.tipText}>
+                💡 Tip: ask the circle leader for a code or a unipurse.app/i/... link
+              </Text>
+            </View>
+          </Reveal>
         )}
 
         {/* Section header */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionLabel}>
-            {hasQuery ? 'SEARCH RESULTS' : 'SUGGESTED FOR YOU'}
-          </Text>
-          {!hasQuery && (
-            <Text style={styles.sectionSubLabel}>Based on your contacts</Text>
-          )}
-        </View>
+        <Reveal index={3}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionLabel}>
+              {hasQuery ? 'SEARCH RESULTS' : 'SUGGESTED FOR YOU'}
+            </Text>
+            {!hasQuery && (
+              <Text style={styles.sectionSubLabel}>Based on your contacts</Text>
+            )}
+          </View>
+        </Reveal>
 
         {/* Loading: three skeleton result cards that mirror the real card shape */}
         {isLoadingList && (

@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import Skeleton from '../components/Skeleton';
+import Reveal from '../components/Reveal';
 import { formatNaira } from '../data/dashboardMockData';
 
 const TABS = ['All', 'Contributions', 'Payouts', 'Refunds'];
@@ -212,36 +213,38 @@ export default function TransactionHistory({ navigation }) {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Header */}
-      <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.backBtn}>
-          <Feather name="chevron-left" size={20} color={colors.ink} />
-        </Pressable>
-        {searchOpen ? (
-          <>
-            <TextInput
-              ref={searchRef}
-              style={styles.searchInput}
-              placeholder="Search transactions..."
-              placeholderTextColor={colors.ink3}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              returnKeyType="search"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            <Pressable style={styles.iconBtn} onPress={() => { setSearchOpen(false); setSearchQuery(''); }} hitSlop={8}>
-              <Feather name="x" size={18} color={colors.ink} />
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <Text style={styles.headerTitle}>Transaction history</Text>
-            <Pressable style={styles.iconBtn} onPress={() => setSearchOpen(true)} hitSlop={8}>
-              <Feather name="search" size={18} color={colors.ink} />
-            </Pressable>
-          </>
-        )}
-      </View>
+      <Reveal index={0}>
+        <View style={styles.header}>
+          <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.backBtn}>
+            <Feather name="chevron-left" size={20} color={colors.ink} />
+          </Pressable>
+          {searchOpen ? (
+            <>
+              <TextInput
+                ref={searchRef}
+                style={styles.searchInput}
+                placeholder="Search transactions..."
+                placeholderTextColor={colors.ink3}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                returnKeyType="search"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Pressable style={styles.iconBtn} onPress={() => { setSearchOpen(false); setSearchQuery(''); }} hitSlop={8}>
+                <Feather name="x" size={18} color={colors.ink} />
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={styles.headerTitle}>Transaction history</Text>
+              <Pressable style={styles.iconBtn} onPress={() => setSearchOpen(true)} hitSlop={8}>
+                <Feather name="search" size={18} color={colors.ink} />
+              </Pressable>
+            </>
+          )}
+        </View>
+      </Reveal>
 
       <SectionList
         sections={sectionListData}
@@ -253,61 +256,67 @@ export default function TransactionHistory({ navigation }) {
         ListHeaderComponent={(
           <>
             {/* Filter pill */}
-            <Pressable style={styles.filterPill} onPress={() => setFilterOpen(true)}>
-              <Feather name="filter" size={16} color={colors.ink3} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.filterPillLabel}>Showing</Text>
-                <Text style={styles.filterPillValue} numberOfLines={1}>{filterLabel}</Text>
-              </View>
-              <Feather name="chevron-down" size={18} color={colors.ink3} />
-            </Pressable>
+            <Reveal index={1}>
+              <Pressable style={styles.filterPill} onPress={() => setFilterOpen(true)}>
+                <Feather name="filter" size={16} color={colors.ink3} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.filterPillLabel}>Showing</Text>
+                  <Text style={styles.filterPillValue} numberOfLines={1}>{filterLabel}</Text>
+                </View>
+                <Feather name="chevron-down" size={18} color={colors.ink3} />
+              </Pressable>
+            </Reveal>
 
             {/* Money in / out hero — HERO: kept hardcoded in both themes */}
-            <LinearGradient
-              colors={['#17160f', '#16361f']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={heroStyles.hero}
-            >
-              <View style={heroStyles.heroCol}>
-                <View style={heroStyles.heroLabelRow}>
-                  <View style={heroStyles.heroDotIn}>
-                    <Feather name="arrow-down" size={11} color="#0a2a05" />
+            <Reveal index={2}>
+              <LinearGradient
+                colors={['#17160f', '#16361f']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={heroStyles.hero}
+              >
+                <View style={heroStyles.heroCol}>
+                  <View style={heroStyles.heroLabelRow}>
+                    <View style={heroStyles.heroDotIn}>
+                      <Feather name="arrow-down" size={11} color="#0a2a05" />
+                    </View>
+                    <Text style={heroStyles.heroLabel}>MONEY IN</Text>
                   </View>
-                  <Text style={heroStyles.heroLabel}>MONEY IN</Text>
+                  <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyIn)}</Text>
+                  <Text style={heroStyles.heroSub}>
+                    {hero.payoutCount} {hero.payoutCount === 1 ? 'payout' : 'payouts'} · {hero.refundCount} {hero.refundCount === 1 ? 'refund' : 'refunds'}
+                  </Text>
                 </View>
-                <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyIn)}</Text>
-                <Text style={heroStyles.heroSub}>
-                  {hero.payoutCount} {hero.payoutCount === 1 ? 'payout' : 'payouts'} · {hero.refundCount} {hero.refundCount === 1 ? 'refund' : 'refunds'}
-                </Text>
-              </View>
 
-              <View style={heroStyles.heroDivider} />
+                <View style={heroStyles.heroDivider} />
 
-              <View style={[heroStyles.heroCol, { alignItems: 'flex-end' }]}>
-                <View style={heroStyles.heroLabelRow}>
-                  <Feather name="arrow-up" size={11} color="rgba(255,255,255,0.7)" />
-                  <Text style={[heroStyles.heroLabel, heroStyles.heroLabelOut]}>MONEY OUT</Text>
+                <View style={[heroStyles.heroCol, { alignItems: 'flex-end' }]}>
+                  <View style={heroStyles.heroLabelRow}>
+                    <Feather name="arrow-up" size={11} color="rgba(255,255,255,0.7)" />
+                    <Text style={[heroStyles.heroLabel, heroStyles.heroLabelOut]}>MONEY OUT</Text>
+                  </View>
+                  <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyOut)}</Text>
+                  <Text style={heroStyles.heroSub}>
+                    {hero.contribCount} {hero.contribCount === 1 ? 'contribution' : 'contributions'}
+                  </Text>
                 </View>
-                <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyOut)}</Text>
-                <Text style={heroStyles.heroSub}>
-                  {hero.contribCount} {hero.contribCount === 1 ? 'contribution' : 'contributions'}
-                </Text>
-              </View>
-            </LinearGradient>
+              </LinearGradient>
+            </Reveal>
 
             {/* Tabs */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>
-              {TABS.map((t) => {
-                const active = t === activeTab;
-                return (
-                  <Pressable key={t} onPress={() => setActiveTab(t)} style={[styles.tab, active && styles.tabActive]}>
-                    <Text style={[styles.tabText, active && styles.tabTextActive]}>{t}</Text>
-                    <Text style={[styles.tabCount, active && styles.tabCountActive]}>{counts[t]}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+            <Reveal index={3}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>
+                {TABS.map((t) => {
+                  const active = t === activeTab;
+                  return (
+                    <Pressable key={t} onPress={() => setActiveTab(t)} style={[styles.tab, active && styles.tabActive]}>
+                      <Text style={[styles.tabText, active && styles.tabTextActive]}>{t}</Text>
+                      <Text style={[styles.tabCount, active && styles.tabCountActive]}>{counts[t]}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </Reveal>
           </>
         )}
         renderSectionHeader={({ section }) => (

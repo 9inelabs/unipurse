@@ -6,6 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 /* Full datetime, e.g. "3 June 2026 · 14:08" */
 function formatStamp(iso) {
@@ -49,28 +50,30 @@ export default function NotificationDetail({ route, navigation }) {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Official brand mark */}
-        <View style={styles.logoTile}>
-          <Image
-            source={require('../assets/logo.png')}
-            style={styles.logoMark}
-            resizeMode="contain"
-          />
-        </View>
+        <Reveal index={0}>
+          {/* Official brand mark */}
+          <View style={styles.logoTile}>
+            <Image
+              source={require('../assets/logo.png')}
+              style={styles.logoMark}
+              resizeMode="contain"
+            />
+          </View>
 
-        {/* Official badge */}
-        <View style={styles.badge}>
-          <Feather name="check-circle" size={12} color={colors.greenD} />
-          <Text style={styles.badgeText}>Official · UniPurse</Text>
-        </View>
+          {/* Official badge */}
+          <View style={styles.badge}>
+            <Feather name="check-circle" size={12} color={colors.greenD} />
+            <Text style={styles.badgeText}>Official · UniPurse</Text>
+          </View>
 
-        {!!n.title && <Text style={styles.title}>{n.title}</Text>}
+          {!!n.title && <Text style={styles.title}>{n.title}</Text>}
 
-        {!!n.created_at && <Text style={styles.stamp}>{formatStamp(n.created_at)}</Text>}
+          {!!n.created_at && <Text style={styles.stamp}>{formatStamp(n.created_at)}</Text>}
 
-        <View style={styles.divider} />
+          <View style={styles.divider} />
 
-        {!!n.body && <Text style={styles.body}>{n.body}</Text>}
+          {!!n.body && <Text style={styles.body}>{n.body}</Text>}
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

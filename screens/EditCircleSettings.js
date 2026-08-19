@@ -23,6 +23,7 @@ import { intervalDays, intervalLabel } from '../lib/cycleMath';
 import { deriveCircleSchedule } from '../lib/CircleDates';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 const DAYS_OF_WEEK = [
   'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
@@ -332,7 +333,9 @@ export default function EditCircleSettings({ navigation, route }) {
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
+        <Reveal index={0}>
+          <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
+        </Reveal>
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -340,209 +343,223 @@ export default function EditCircleSettings({ navigation, route }) {
           keyboardShouldPersistTaps="handled"
         >
           {/* Circle Name */}
-          <View style={styles.fieldGroup}>
-            <View style={styles.labelRow}>
-              <Text style={styles.fieldLabel}>Circle name</Text>
-              <Text style={styles.charCount}>
-                {name.length} / {MAX_NAME_LENGTH}
-              </Text>
-            </View>
-            <TextInput
-              style={styles.textInput}
-              value={name}
-              onChangeText={(t) => setName(t.slice(0, MAX_NAME_LENGTH))}
-              placeholder="Circle name"
-              placeholderTextColor={colors.ink3}
-              maxLength={MAX_NAME_LENGTH}
-              autoCorrect={false}
-              autoCapitalize="words"
-            />
-          </View>
-
-          {/* Contribution frequency — editable only while forming */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Contribution frequency</Text>
-            {isForming ? (
-              <>
-                <View style={styles.freqRow}>
-                  {[
-                    { key: 'weekly', label: 'Weekly' },
-                    { key: 'monthly', label: 'Monthly' },
-                    { key: 'custom', label: 'Custom' },
-                  ].map((opt) => {
-                    const selected = opt.key === cadence;
-                    return (
-                      <Pressable
-                        key={opt.key}
-                        onPress={() => onCadence(opt.key)}
-                        style={[styles.freqItem, selected && styles.freqItemSelected]}
-                      >
-                        <Text style={[styles.freqText, selected && styles.freqTextSelected]}>
-                          {opt.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                {isCustom && (
-                  <View style={styles.customCard}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.customLabelText}>Repeat every (days)</Text>
-                      <Text style={[styles.freqHint, !customValid && styles.freqHintError]}>
-                        {customValid ? 'Between 1 and 90 days' : 'Enter a whole number from 1 to 90'}
-                      </Text>
-                    </View>
-                    <View style={styles.customInputBox}>
-                      <TextInput
-                        style={styles.customInput}
-                        value={intervalDaysValue != null ? String(intervalDaysValue) : ''}
-                        onChangeText={(t) => {
-                          const digits = t.replace(/[^0-9]/g, '');
-                          setIntervalDaysValue(digits === '' ? '' : parseInt(digits, 10));
-                        }}
-                        keyboardType="number-pad"
-                        maxLength={2}
-                        placeholder="5"
-                        placeholderTextColor={colors.ink3}
-                      />
-                    </View>
-                  </View>
-                )}
-              </>
-            ) : (
-              <>
-                <View style={styles.lockedInput}>
-                  <Text style={styles.lockedInputText}>{intervalLabel(circle)}</Text>
-                  <Feather name="lock" size={14} color={colors.ink2} />
-                </View>
-                <View style={styles.lockNote}>
-                  <Feather name="lock" size={10} color={colors.ink3} />
-                  <Text style={styles.lockNoteText}>Locked once the circle is full.</Text>
-                </View>
-              </>
-            )}
-          </View>
-
-          {/* Payout Day */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Payout Day</Text>
-            <Pressable
-              onPress={() => setDayPickerOpen(true)}
-              style={({ pressed }) => [
-                styles.selectButton,
-                pressed && { opacity: 0.7 },
-              ]}
-            >
-              <Text style={styles.selectButtonText}>{payoutDay}</Text>
-              <Feather name="chevron-right" size={18} color={colors.ink2} />
-            </Pressable>
-            {payoutDayChanged && (
-              <Text style={styles.payoutHint}>
-                Next payout will move to the next {payoutDay}.
-              </Text>
-            )}
-          </View>
-
-          {/* Auto-debit Toggle */}
-          <View style={styles.toggleCard}>
-            <View style={{ flex: 1, marginRight: 12 }}>
-              <Text style={styles.toggleTitle}>Auto-debit on due date</Text>
-              <Text style={styles.toggleSubtitle}>
-                Members debited automatically
-              </Text>
-            </View>
-            <Switch
-              value={autoDebit}
-              onValueChange={setAutoDebit}
-              trackColor={{ false: colors.border, true: colors.green }}
-              thumbColor="#ffffff"
-              ios_backgroundColor={colors.border}
-            />
-          </View>
-
-          {showLockedSection && (
-            <>
-              <Text style={styles.sectionLabel}>LOCKED FOR THIS CYCLE</Text>
-
-              {/* Contribution Amount */}
-              <View style={styles.fieldGroup}>
-                <View style={styles.labelRow}>
-                  <Text style={styles.fieldLabel}>Contribution amount</Text>
-                  <Pressable onPress={explainContribution} hitSlop={6}>
-                    <Text style={styles.helpLink}>Why can't I change this?</Text>
-                  </Pressable>
-                </View>
-                <View style={styles.lockedInput}>
-                  <Text style={styles.lockedInputText}>
-                    {contributionAmountLabel}
-                  </Text>
-                  <Feather name="lock" size={14} color={colors.ink2} />
-                </View>
-                <View style={styles.lockNote}>
-                  <Feather name="lock" size={10} color={colors.ink3} />
-                  <Text style={styles.lockNoteText}>
-                    Cannot change once a cycle has started
-                  </Text>
-                </View>
-              </View>
-
-              {/* Payout Order */}
-              <View style={styles.fieldGroup}>
-                <View style={styles.labelRow}>
-                  <Text style={styles.fieldLabel}>Payout order</Text>
-                  <Pressable onPress={explainPayoutOrder} hitSlop={6}>
-                    <Text style={styles.helpLink}>Why can't I change this?</Text>
-                  </Pressable>
-                </View>
-                <View style={styles.lockedInput}>
-                  <Text style={styles.lockedInputText}>{payoutOrderLabel}</Text>
-                  <Feather name="lock" size={14} color={colors.ink2} />
-                </View>
-                <View style={styles.lockNote}>
-                  <Feather name="lock" size={10} color={colors.ink3} />
-                  <Text style={styles.lockNoteText}>
-                    Locked after the first disbursement
-                  </Text>
-                </View>
-              </View>
-
-              {/* Info Banner */}
-              <View style={styles.infoBanner}>
-                <Feather name="info" size={14} color={colors.blue} />
-                <Text style={styles.infoBannerText}>
-                  Changes to editable fields take effect{' '}
-                  <Text style={styles.infoBannerStrong}>from the next round.</Text>
+          <Reveal index={1}>
+            <View style={styles.fieldGroup}>
+              <View style={styles.labelRow}>
+                <Text style={styles.fieldLabel}>Circle name</Text>
+                <Text style={styles.charCount}>
+                  {name.length} / {MAX_NAME_LENGTH}
                 </Text>
               </View>
-            </>
+              <TextInput
+                style={styles.textInput}
+                value={name}
+                onChangeText={(t) => setName(t.slice(0, MAX_NAME_LENGTH))}
+                placeholder="Circle name"
+                placeholderTextColor={colors.ink3}
+                maxLength={MAX_NAME_LENGTH}
+                autoCorrect={false}
+                autoCapitalize="words"
+              />
+            </View>
+          </Reveal>
+
+          {/* Contribution frequency — editable only while forming */}
+          <Reveal index={2}>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Contribution frequency</Text>
+              {isForming ? (
+                <>
+                  <View style={styles.freqRow}>
+                    {[
+                      { key: 'weekly', label: 'Weekly' },
+                      { key: 'monthly', label: 'Monthly' },
+                      { key: 'custom', label: 'Custom' },
+                    ].map((opt) => {
+                      const selected = opt.key === cadence;
+                      return (
+                        <Pressable
+                          key={opt.key}
+                          onPress={() => onCadence(opt.key)}
+                          style={[styles.freqItem, selected && styles.freqItemSelected]}
+                        >
+                          <Text style={[styles.freqText, selected && styles.freqTextSelected]}>
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {isCustom && (
+                    <View style={styles.customCard}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.customLabelText}>Repeat every (days)</Text>
+                        <Text style={[styles.freqHint, !customValid && styles.freqHintError]}>
+                          {customValid ? 'Between 1 and 90 days' : 'Enter a whole number from 1 to 90'}
+                        </Text>
+                      </View>
+                      <View style={styles.customInputBox}>
+                        <TextInput
+                          style={styles.customInput}
+                          value={intervalDaysValue != null ? String(intervalDaysValue) : ''}
+                          onChangeText={(t) => {
+                            const digits = t.replace(/[^0-9]/g, '');
+                            setIntervalDaysValue(digits === '' ? '' : parseInt(digits, 10));
+                          }}
+                          keyboardType="number-pad"
+                          maxLength={2}
+                          placeholder="5"
+                          placeholderTextColor={colors.ink3}
+                        />
+                      </View>
+                    </View>
+                  )}
+                </>
+              ) : (
+                <>
+                  <View style={styles.lockedInput}>
+                    <Text style={styles.lockedInputText}>{intervalLabel(circle)}</Text>
+                    <Feather name="lock" size={14} color={colors.ink2} />
+                  </View>
+                  <View style={styles.lockNote}>
+                    <Feather name="lock" size={10} color={colors.ink3} />
+                    <Text style={styles.lockNoteText}>Locked once the circle is full.</Text>
+                  </View>
+                </>
+              )}
+            </View>
+          </Reveal>
+
+          {/* Payout Day */}
+          <Reveal index={3}>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Payout Day</Text>
+              <Pressable
+                onPress={() => setDayPickerOpen(true)}
+                style={({ pressed }) => [
+                  styles.selectButton,
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Text style={styles.selectButtonText}>{payoutDay}</Text>
+                <Feather name="chevron-right" size={18} color={colors.ink2} />
+              </Pressable>
+              {payoutDayChanged && (
+                <Text style={styles.payoutHint}>
+                  Next payout will move to the next {payoutDay}.
+                </Text>
+              )}
+            </View>
+          </Reveal>
+
+          {/* Auto-debit Toggle */}
+          <Reveal index={4}>
+            <View style={styles.toggleCard}>
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <Text style={styles.toggleTitle}>Auto-debit on due date</Text>
+                <Text style={styles.toggleSubtitle}>
+                  Members debited automatically
+                </Text>
+              </View>
+              <Switch
+                value={autoDebit}
+                onValueChange={setAutoDebit}
+                trackColor={{ false: colors.border, true: colors.green }}
+                thumbColor="#ffffff"
+                ios_backgroundColor={colors.border}
+              />
+            </View>
+          </Reveal>
+
+          {showLockedSection && (
+            <Reveal index={5}>
+              <>
+                <Text style={styles.sectionLabel}>LOCKED FOR THIS CYCLE</Text>
+
+                {/* Contribution Amount */}
+                <View style={styles.fieldGroup}>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.fieldLabel}>Contribution amount</Text>
+                    <Pressable onPress={explainContribution} hitSlop={6}>
+                      <Text style={styles.helpLink}>Why can't I change this?</Text>
+                    </Pressable>
+                  </View>
+                  <View style={styles.lockedInput}>
+                    <Text style={styles.lockedInputText}>
+                      {contributionAmountLabel}
+                    </Text>
+                    <Feather name="lock" size={14} color={colors.ink2} />
+                  </View>
+                  <View style={styles.lockNote}>
+                    <Feather name="lock" size={10} color={colors.ink3} />
+                    <Text style={styles.lockNoteText}>
+                      Cannot change once a cycle has started
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Payout Order */}
+                <View style={styles.fieldGroup}>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.fieldLabel}>Payout order</Text>
+                    <Pressable onPress={explainPayoutOrder} hitSlop={6}>
+                      <Text style={styles.helpLink}>Why can't I change this?</Text>
+                    </Pressable>
+                  </View>
+                  <View style={styles.lockedInput}>
+                    <Text style={styles.lockedInputText}>{payoutOrderLabel}</Text>
+                    <Feather name="lock" size={14} color={colors.ink2} />
+                  </View>
+                  <View style={styles.lockNote}>
+                    <Feather name="lock" size={10} color={colors.ink3} />
+                    <Text style={styles.lockNoteText}>
+                      Locked after the first disbursement
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Info Banner */}
+                <View style={styles.infoBanner}>
+                  <Feather name="info" size={14} color={colors.blue} />
+                  <Text style={styles.infoBannerText}>
+                    Changes to editable fields take effect{' '}
+                    <Text style={styles.infoBannerStrong}>from the next round.</Text>
+                  </Text>
+                </View>
+              </>
+            </Reveal>
           )}
 
           {/* ── Danger zone ── */}
-          <Text style={[styles.sectionLabel, { marginTop: 24, color: colors.red }]}>DANGER ZONE</Text>
-          <View style={styles.dangerCard}>
-            <View style={styles.dangerTextWrap}>
-              <Text style={styles.dangerTitle}>Delete this circle</Text>
-              <Text style={styles.dangerSub}>
-                {deletable
-                  ? "Permanently removes it from everyone’s lists. History is kept for records."
-                  : deleteReason}
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => deletable && setConfirmOpen(true)}
-              disabled={!deletable}
-              style={({ pressed }) => [
-                styles.deleteBtn,
-                !deletable && styles.deleteBtnDisabled,
-                pressed && deletable && { opacity: 0.85 },
-              ]}
-            >
-              <Feather name="trash-2" size={15} color={deletable ? colors.red : colors.ink3} />
-              <Text style={[styles.deleteBtnText, !deletable && { color: colors.ink3 }]}>
-                Delete circle
-              </Text>
-            </Pressable>
-          </View>
+          <Reveal index={6}>
+            <>
+              <Text style={[styles.sectionLabel, { marginTop: 24, color: colors.red }]}>DANGER ZONE</Text>
+              <View style={styles.dangerCard}>
+                <View style={styles.dangerTextWrap}>
+                  <Text style={styles.dangerTitle}>Delete this circle</Text>
+                  <Text style={styles.dangerSub}>
+                    {deletable
+                      ? "Permanently removes it from everyone’s lists. History is kept for records."
+                      : deleteReason}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => deletable && setConfirmOpen(true)}
+                  disabled={!deletable}
+                  style={({ pressed }) => [
+                    styles.deleteBtn,
+                    !deletable && styles.deleteBtnDisabled,
+                    pressed && deletable && { opacity: 0.85 },
+                  ]}
+                >
+                  <Feather name="trash-2" size={15} color={deletable ? colors.red : colors.ink3} />
+                  <Text style={[styles.deleteBtnText, !deletable && { color: colors.ink3 }]}>
+                    Delete circle
+                  </Text>
+                </Pressable>
+              </View>
+            </>
+          </Reveal>
         </ScrollView>
       </SafeAreaView>
 

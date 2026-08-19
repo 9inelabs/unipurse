@@ -16,6 +16,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 
 import WizardHeader from '../../components/WizardHeader';
 import PrimaryButton from '../../components/PrimaryButton';
+import Reveal from '../../components/Reveal';
 import { useNewCircle, formatNaira } from './NewCircleContext';
 import {
   CADENCES,
@@ -91,219 +92,239 @@ export default function ContributionAmountScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
       >
         {/* Big amount display */}
-        <View style={styles.amountBlock}>
-          <Text style={styles.amountLabel}>CONTRIBUTION PER MEMBER</Text>
-          <TouchableOpacity
-            onPress={() => setEditingAmount(true)}
-            activeOpacity={0.8}
-            style={styles.amountRow}
-          >
-            <Text style={styles.amountCurrency}>₦</Text>
-            {editingAmount ? (
-              <TextInput
-                autoFocus
-                keyboardType="number-pad"
-                value={String(draft.contributionAmount)}
-                onChangeText={(t) =>
-                  update({ contributionAmount: Number(t.replace(/[^0-9]/g, '')) || 0 })
-                }
-                onBlur={() => setEditingAmount(false)}
-                style={styles.amountInput}
-              />
-            ) : (
-              <Text style={styles.amountValue}>{amountDisplay}</Text>
-            )}
-          </TouchableOpacity>
+        <Reveal index={0}>
+          <View style={styles.amountBlock}>
+            <Text style={styles.amountLabel}>CONTRIBUTION PER MEMBER</Text>
+            <TouchableOpacity
+              onPress={() => setEditingAmount(true)}
+              activeOpacity={0.8}
+              style={styles.amountRow}
+            >
+              <Text style={styles.amountCurrency}>₦</Text>
+              {editingAmount ? (
+                <TextInput
+                  autoFocus
+                  keyboardType="number-pad"
+                  value={String(draft.contributionAmount)}
+                  onChangeText={(t) =>
+                    update({ contributionAmount: Number(t.replace(/[^0-9]/g, '')) || 0 })
+                  }
+                  onBlur={() => setEditingAmount(false)}
+                  style={styles.amountInput}
+                />
+              ) : (
+                <Text style={styles.amountValue}>{amountDisplay}</Text>
+              )}
+            </TouchableOpacity>
 
-          {/* Quick-pick chips */}
-          <View style={styles.chipRow}>
-            {QUICK_AMOUNTS.map((amt) => {
-              const selected = amt === draft.contributionAmount;
+            {/* Quick-pick chips */}
+            <View style={styles.chipRow}>
+              {QUICK_AMOUNTS.map((amt) => {
+                const selected = amt === draft.contributionAmount;
+                return (
+                  <TouchableOpacity
+                    key={amt}
+                    onPress={() => update({ contributionAmount: amt })}
+                    activeOpacity={0.8}
+                    style={[styles.chip, selected && styles.chipSelected]}
+                  >
+                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                      {formatNaira(amt)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </Reveal>
+
+        {/* Cadence segmented control */}
+        <Reveal index={1}>
+          <View style={styles.cadenceRow}>
+            {CADENCES.map((c) => {
+              const selected = c.key === draft.cadence;
               return (
                 <TouchableOpacity
-                  key={amt}
-                  onPress={() => update({ contributionAmount: amt })}
+                  key={c.key}
+                  onPress={() => onCadence(c.key)}
                   activeOpacity={0.8}
-                  style={[styles.chip, selected && styles.chipSelected]}
+                  style={[styles.cadenceItem, selected && styles.cadenceItemSelected]}
                 >
-                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                    {formatNaira(amt)}
+                  <Text style={[styles.cadenceText, selected && styles.cadenceTextSelected]}>
+                    {c.label}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
-        </View>
-
-        {/* Cadence segmented control */}
-        <View style={styles.cadenceRow}>
-          {CADENCES.map((c) => {
-            const selected = c.key === draft.cadence;
-            return (
-              <TouchableOpacity
-                key={c.key}
-                onPress={() => onCadence(c.key)}
-                activeOpacity={0.8}
-                style={[styles.cadenceItem, selected && styles.cadenceItemSelected]}
-              >
-                <Text style={[styles.cadenceText, selected && styles.cadenceTextSelected]}>
-                  {c.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        </Reveal>
 
         {/* Custom interval — shown only when "Custom" is selected */}
         {isCustom && (
-          <View style={styles.intervalCard}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.membersTitle}>Repeat every (days)</Text>
-              <Text style={[styles.membersHelp, !customValid && { color: colors.red }]}>
-                {customValid ? 'Between 1 and 90 days' : 'Enter a whole number from 1 to 90'}
-              </Text>
+          <Reveal index={2}>
+            <View style={styles.intervalCard}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.membersTitle}>Repeat every (days)</Text>
+                <Text style={[styles.membersHelp, !customValid && { color: colors.red }]}>
+                  {customValid ? 'Between 1 and 90 days' : 'Enter a whole number from 1 to 90'}
+                </Text>
+              </View>
+              <View style={styles.intervalInputBox}>
+                <TextInput
+                  style={styles.intervalInput}
+                  value={draft.interval_days != null ? String(draft.interval_days) : ''}
+                  onChangeText={(t) => {
+                    const digits = t.replace(/[^0-9]/g, '');
+                    update({ interval_days: digits === '' ? '' : parseInt(digits, 10) });
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  placeholder="5"
+                  placeholderTextColor={colors.ink3}
+                />
+              </View>
             </View>
-            <View style={styles.intervalInputBox}>
-              <TextInput
-                style={styles.intervalInput}
-                value={draft.interval_days != null ? String(draft.interval_days) : ''}
-                onChangeText={(t) => {
-                  const digits = t.replace(/[^0-9]/g, '');
-                  update({ interval_days: digits === '' ? '' : parseInt(digits, 10) });
-                }}
-                keyboardType="number-pad"
-                maxLength={2}
-                placeholder="5"
-                placeholderTextColor={colors.ink3}
-              />
-            </View>
-          </View>
+          </Reveal>
         )}
 
         {/* Disbursement preference */}
-        <Text style={styles.disburseLabel}>Disbursement</Text>
-        <View style={styles.cadenceRow}>
-          {[
-            { value: false, label: 'Manual' },
-            { value: true, label: 'Automatic' },
-          ].map((opt) => {
-            const selected = !!draft.auto_disburse === opt.value;
-            return (
-              <TouchableOpacity
-                key={String(opt.value)}
-                onPress={() => update({ auto_disburse: opt.value })}
-                activeOpacity={0.8}
-                style={[styles.cadenceItem, selected && styles.disburseItemSelected]}
-              >
-                <Text style={[styles.cadenceText, selected && styles.disburseTextSelected]}>
-                  {opt.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <Text style={styles.disburseHelp}>
-          {draft.auto_disburse
-            ? 'Payouts are sent to the next member automatically on each payout date.'
-            : "You'll get a reminder to release each payout yourself."}
-        </Text>
-
-        {/* Maximum members */}
-        <View style={styles.membersCard}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.membersTitle}>Maximum members</Text>
-            <Text style={styles.membersHelp}>You can invite more after creation</Text>
-          </View>
-          <View style={styles.stepper}>
-            <TouchableOpacity
-              onPress={() => setMembers(-1)}
-              activeOpacity={0.7}
-              hitSlop={6}
-              style={[styles.stepperBtn, { backgroundColor: colors.surface }]}
-              accessibilityLabel="Decrease members"
-            >
-              <Feather name="minus" size={14} color={colors.ink} />
-            </TouchableOpacity>
-            <Text style={styles.stepperValue}>{draft.maxMembers}</Text>
-            <TouchableOpacity
-              onPress={() => setMembers(1)}
-              activeOpacity={0.7}
-              hitSlop={6}
-              style={[styles.stepperBtn, { backgroundColor: colors.green }]}
-              accessibilityLabel="Increase members"
-            >
-              <Feather name="plus" size={14} color={colors.onGreen} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Live Calculation card */}
-        <LiveCalcCard
-          colors={colors}
-          isDark={isDark}
-          contributionAmount={draft.contributionAmount}
-          insuranceCut={calc.insuranceCut}
-          debitPerMember={calc.debitPerMember}
-          poolPerRound={calc.poolPerRound}
-          serviceFee={calc.serviceFee}
-          netPayout={calc.netPayout}
-        />
-
-        {/* Start Date — taps open the date picker overlay */}
-        <View style={styles.fieldBlock}>
-          <Text style={styles.fieldLabel}>Start Date</Text>
-          <TouchableOpacity
-            onPress={() => setShowDatePicker(true)}
-            activeOpacity={0.8}
-            style={styles.dateField}
-          >
-            <Text style={styles.dateText}>{formatStartDate(draft.startDate)}</Text>
-            <Feather name="calendar" size={18} color={colors.ink2} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Payout Day */}
-        <DayPicker
-          label="Payout Day"
-          selected={draft.payoutDay}
-          onSelect={(d) => update({ payoutDay: d })}
-          colors={colors}
-          styles={styles}
-        />
-
-        {/* Reminders */}
-        <View style={styles.fieldBlock}>
-          <Text style={styles.fieldLabel}>Send Reminders</Text>
-          <View style={styles.reminderRow}>
-            {REMINDER_OPTIONS.map((r) => {
-              const selected = draft.reminderOffset === r.key;
+        <Reveal index={3}>
+          <Text style={styles.disburseLabel}>Disbursement</Text>
+          <View style={styles.cadenceRow}>
+            {[
+              { value: false, label: 'Manual' },
+              { value: true, label: 'Automatic' },
+            ].map((opt) => {
+              const selected = !!draft.auto_disburse === opt.value;
               return (
                 <TouchableOpacity
-                  key={r.key}
-                  onPress={() => update({ reminderOffset: r.key })}
+                  key={String(opt.value)}
+                  onPress={() => update({ auto_disburse: opt.value })}
                   activeOpacity={0.8}
-                  style={[
-                    styles.reminderChip,
-                    selected && styles.reminderChipSelected,
-                  ]}
+                  style={[styles.cadenceItem, selected && styles.disburseItemSelected]}
                 >
-                  <Text style={[styles.reminderText, selected && styles.reminderTextSelected]}>
-                    {r.label}
+                  <Text style={[styles.cadenceText, selected && styles.disburseTextSelected]}>
+                    {opt.label}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
-        </View>
+          <Text style={styles.disburseHelp}>
+            {draft.auto_disburse
+              ? 'Payouts are sent to the next member automatically on each payout date.'
+              : "You'll get a reminder to release each payout yourself."}
+          </Text>
+        </Reveal>
+
+        {/* Maximum members */}
+        <Reveal index={4}>
+          <View style={styles.membersCard}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.membersTitle}>Maximum members</Text>
+              <Text style={styles.membersHelp}>You can invite more after creation</Text>
+            </View>
+            <View style={styles.stepper}>
+              <TouchableOpacity
+                onPress={() => setMembers(-1)}
+                activeOpacity={0.7}
+                hitSlop={6}
+                style={[styles.stepperBtn, { backgroundColor: colors.surface }]}
+                accessibilityLabel="Decrease members"
+              >
+                <Feather name="minus" size={14} color={colors.ink} />
+              </TouchableOpacity>
+              <Text style={styles.stepperValue}>{draft.maxMembers}</Text>
+              <TouchableOpacity
+                onPress={() => setMembers(1)}
+                activeOpacity={0.7}
+                hitSlop={6}
+                style={[styles.stepperBtn, { backgroundColor: colors.green }]}
+                accessibilityLabel="Increase members"
+              >
+                <Feather name="plus" size={14} color={colors.onGreen} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Reveal>
+
+        {/* Live Calculation card */}
+        <Reveal index={5}>
+          <LiveCalcCard
+            colors={colors}
+            isDark={isDark}
+            contributionAmount={draft.contributionAmount}
+            insuranceCut={calc.insuranceCut}
+            debitPerMember={calc.debitPerMember}
+            poolPerRound={calc.poolPerRound}
+            serviceFee={calc.serviceFee}
+            netPayout={calc.netPayout}
+          />
+        </Reveal>
+
+        {/* Start Date — taps open the date picker overlay */}
+        <Reveal index={6}>
+          <View style={styles.fieldBlock}>
+            <Text style={styles.fieldLabel}>Start Date</Text>
+            <TouchableOpacity
+              onPress={() => setShowDatePicker(true)}
+              activeOpacity={0.8}
+              style={styles.dateField}
+            >
+              <Text style={styles.dateText}>{formatStartDate(draft.startDate)}</Text>
+              <Feather name="calendar" size={18} color={colors.ink2} />
+            </TouchableOpacity>
+          </View>
+        </Reveal>
+
+        {/* Payout Day */}
+        <Reveal index={7}>
+          <DayPicker
+            label="Payout Day"
+            selected={draft.payoutDay}
+            onSelect={(d) => update({ payoutDay: d })}
+            colors={colors}
+            styles={styles}
+          />
+        </Reveal>
+
+        {/* Reminders */}
+        <Reveal index={8}>
+          <View style={styles.fieldBlock}>
+            <Text style={styles.fieldLabel}>Send Reminders</Text>
+            <View style={styles.reminderRow}>
+              {REMINDER_OPTIONS.map((r) => {
+                const selected = draft.reminderOffset === r.key;
+                return (
+                  <TouchableOpacity
+                    key={r.key}
+                    onPress={() => update({ reminderOffset: r.key })}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.reminderChip,
+                      selected && styles.reminderChipSelected,
+                    ]}
+                  >
+                    <Text style={[styles.reminderText, selected && styles.reminderTextSelected]}>
+                      {r.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </Reveal>
 
         {/* Continue */}
-        <View style={styles.cta}>
-          <PrimaryButton
-            label="Continue"
-            onPress={() => navigation.navigate('ProtectionPolicy')}
-            disabled={draft.contributionAmount <= 0 || !customValid}
-          />
-        </View>
+        <Reveal index={9}>
+          <View style={styles.cta}>
+            <PrimaryButton
+              label="Continue"
+              onPress={() => navigation.navigate('ProtectionPolicy')}
+              disabled={draft.contributionAmount <= 0 || !customValid}
+            />
+          </View>
+        </Reveal>
       </ScrollView>
 
       {/* Date picker overlay — Android shows native dialog; iOS gets our Modal */}

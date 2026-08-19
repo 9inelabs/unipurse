@@ -8,6 +8,7 @@ import { Feather } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
+import Reveal from '../components/Reveal';
 
 const RECOVERY_FEE_RATE = 0.10;
 
@@ -87,60 +88,70 @@ export default function RecoveryNotice({ navigation, route }) {
       <Header onBack={() => navigation.goBack()} colors={colors} styles={styles} />
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
-        <View style={styles.heroIcon}>
-          <Feather name="alert-triangle" size={30} color="#fff" />
-        </View>
-        <Text style={styles.title}>Action required</Text>
-        <Text style={styles.subtitle}>
-          A contribution was missed. Settling it now keeps your trust score and circle standing intact.
-        </Text>
-
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryText}>
-            You missed your contribution of{' '}
-            <Text style={styles.summaryBold}>₦{nairaPlain(data.amount)}</Text> to{' '}
-            <Text style={styles.summaryBold}>{data.circleName}</Text>
-            {data.dueDate ? <> on <Text style={styles.summaryBold}>{fmtDay(data.dueDate)}</Text>.</> : '.'}
+        <Reveal index={0}>
+          <View style={styles.heroIcon}>
+            <Feather name="alert-triangle" size={30} color="#fff" />
+          </View>
+          <Text style={styles.title}>Action required</Text>
+          <Text style={styles.subtitle}>
+            A contribution was missed. Settling it now keeps your trust score and circle standing intact.
           </Text>
-        </View>
+        </Reveal>
 
-        <Text style={styles.sectionTitle}>What happens next</Text>
-        <View style={styles.stepsCard}>
-          {STEPS.map((s, i) => (
-            <View key={s.n} style={[styles.step, i < STEPS.length - 1 && styles.stepBorder]}>
-              <View style={[styles.stepNum, s.active && styles.stepNumActive]}>
-                <Text style={[styles.stepNumText, s.active && styles.stepNumTextActive]}>{s.n}</Text>
+        <Reveal index={1}>
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryText}>
+              You missed your contribution of{' '}
+              <Text style={styles.summaryBold}>₦{nairaPlain(data.amount)}</Text> to{' '}
+              <Text style={styles.summaryBold}>{data.circleName}</Text>
+              {data.dueDate ? <> on <Text style={styles.summaryBold}>{fmtDay(data.dueDate)}</Text>.</> : '.'}
+            </Text>
+          </View>
+        </Reveal>
+
+        <Reveal index={2}>
+          <Text style={styles.sectionTitle}>What happens next</Text>
+          <View style={styles.stepsCard}>
+            {STEPS.map((s, i) => (
+              <View key={s.n} style={[styles.step, i < STEPS.length - 1 && styles.stepBorder]}>
+                <View style={[styles.stepNum, s.active && styles.stepNumActive]}>
+                  <Text style={[styles.stepNumText, s.active && styles.stepNumTextActive]}>{s.n}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.stepTitle, !s.active && { color: colors.ink2 }]}>{s.title}</Text>
+                  <Text style={styles.stepBody}>{s.body}</Text>
+                </View>
+                <View style={[styles.stepTag, s.active && styles.stepTagActive]}>
+                  <Text style={[styles.stepTagText, s.active && styles.stepTagTextActive]}>{s.tag}</Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.stepTitle, !s.active && { color: colors.ink2 }]}>{s.title}</Text>
-                <Text style={styles.stepBody}>{s.body}</Text>
-              </View>
-              <View style={[styles.stepTag, s.active && styles.stepTagActive]}>
-                <Text style={[styles.stepTagText, s.active && styles.stepTagTextActive]}>{s.tag}</Text>
-              </View>
+            ))}
+          </View>
+        </Reveal>
+
+        <Reveal index={3}>
+          <Text style={styles.sectionTitle}>Outstanding amount</Text>
+          <View style={styles.amountCard}>
+            <View style={styles.amountRow}>
+              <Text style={styles.amountLabel}>Original contribution</Text>
+              <Text style={styles.amountValue}>₦{nairaPlain(data.amount)}</Text>
             </View>
-          ))}
-        </View>
+            <View style={[styles.amountRow, styles.amountRowBorder]}>
+              <Text style={styles.amountLabel}>Recovery fee (10%)</Text>
+              <Text style={styles.amountValue}>₦{nairaPlain(fee)}</Text>
+            </View>
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Total due</Text>
+              <Text style={styles.totalValue}>₦{nairaPlain(total)}</Text>
+            </View>
+          </View>
+        </Reveal>
 
-        <Text style={styles.sectionTitle}>Outstanding amount</Text>
-        <View style={styles.amountCard}>
-          <View style={styles.amountRow}>
-            <Text style={styles.amountLabel}>Original contribution</Text>
-            <Text style={styles.amountValue}>₦{nairaPlain(data.amount)}</Text>
-          </View>
-          <View style={[styles.amountRow, styles.amountRowBorder]}>
-            <Text style={styles.amountLabel}>Recovery fee (10%)</Text>
-            <Text style={styles.amountValue}>₦{nairaPlain(fee)}</Text>
-          </View>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Total due</Text>
-            <Text style={styles.totalValue}>₦{nairaPlain(total)}</Text>
-          </View>
-        </View>
-
-        <Pressable onPress={payNow} style={({ pressed }) => [styles.payBtn, pressed && { opacity: 0.9 }]}>
-          <Text style={styles.payBtnText}>Pay ₦{nairaPlain(total)} now</Text>
-        </Pressable>
+        <Reveal index={4}>
+          <Pressable onPress={payNow} style={({ pressed }) => [styles.payBtn, pressed && { opacity: 0.9 }]}>
+            <Text style={styles.payBtnText}>Pay ₦{nairaPlain(total)} now</Text>
+          </Pressable>
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

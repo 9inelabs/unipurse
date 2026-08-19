@@ -24,6 +24,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import CircleDetailSkeleton from '../components/skeletons/CircleDetailSkeleton';
 import PremiumConfirmModal from '../components/PremiumConfirmModal';
 import ChatPreview from '../components/ChatPreview';
+import Reveal from '../components/Reveal';
 
 const INSURANCE_RATE = 0.10;
 const SERVICE_FEE_RATE = 0.02;
@@ -404,17 +405,19 @@ export default function CircleDetail({ navigation, route }) {
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <Header
-          title={`Circle · ${circle.name}`}
-          isLeader={isLeader}
-          onBack={handleBack}
-          onMembers={handleViewMembers}
-          onAnalytics={handleViewAnalytics}
-          onChat={handleViewChat}
-          onSettings={handleSettings}
-          colors={colors}
-          styles={styles}
-        />
+        <Reveal index={0}>
+          <Header
+            title={`Circle · ${circle.name}`}
+            isLeader={isLeader}
+            onBack={handleBack}
+            onMembers={handleViewMembers}
+            onAnalytics={handleViewAnalytics}
+            onChat={handleViewChat}
+            onSettings={handleSettings}
+            colors={colors}
+            styles={styles}
+          />
+        </Reveal>
 
         <ScrollView
           style={styles.scroll}
@@ -424,126 +427,144 @@ export default function CircleDetail({ navigation, route }) {
           ]}
           showsVerticalScrollIndicator={false}
         >
-          <HeroCard
-            status={status}
-            collected={collected}
-            total={totalPool}
-            progressPct={progressPct}
-            subtext={heroSubtext(status, members.length, paidCount, memberLimit)}
-            roundText={roundLabel(circle)}
-            heroText={heroText}
-            heroTextMuted={heroTextMuted}
-          />
+          <Reveal index={1}>
+            <HeroCard
+              status={status}
+              collected={collected}
+              total={totalPool}
+              progressPct={progressPct}
+              subtext={heroSubtext(status, members.length, paidCount, memberLimit)}
+              roundText={roundLabel(circle)}
+              heroText={heroText}
+              heroTextMuted={heroTextMuted}
+            />
+          </Reveal>
 
           {/* Restart card: shown when cycle is completed AND viewer is leader */}
           {status === 'COMPLETED' && isLeader && (
-            <LeaderRestartCard
-              memberCount={members.length}
-              onPress={openRestartModal}
-              colors={colors}
-              styles={styles}
-            />
-          )}
-
-          {recipient && status !== 'FORMING' && status !== 'COMPLETED' && (
-            <>
-              <Text style={styles.sectionTitle}>This round's recipient</Text>
-
-              {isLeader && status === 'READY' && (
-                <LeaderDisburseCard
-                  slotNumber={recipientSlot}
-                  onPress={openDisburseModal}
-                  colors={colors}
-                  styles={styles}
-                />
-              )}
-
-              {isLeader && status === 'COLLECTING' && (
-                <SendReminderButton onPress={handleSendReminder} colors={colors} styles={styles} />
-              )}
-
-              <RecipientCard
-                member={recipient}
-                slotNumber={recipientSlot}
-                statusLabel={
-                  status === 'READY' ? 'Ready to receive' : 'Is collecting'
-                }
-                dueDate={circle.next_contribution_date}
+            <Reveal index={2}>
+              <LeaderRestartCard
+                memberCount={members.length}
+                onPress={openRestartModal}
                 colors={colors}
                 styles={styles}
               />
-            </>
+            </Reveal>
           )}
 
-          {viewerHasPaid && status === 'COLLECTING' && (
-            <View style={styles.paidNotice}>
-              <Feather name="check-circle" size={18} color={colors.posText} />
-              <Text style={styles.paidNoticeText}>
-                You've paid for Round {recipientSlot}. Waiting for {memberLimit - paidCount} more
-                {memberLimit - paidCount === 1 ? ' member' : ' members'}.
-              </Text>
-            </View>
-          )}
+          {recipient && status !== 'FORMING' && status !== 'COMPLETED' && (
+            <Reveal index={3}>
+              <>
+                <Text style={styles.sectionTitle}>This round's recipient</Text>
 
-          <StatsRow
-            insurance={insurance}
-            netPayout={netPayout}
-            slotNumber={recipientSlot}
-            colors={colors}
-            styles={styles}
-          />
+                {isLeader && status === 'READY' && (
+                  <LeaderDisburseCard
+                    slotNumber={recipientSlot}
+                    onPress={openDisburseModal}
+                    colors={colors}
+                    styles={styles}
+                  />
+                )}
 
-          {/* Circle chat preview — latest message, taps through to full chat */}
-          <ChatPreview
-            circleId={circleId}
-            circleName={circle.name}
-            avatarUrl={circle.avatar_url}
-          />
+                {isLeader && status === 'COLLECTING' && (
+                  <SendReminderButton onPress={handleSendReminder} colors={colors} styles={styles} />
+                )}
 
-          <View style={styles.membersHeader}>
-            <Text style={styles.membersHeaderTitle}>Members Status</Text>
-            <Pressable onPress={handleViewSchedule} hitSlop={8}>
-              <Text style={styles.scheduleLink}>View payout schedule {'>'}</Text>
-            </Pressable>
-          </View>
-
-          {paidMembers.length === 0 ? (
-            <View style={styles.emptyMembersWrap}>
-              <Text style={styles.emptyMembersText}>
-                {status === 'FORMING'
-                  ? 'Contributions will appear here once the cycle starts.'
-                  : status === 'COMPLETED'
-                  ? 'This cycle is complete.'
-                  : 'No contributions yet for this round.'}
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.membersList}>
-              {paidMembers.map((m, idx) => (
-                <MemberRow
-                  key={m.user_id}
-                  member={m}
-                  isViewer={m.user_id === viewerId}
-                  isLast={idx === paidMembers.length - 1}
+                <RecipientCard
+                  member={recipient}
+                  slotNumber={recipientSlot}
+                  statusLabel={
+                    status === 'READY' ? 'Ready to receive' : 'Is collecting'
+                  }
+                  dueDate={circle.next_contribution_date}
                   colors={colors}
                   styles={styles}
                 />
-              ))}
-            </View>
+              </>
+            </Reveal>
           )}
 
-          <View style={styles.footnote}>
-            <Feather name="shield" size={16} color={colors.blue} />
-            <Text style={styles.footnoteText}>
-              If anyone defaults, the{' '}
-              <Text style={styles.footnoteBold}>insurance pool</Text> covers the
-              shortfall. The payout to{' '}
-              <Text style={styles.footnoteHighlight}>
-                Slot #{recipientSlot}
-              </Text>{' '}
-              is guaranteed.
-            </Text>
-          </View>
+          {viewerHasPaid && status === 'COLLECTING' && (
+            <Reveal index={4}>
+              <View style={styles.paidNotice}>
+                <Feather name="check-circle" size={18} color={colors.posText} />
+                <Text style={styles.paidNoticeText}>
+                  You've paid for Round {recipientSlot}. Waiting for {memberLimit - paidCount} more
+                  {memberLimit - paidCount === 1 ? ' member' : ' members'}.
+                </Text>
+              </View>
+            </Reveal>
+          )}
+
+          <Reveal index={5}>
+            <StatsRow
+              insurance={insurance}
+              netPayout={netPayout}
+              slotNumber={recipientSlot}
+              colors={colors}
+              styles={styles}
+            />
+          </Reveal>
+
+          {/* Circle chat preview — latest message, taps through to full chat */}
+          <Reveal index={6}>
+            <ChatPreview
+              circleId={circleId}
+              circleName={circle.name}
+              avatarUrl={circle.avatar_url}
+            />
+          </Reveal>
+
+          <Reveal index={7}>
+            <View style={styles.membersHeader}>
+              <Text style={styles.membersHeaderTitle}>Members Status</Text>
+              <Pressable onPress={handleViewSchedule} hitSlop={8}>
+                <Text style={styles.scheduleLink}>View payout schedule {'>'}</Text>
+              </Pressable>
+            </View>
+          </Reveal>
+
+          <Reveal index={8}>
+            {paidMembers.length === 0 ? (
+              <View style={styles.emptyMembersWrap}>
+                <Text style={styles.emptyMembersText}>
+                  {status === 'FORMING'
+                    ? 'Contributions will appear here once the cycle starts.'
+                    : status === 'COMPLETED'
+                    ? 'This cycle is complete.'
+                    : 'No contributions yet for this round.'}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.membersList}>
+                {paidMembers.map((m, idx) => (
+                  <MemberRow
+                    key={m.user_id}
+                    member={m}
+                    isViewer={m.user_id === viewerId}
+                    isLast={idx === paidMembers.length - 1}
+                    colors={colors}
+                    styles={styles}
+                  />
+                ))}
+              </View>
+            )}
+          </Reveal>
+
+          <Reveal index={9}>
+            <View style={styles.footnote}>
+              <Feather name="shield" size={16} color={colors.blue} />
+              <Text style={styles.footnoteText}>
+                If anyone defaults, the{' '}
+                <Text style={styles.footnoteBold}>insurance pool</Text> covers the
+                shortfall. The payout to{' '}
+                <Text style={styles.footnoteHighlight}>
+                  Slot #{recipientSlot}
+                </Text>{' '}
+                is guaranteed.
+              </Text>
+            </View>
+          </Reveal>
         </ScrollView>
       </SafeAreaView>
 

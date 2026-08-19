@@ -11,6 +11,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { useProfile } from '../lib/useProfile';
 import { getTierInfo } from '../lib/tier';
+import Reveal from '../components/Reveal';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -105,139 +106,149 @@ export default function VerificationStatus({ navigation }) {
         showsVerticalScrollIndicator={false}
       >
         {/* Hero card — soft tinted background, no gradient, matches Figma */}
-        <View style={styles.heroCard}>
-          <View style={styles.heroIconWrap}>
-            <Feather name="shield" size={18} color={colors.posText} />
+        <Reveal index={0}>
+          <View style={styles.heroCard}>
+            <View style={styles.heroIconWrap}>
+              <Feather name="shield" size={18} color={colors.posText} />
+            </View>
+            <View style={styles.heroTextBlock}>
+              <Text style={styles.heroTier}>{heroTierLabel}</Text>
+              <Text style={styles.heroSub}>Your current verification level</Text>
+            </View>
           </View>
-          <View style={styles.heroTextBlock}>
-            <Text style={styles.heroTier}>{heroTierLabel}</Text>
-            <Text style={styles.heroSub}>Your current verification level</Text>
-          </View>
-        </View>
-        <Text style={styles.heroDescription}>{heroDescription}</Text>
+          <Text style={styles.heroDescription}>{heroDescription}</Text>
+        </Reveal>
 
         {/* Rejected — show the reason and let them resubmit below. */}
         {kyc === 'rejected' && (
-          <View style={styles.rejectCard}>
-            <Feather name="alert-triangle" size={14} color={colors.red} style={{ marginTop: 1 }} />
-            <Text style={styles.rejectText}>
-              Your Tier 2 submission was declined
-              {profile.kyc_rejection_reason ? `: ${profile.kyc_rejection_reason}` : '.'}
-              {' '}You can resubmit below.
-            </Text>
-          </View>
+          <Reveal index={1}>
+            <View style={styles.rejectCard}>
+              <Feather name="alert-triangle" size={14} color={colors.red} style={{ marginTop: 1 }} />
+              <Text style={styles.rejectText}>
+                Your Tier 2 submission was declined
+                {profile.kyc_rejection_reason ? `: ${profile.kyc_rejection_reason}` : '.'}
+                {' '}You can resubmit below.
+              </Text>
+            </View>
+          </Reveal>
         )}
 
         {/* Monthly usage — small, only when tier 1 (Tier 2 is unlimited) */}
         {effectiveTier === 1 && (
-          <View style={styles.usageRow}>
-            <View style={styles.usageBarTrack}>
-              <View
-                style={[
-                  styles.usageBarFill,
-                  { width: `${Math.min((used / tier1Cap) * 100, 100)}%` },
-                ]}
-              />
+          <Reveal index={2}>
+            <View style={styles.usageRow}>
+              <View style={styles.usageBarTrack}>
+                <View
+                  style={[
+                    styles.usageBarFill,
+                    { width: `${Math.min((used / tier1Cap) * 100, 100)}%` },
+                  ]}
+                />
+              </View>
+              <Text style={styles.usageText}>
+                {usageLoading
+                  ? 'Loading usage…'
+                  : `${formatNaira(used)} used of ${formatNaira(tier1Cap)} · ${formatNaira(remaining)} left`}
+              </Text>
             </View>
-            <Text style={styles.usageText}>
-              {usageLoading
-                ? 'Loading usage…'
-                : `${formatNaira(used)} used of ${formatNaira(tier1Cap)} · ${formatNaira(remaining)} left`}
-            </Text>
-          </View>
+          </Reveal>
         )}
 
         {/* All tiers */}
-        <Text style={styles.sectionLabel}>ALL TIERS</Text>
+        <Reveal index={3}>
+          <Text style={styles.sectionLabel}>ALL TIERS</Text>
 
-        {/* Tier 1 card */}
-        <View style={styles.tierCard}>
-          <View style={styles.tierTopRow}>
-            <Text style={styles.tierTitle}>Tier 1 — Basic</Text>
-            {effectiveTier >= 1 ? (
-              <View style={styles.donePill}>
-                <Feather name="check" size={10} color={colors.posText} />
-                <Text style={styles.donePillText}>Done</Text>
-              </View>
-            ) : (
-              <View style={styles.upgradePill}>
-                <Text style={styles.upgradePillText}>Pending</Text>
-              </View>
-            )}
-          </View>
-
-          <Text style={styles.tierReq}>Requires phone number + BVN</Text>
-
-          <View style={styles.dashedRule} />
-
-          <View style={styles.tierStatsRow}>
-            <View>
-              <Text style={styles.tierStatLabel}>MONTHLY LIMIT</Text>
-              <Text style={styles.tierStatValue}>{formatNaira(tier1Cap)}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Tier 2 card */}
-        <View style={styles.tierCard}>
-          <View style={styles.tierTopRow}>
-            <Text style={styles.tierTitle}>Tier 2 — Full KYC</Text>
-            {isTier2 ? (
-              <View style={styles.donePill}>
-                <Feather name="check" size={10} color={colors.posText} />
-                <Text style={styles.donePillText}>Done</Text>
-              </View>
-            ) : (
-              <View style={styles.upgradePill}>
-                <Text style={styles.upgradePillText}>
-                  {tier2DoneCount} of {tier2Total}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          <Text style={styles.tierReq}>
-            Requires NIN + address proof (utility bill) + selfie verification
-          </Text>
-
-          {/* Checklist of tier 2 requirements */}
-          <View style={styles.checklist}>
-            {tier2Items.map((item) => (
-              <View key={item.label} style={styles.checklistRow}>
-                <View style={[
-                  styles.checkDot,
-                  item.done && styles.checkDotDone,
-                ]}>
-                  {item.done && <Feather name="check" size={10} color="#fff" />}
+          {/* Tier 1 card */}
+          <View style={styles.tierCard}>
+            <View style={styles.tierTopRow}>
+              <Text style={styles.tierTitle}>Tier 1 — Basic</Text>
+              {effectiveTier >= 1 ? (
+                <View style={styles.donePill}>
+                  <Feather name="check" size={10} color={colors.posText} />
+                  <Text style={styles.donePillText}>Done</Text>
                 </View>
-                <Text style={[
-                  styles.checklistLabel,
-                  item.done && styles.checklistLabelDone,
-                ]}>
-                  {item.label}
-                </Text>
+              ) : (
+                <View style={styles.upgradePill}>
+                  <Text style={styles.upgradePillText}>Pending</Text>
+                </View>
+              )}
+            </View>
+
+            <Text style={styles.tierReq}>Requires phone number + BVN</Text>
+
+            <View style={styles.dashedRule} />
+
+            <View style={styles.tierStatsRow}>
+              <View>
+                <Text style={styles.tierStatLabel}>MONTHLY LIMIT</Text>
+                <Text style={styles.tierStatValue}>{formatNaira(tier1Cap)}</Text>
               </View>
-            ))}
-          </View>
-
-          <View style={styles.dashedRule} />
-
-          <View style={styles.tierStatsRow}>
-            <View>
-              <Text style={styles.tierStatLabel}>MONTHLY LIMIT</Text>
-              <Text style={styles.tierStatValue}>Unlimited</Text>
             </View>
           </View>
-        </View>
+
+          {/* Tier 2 card */}
+          <View style={styles.tierCard}>
+            <View style={styles.tierTopRow}>
+              <Text style={styles.tierTitle}>Tier 2 — Full KYC</Text>
+              {isTier2 ? (
+                <View style={styles.donePill}>
+                  <Feather name="check" size={10} color={colors.posText} />
+                  <Text style={styles.donePillText}>Done</Text>
+                </View>
+              ) : (
+                <View style={styles.upgradePill}>
+                  <Text style={styles.upgradePillText}>
+                    {tier2DoneCount} of {tier2Total}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            <Text style={styles.tierReq}>
+              Requires NIN + address proof (utility bill) + selfie verification
+            </Text>
+
+            {/* Checklist of tier 2 requirements */}
+            <View style={styles.checklist}>
+              {tier2Items.map((item) => (
+                <View key={item.label} style={styles.checklistRow}>
+                  <View style={[
+                    styles.checkDot,
+                    item.done && styles.checkDotDone,
+                  ]}>
+                    {item.done && <Feather name="check" size={10} color="#fff" />}
+                  </View>
+                  <Text style={[
+                    styles.checklistLabel,
+                    item.done && styles.checklistLabelDone,
+                  ]}>
+                    {item.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.dashedRule} />
+
+            <View style={styles.tierStatsRow}>
+              <View>
+                <Text style={styles.tierStatLabel}>MONTHLY LIMIT</Text>
+                <Text style={styles.tierStatValue}>Unlimited</Text>
+              </View>
+            </View>
+          </View>
+        </Reveal>
 
         {/* Unlock info card */}
-        <View style={styles.infoCard}>
-          <Feather name="shield" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
-          <Text style={styles.infoText}>
-            Tier 2 unlocks unlimited circles and unlimited monthly transaction
-            limits, plus faster payouts for trusted members.
-          </Text>
-        </View>
+        <Reveal index={4}>
+          <View style={styles.infoCard}>
+            <Feather name="shield" size={14} color={colors.blueD} style={{ marginTop: 1 }} />
+            <Text style={styles.infoText}>
+              Tier 2 unlocks unlimited circles and unlimited monthly transaction
+              limits, plus faster payouts for trusted members.
+            </Text>
+          </View>
+        </Reveal>
       </ScrollView>
 
       {/* Bottom CTA — driven by kyc_status. Hidden once approved (Tier 2). */}

@@ -18,6 +18,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 const REASONS = [
   { key: 'unavailable', label: 'No longer available' },
@@ -197,76 +198,86 @@ export default function RemoveMember({ navigation, route }) {
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <Header onClose={() => navigation.goBack()} colors={colors} styles={styles} />
+        <Reveal index={0}>
+          <Header onClose={() => navigation.goBack()} colors={colors} styles={styles} />
+        </Reveal>
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.memberCard}>
-            {profile?.profile_photo_url ? (
-              <Image source={{ uri: profile.profile_photo_url }} style={styles.avatarImg} />
-            ) : (
-              <View style={[styles.avatar, { backgroundColor: palette.bg }]}>
-                <Text style={[styles.avatarText, { color: palette.text }]}>
-                  {getInitials(fullName)}
+          <Reveal index={1}>
+            <View style={styles.memberCard}>
+              {profile?.profile_photo_url ? (
+                <Image source={{ uri: profile.profile_photo_url }} style={styles.avatarImg} />
+              ) : (
+                <View style={[styles.avatar, { backgroundColor: palette.bg }]}>
+                  <Text style={[styles.avatarText, { color: palette.text }]}>
+                    {getInitials(fullName)}
+                  </Text>
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.memberName}>{fullName}</Text>
+                <Text style={styles.memberMeta}>
+                  Slot #{member.slot_number || '—'}
+                  {member.joined_at ? ` · joined ${formatMonthYear(member.joined_at)}` : ''}
                 </Text>
               </View>
-            )}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.memberName}>{fullName}</Text>
-              <Text style={styles.memberMeta}>
-                Slot #{member.slot_number || '—'}
-                {member.joined_at ? ` · joined ${formatMonthYear(member.joined_at)}` : ''}
-              </Text>
             </View>
-          </View>
+          </Reveal>
 
           {removalMode === 'blocked' && (
-            <View style={styles.blockedBanner}>
-              <Feather name="lock" size={16} color="#b45309" />
-              <Text style={styles.blockedText}>
-                Members can't be removed during an active cycle. Wait until the cycle ends or pause the circle in settings.
-              </Text>
-            </View>
+            <Reveal index={2}>
+              <View style={styles.blockedBanner}>
+                <Feather name="lock" size={16} color="#b45309" />
+                <Text style={styles.blockedText}>
+                  Members can't be removed during an active cycle. Wait until the cycle ends or pause the circle in settings.
+                </Text>
+              </View>
+            </Reveal>
           )}
 
           {removalMode === 'soft' && (
-            <View style={styles.infoBanner}>
-              <Feather name="info" size={14} color={colors.blue} />
-              <Text style={styles.infoBannerText}>
-                This circle is completed. {firstName} will be removed from the roster but their contribution and payout history stays intact.
-              </Text>
-            </View>
+            <Reveal index={2}>
+              <View style={styles.infoBanner}>
+                <Feather name="info" size={14} color={colors.blue} />
+                <Text style={styles.infoBannerText}>
+                  This circle is completed. {firstName} will be removed from the roster but their contribution and payout history stays intact.
+                </Text>
+              </View>
+            </Reveal>
           )}
 
           {removalMode !== 'blocked' && (
-            <>
-              <Text style={styles.questionLabel}>
-                WHY ARE YOU REMOVING {firstName.toUpperCase()}?
-              </Text>
-
-              <View style={{ gap: 8 }}>
-                {REASONS.map((reason) => (
-                  <ReasonOption
-                    key={reason.key}
-                    reason={reason}
-                    selected={selectedReason === reason.key}
-                    onPress={() => setSelectedReason(reason.key)}
-                    colors={colors}
-                    styles={styles}
-                  />
-                ))}
-              </View>
-
-              <View style={styles.warningBanner}>
-                <Feather name="alert-triangle" size={16} color={colors.red} />
-                <Text style={styles.warningText}>
-                  This action <Text style={styles.warningBold}>cannot be undone.</Text>{' '}
-                  {firstName} will be notified immediately.
+            <Reveal index={3}>
+              <>
+                <Text style={styles.questionLabel}>
+                  WHY ARE YOU REMOVING {firstName.toUpperCase()}?
                 </Text>
-              </View>
-            </>
+
+                <View style={{ gap: 8 }}>
+                  {REASONS.map((reason) => (
+                    <ReasonOption
+                      key={reason.key}
+                      reason={reason}
+                      selected={selectedReason === reason.key}
+                      onPress={() => setSelectedReason(reason.key)}
+                      colors={colors}
+                      styles={styles}
+                    />
+                  ))}
+                </View>
+
+                <View style={styles.warningBanner}>
+                  <Feather name="alert-triangle" size={16} color={colors.red} />
+                  <Text style={styles.warningText}>
+                    This action <Text style={styles.warningBold}>cannot be undone.</Text>{' '}
+                    {firstName} will be notified immediately.
+                  </Text>
+                </View>
+              </>
+            </Reveal>
           )}
         </ScrollView>
       </SafeAreaView>

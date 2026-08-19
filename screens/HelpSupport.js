@@ -12,6 +12,7 @@ import { fonts } from '../theme/fonts';
 import { useToast } from '../components/Toast';
 import BackButton from '../components/BackButton';
 import { fetchTopicCounts } from '../lib/supportContent';
+import Reveal from '../components/Reveal';
 
 /* ── Support contacts — central so they're easy to change ── */
 // ⚠️ FILL IN before launch: the real support phone line + inbox.
@@ -91,11 +92,13 @@ export default function HelpSupport({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <BackButton />
-        <Text style={styles.headerTitle}>Help &amp; support</Text>
-        <View style={{ width: 39 }} />
-      </View>
+      <Reveal index={0}>
+        <View style={styles.header}>
+          <BackButton />
+          <Text style={styles.headerTitle}>Help &amp; support</Text>
+          <View style={{ width: 39 }} />
+        </View>
+      </Reveal>
 
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -105,103 +108,119 @@ export default function HelpSupport({ navigation }) {
         }
       >
         {/* Response-time card */}
-        <View style={styles.respCard}>
-          <View style={styles.respIcon}>
-            <Feather name="clock" size={18} color={colors.onGreen} />
+        <Reveal index={1}>
+          <View style={styles.respCard}>
+            <View style={styles.respIcon}>
+              <Feather name="clock" size={18} color={colors.onGreen} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.respTitle}>Average response: under 2 hours</Text>
+              <Text style={styles.respSub}>We know your money matters. We don't keep you waiting.</Text>
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.respTitle}>Average response: under 2 hours</Text>
-            <Text style={styles.respSub}>We know your money matters. We don't keep you waiting.</Text>
-          </View>
-        </View>
+        </Reveal>
 
         {/* Search */}
-        <Pressable style={styles.searchBar} onPress={() => navigation.navigate('SupportSearch')}>
-          <Feather name="search" size={16} color={colors.ink3} />
-          <Text style={styles.searchPlaceholder}>Search for help...</Text>
-        </Pressable>
+        <Reveal index={2}>
+          <Pressable style={styles.searchBar} onPress={() => navigation.navigate('SupportSearch')}>
+            <Feather name="search" size={16} color={colors.ink3} />
+            <Text style={styles.searchPlaceholder}>Search for help...</Text>
+          </Pressable>
+        </Reveal>
 
         {/* Quick actions */}
-        <View style={styles.quickRow}>
-          <QuickCard icon="message-square" tint="green" label="Chat with us"
-            onPress={() => navigation.navigate('SupportChat')} colors={colors} styles={styles} tintOf={tintOf} />
-          <QuickCard icon="phone" tint="blue" label="Call support"
-            onPress={() => openUrl(`tel:${SUPPORT_PHONE}`)} colors={colors} styles={styles} tintOf={tintOf} />
-          <QuickCard icon="mail" tint="amber" label="Email support"
-            onPress={() => openUrl(`mailto:${SUPPORT_EMAIL}`)} colors={colors} styles={styles} tintOf={tintOf} />
-        </View>
+        <Reveal index={3}>
+          <View style={styles.quickRow}>
+            <QuickCard icon="message-square" tint="green" label="Chat with us"
+              onPress={() => navigation.navigate('SupportChat')} colors={colors} styles={styles} tintOf={tintOf} />
+            <QuickCard icon="phone" tint="blue" label="Call support"
+              onPress={() => openUrl(`tel:${SUPPORT_PHONE}`)} colors={colors} styles={styles} tintOf={tintOf} />
+            <QuickCard icon="mail" tint="amber" label="Email support"
+              onPress={() => openUrl(`mailto:${SUPPORT_EMAIL}`)} colors={colors} styles={styles} tintOf={tintOf} />
+          </View>
+        </Reveal>
 
         {/* WhatsApp — opens a chat with the official number, message prefilled */}
-        <Pressable
-          style={styles.rowCard}
-          onPress={() => openUrl(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_PREFILL)}`)}
-        >
-          <View style={styles.waIcon}>
-            <MaterialCommunityIcons name="whatsapp" size={22} color="#ffffff" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle}>WhatsApp</Text>
-            <Text style={styles.rowSub}>Message us · {WHATSAPP_NUMBER_DISPLAY}</Text>
-          </View>
-          <Feather name="chevron-right" size={18} color={colors.ink3} />
-        </Pressable>
+        <Reveal index={4}>
+          <Pressable
+            style={styles.rowCard}
+            onPress={() => openUrl(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_PREFILL)}`)}
+          >
+            <View style={styles.waIcon}>
+              <MaterialCommunityIcons name="whatsapp" size={22} color="#ffffff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle}>WhatsApp</Text>
+              <Text style={styles.rowSub}>Message us · {WHATSAPP_NUMBER_DISPLAY}</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.ink3} />
+          </Pressable>
+        </Reveal>
 
         {/* Browse topics */}
-        <Text style={styles.sectionTitle}>Browse topics</Text>
-        {SUPPORT_TOPICS.map((t) => {
-          const tint = tintOf(t.tint);
-          // Counts are keyed by the DB category value (= the label). Send the
-          // exact label to Supabase, not the slug.
-          const count = articleCounts[t.label] || 0;
-          return (
-            <Pressable
-              key={t.id}
-              style={styles.rowCard}
-              onPress={() => navigation.navigate('SupportArticleList', { category: t.label, topicLabel: t.label })}
-            >
-              <View style={[styles.rowIcon, { backgroundColor: tint.bg }]}>
-                {t.lib === 'mci'
-                  ? <MaterialCommunityIcons name={t.icon} size={18} color={tint.fg} />
-                  : <Feather name={t.icon} size={18} color={tint.fg} />}
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>{t.label}</Text>
-                <Text style={styles.rowSub}>{count} {count === 1 ? 'article' : 'articles'}</Text>
-              </View>
-              <Feather name="chevron-right" size={18} color={colors.ink3} />
-            </Pressable>
-          );
-        })}
+        <Reveal index={5}>
+          <Text style={styles.sectionTitle}>Browse topics</Text>
+          {SUPPORT_TOPICS.map((t) => {
+            const tint = tintOf(t.tint);
+            // Counts are keyed by the DB category value (= the label). Send the
+            // exact label to Supabase, not the slug.
+            const count = articleCounts[t.label] || 0;
+            return (
+              <Pressable
+                key={t.id}
+                style={styles.rowCard}
+                onPress={() => navigation.navigate('SupportArticleList', { category: t.label, topicLabel: t.label })}
+              >
+                <View style={[styles.rowIcon, { backgroundColor: tint.bg }]}>
+                  {t.lib === 'mci'
+                    ? <MaterialCommunityIcons name={t.icon} size={18} color={tint.fg} />
+                    : <Feather name={t.icon} size={18} color={tint.fg} />}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>{t.label}</Text>
+                  <Text style={styles.rowSub}>{count} {count === 1 ? 'article' : 'articles'}</Text>
+                </View>
+                <Feather name="chevron-right" size={18} color={colors.ink3} />
+              </Pressable>
+            );
+          })}
+        </Reveal>
 
         {/* Follow us */}
-        <Text style={styles.sectionTitle}>Follow us</Text>
-        <View style={styles.quickRow}>
-          <Pressable style={styles.socialCard} onPress={() => openUrl(X_URL)}>
-            <View style={styles.socialIcon}>
-              <FontAwesome6 name="x-twitter" size={18} color={colors.ink} />
-            </View>
-            <Text style={styles.socialLabel}>X (Twitter)</Text>
-          </Pressable>
-          <Pressable style={styles.socialCard} onPress={() => openUrl(IG_URL)}>
-            <View style={styles.socialIcon}>
-              <FontAwesome6 name="instagram" size={18} color={colors.ink} />
-            </View>
-            <Text style={styles.socialLabel}>Instagram</Text>
-          </Pressable>
-        </View>
+        <Reveal index={6}>
+          <Text style={styles.sectionTitle}>Follow us</Text>
+          <View style={styles.quickRow}>
+            <Pressable style={styles.socialCard} onPress={() => openUrl(X_URL)}>
+              <View style={styles.socialIcon}>
+                <FontAwesome6 name="x-twitter" size={18} color={colors.ink} />
+              </View>
+              <Text style={styles.socialLabel}>X (Twitter)</Text>
+            </Pressable>
+            <Pressable style={styles.socialCard} onPress={() => openUrl(IG_URL)}>
+              <View style={styles.socialIcon}>
+                <FontAwesome6 name="instagram" size={18} color={colors.ink} />
+              </View>
+              <Text style={styles.socialLabel}>Instagram</Text>
+            </Pressable>
+          </View>
+        </Reveal>
 
         {/* Report a problem */}
-        <Pressable style={styles.reportBtn} onPress={() => navigation.navigate('DisputeForm')}>
-          <Feather name="flag" size={17} color={colors.ink} />
-          <Text style={styles.reportText}>Report a problem or dispute</Text>
-        </Pressable>
+        <Reveal index={7}>
+          <Pressable style={styles.reportBtn} onPress={() => navigation.navigate('DisputeForm')}>
+            <Feather name="flag" size={17} color={colors.ink} />
+            <Text style={styles.reportText}>Report a problem or dispute</Text>
+          </Pressable>
+        </Reveal>
 
         {/* Open tickets */}
-        <Pressable style={styles.ticketsLink} onPress={() => navigation.navigate('MyTickets')} hitSlop={8}>
-          <Text style={styles.ticketsLinkText}>
-            View my open tickets{typeof openTickets === 'number' ? ` · ${openTickets}` : ''}
-          </Text>
-        </Pressable>
+        <Reveal index={8}>
+          <Pressable style={styles.ticketsLink} onPress={() => navigation.navigate('MyTickets')} hitSlop={8}>
+            <Text style={styles.ticketsLinkText}>
+              View my open tickets{typeof openTickets === 'number' ? ` · ${openTickets}` : ''}
+            </Text>
+          </Pressable>
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

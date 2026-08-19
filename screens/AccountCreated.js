@@ -1,4 +1,5 @@
 import CelebrationSuccess from '../components/CelebrationSuccess';
+import Reveal from '../components/Reveal';
 
 export default function AccountCreatedScreen({ navigation }) {
   const handleGoToDashboard = () => {
@@ -10,11 +11,13 @@ export default function AccountCreatedScreen({ navigation }) {
   };
 
   return (
-    <CelebrationSuccess
-      title={'Account created\nSuccessfully'}
-      subtitle="Start Saving Now."
-      buttonLabel="Go to Dashboard"
-      onPress={handleGoToDashboard}
-    />
+    <Reveal index={0} style={{ flex: 1 }}>
+      <CelebrationSuccess
+        title={'Account created\nSuccessfully'}
+        subtitle="Start Saving Now."
+        buttonLabel="Go to Dashboard"
+        onPress={handleGoToDashboard}
+      />
+    </Reveal>
   );
 }

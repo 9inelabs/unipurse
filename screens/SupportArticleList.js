@@ -8,6 +8,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import BackButton from '../components/BackButton';
 import { fetchArticlesByTopic, excerptOf } from '../lib/supportContent';
+import Reveal from '../components/Reveal';
 
 // Shared row used by both the article list and search results.
 export function ArticleRow({ article, onPress, colors, styles }) {
@@ -83,11 +84,13 @@ export default function SupportArticleList({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <BackButton />
-        <Text style={styles.headerTitle} numberOfLines={1}>{topicLabel || 'Help articles'}</Text>
-        <View style={{ width: 39 }} />
-      </View>
+      <Reveal index={0}>
+        <View style={styles.header}>
+          <BackButton />
+          <Text style={styles.headerTitle} numberOfLines={1}>{topicLabel || 'Help articles'}</Text>
+          <View style={{ width: 39 }} />
+        </View>
+      </Reveal>
 
       {loading ? (
         <View style={styles.center}><ActivityIndicator color={colors.green} /></View>

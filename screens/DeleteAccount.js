@@ -11,6 +11,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import { useToast } from '../components/Toast';
 import PremiumAlert from '../components/PremiumAlert';
+import Reveal from '../components/Reveal';
 
 // A circle in one of these statuses no longer blocks account deletion.
 // ⚠️ Confirm these match your circles.status enum.
@@ -119,38 +120,42 @@ export default function DeleteAccount({ navigation }) {
         <>
           <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
             {/* Warning hero */}
-            <View style={styles.heroCard}>
-              <View style={styles.heroIconWrap}>
-                <Feather name="alert-triangle" size={20} color={colors.redD} />
+            <Reveal index={0}>
+              <View style={styles.heroCard}>
+                <View style={styles.heroIconWrap}>
+                  <Feather name="alert-triangle" size={20} color={colors.redD} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.heroTitle}>Permanently delete your account</Text>
+                  <Text style={styles.heroSub}>This can't be undone.</Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.heroTitle}>Permanently delete your account</Text>
-                <Text style={styles.heroSub}>This can't be undone.</Text>
-              </View>
-            </View>
+            </Reveal>
 
             {/* What gets removed */}
-            <Text style={styles.sectionLabel}>WHAT GETS DELETED</Text>
-            <View style={styles.listCard}>
-              {[
-                'Your profile and verification details',
-                'Linked bank accounts',
-                'Transaction and contribution history',
-                'Trust score and circle history',
-              ].map((item, i, arr) => (
-                <View
-                  key={item}
-                  style={[styles.listRow, i !== arr.length - 1 && styles.listRowBorder]}
-                >
-                  <Feather name="x-circle" size={16} color={colors.ink3} />
-                  <Text style={styles.listText}>{item}</Text>
-                </View>
-              ))}
-            </View>
+            <Reveal index={1}>
+              <Text style={styles.sectionLabel}>WHAT GETS DELETED</Text>
+              <View style={styles.listCard}>
+                {[
+                  'Your profile and verification details',
+                  'Linked bank accounts',
+                  'Transaction and contribution history',
+                  'Trust score and circle history',
+                ].map((item, i, arr) => (
+                  <View
+                    key={item}
+                    style={[styles.listRow, i !== arr.length - 1 && styles.listRowBorder]}
+                  >
+                    <Feather name="x-circle" size={16} color={colors.ink3} />
+                    <Text style={styles.listText}>{item}</Text>
+                  </View>
+                ))}
+              </View>
+            </Reveal>
 
             {/* Blocking circles, if any */}
             {hasOngoing && (
-              <>
+              <Reveal index={2}>
                 <Text style={styles.sectionLabel}>BEFORE YOU CAN DELETE</Text>
                 <View style={styles.blockCard}>
                   <Text style={styles.blockText}>
@@ -165,7 +170,7 @@ export default function DeleteAccount({ navigation }) {
                     ))}
                   </View>
                 </View>
-              </>
+              </Reveal>
             )}
           </ScrollView>
 

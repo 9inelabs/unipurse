@@ -13,6 +13,7 @@ import { Feather } from '@expo/vector-icons';
 
 import WizardHeader from '../../components/WizardHeader';
 import PrimaryButton from '../../components/PrimaryButton';
+import Reveal from '../../components/Reveal';
 import { useNewCircle } from './NewCircleContext';
 import { supabase } from '../../lib/supabase';
 import { deriveCircleSchedule } from '../../lib/CircleDates';
@@ -178,54 +179,58 @@ export default function InviteMembersScreen({ navigation }) {
       <View style={styles.container}>
         <WizardHeader title="New Circle" step={4} totalSteps={4} />
 
-        <View style={styles.titleRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Invite your members</Text>
-            <Text style={styles.subtitle}>
-              <Text style={styles.subtitleBold}>{draft.maxMembers}</Text>
-              {' members needed for the cycle to start'}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={handleCreate}
-            activeOpacity={0.7}
-            disabled={creating}
-            style={styles.skipBadge}
-          >
-            <Text style={styles.skipText}>SKIP</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.inviteBlock}>
-          <Text style={styles.sectionLabel}>SHAREABLE INVITE</Text>
-
-          <View style={styles.urlCard}>
-            <Text style={styles.urlText} numberOfLines={1}>{inviteUrl}</Text>
+        <Reveal index={0}>
+          <View style={styles.titleRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>Invite your members</Text>
+              <Text style={styles.subtitle}>
+                <Text style={styles.subtitleBold}>{draft.maxMembers}</Text>
+                {' members needed for the cycle to start'}
+              </Text>
+            </View>
             <TouchableOpacity
-              onPress={handleCopy}
-              activeOpacity={0.8}
-              style={styles.copyBtn}
-              accessibilityLabel="Copy invite link"
+              onPress={handleCreate}
+              activeOpacity={0.7}
+              disabled={creating}
+              style={styles.skipBadge}
             >
-              <Feather name={copied ? 'check' : 'copy'} size={12} color={colors.onGreen} />
-              <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
+              <Text style={styles.skipText}>SKIP</Text>
             </TouchableOpacity>
           </View>
+        </Reveal>
 
-          <TouchableOpacity
-            onPress={handleShare}
-            activeOpacity={0.8}
-            style={styles.shareBtn}
-            accessibilityLabel="Share invite"
-          >
-            <Feather name="upload" size={15} color={colors.ink} />
-            <Text style={styles.shareText}>Share</Text>
-          </TouchableOpacity>
+        <Reveal index={1}>
+          <View style={styles.inviteBlock}>
+            <Text style={styles.sectionLabel}>SHAREABLE INVITE</Text>
 
-          <Text style={styles.expiry}>
-            {`Link is valid for 7 days · expires ${expiryLabel()}`}
-          </Text>
-        </View>
+            <View style={styles.urlCard}>
+              <Text style={styles.urlText} numberOfLines={1}>{inviteUrl}</Text>
+              <TouchableOpacity
+                onPress={handleCopy}
+                activeOpacity={0.8}
+                style={styles.copyBtn}
+                accessibilityLabel="Copy invite link"
+              >
+                <Feather name={copied ? 'check' : 'copy'} size={12} color={colors.onGreen} />
+                <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleShare}
+              activeOpacity={0.8}
+              style={styles.shareBtn}
+              accessibilityLabel="Share invite"
+            >
+              <Feather name="upload" size={15} color={colors.ink} />
+              <Text style={styles.shareText}>Share</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.expiry}>
+              {`Link is valid for 7 days · expires ${expiryLabel()}`}
+            </Text>
+          </View>
+        </Reveal>
 
         <View style={styles.cta}>
           <PrimaryButton

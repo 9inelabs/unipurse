@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -207,111 +208,123 @@ export default function CircleMembersList({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <Header
-        title="Members"
-        subtitle={`${circle.name} · ${members.length} member${members.length === 1 ? '' : 's'}`}
-        onBack={() => navigation.goBack()}
-        onSearch={handleSearch}
-        colors={colors}
-        styles={styles}
-      />
+      <Reveal index={0}>
+        <Header
+          title="Members"
+          subtitle={`${circle.name} · ${members.length} member${members.length === 1 ? '' : 's'}`}
+          onBack={() => navigation.goBack()}
+          onSearch={handleSearch}
+          colors={colors}
+          styles={styles}
+        />
+      </Reveal>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {cycleInProgress && (
-          <View style={styles.banner}>
-            <View style={styles.bannerIcon}>
-              <Feather name="lock" size={16} color="#b45309" />
+          <Reveal index={1}>
+            <View style={styles.banner}>
+              <View style={styles.bannerIcon}>
+                <Feather name="lock" size={16} color="#b45309" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bannerTitle}>
+                  Cycle in progress · Round {circle.current_round} of {circle.member_limit}
+                </Text>
+                <Text style={styles.bannerSubtitle}>
+                  Members can't be added or removed mid-cycle.
+                </Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.bannerTitle}>
-                Cycle in progress · Round {circle.current_round} of {circle.member_limit}
-              </Text>
-              <Text style={styles.bannerSubtitle}>
-                Members can't be added or removed mid-cycle.
-              </Text>
-            </View>
-          </View>
+          </Reveal>
         )}
 
-        <View style={styles.sectionRow}>
-          <Text style={styles.sectionLabel}>{members.length} ACTIVE</Text>
-          <View style={styles.actionGroup}>
-            <Pressable
-              onPress={handleAdd}
-              disabled={!canManage}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                !canManage && styles.actionBtnDisabled,
-                pressed && canManage && { opacity: 0.7 },
-              ]}
-            >
-              <Feather name="plus" size={13} color={canManage ? colors.ink : colors.ink3} />
-              <Text style={[styles.actionBtnText, !canManage && styles.actionBtnTextDisabled]}>
-                Add
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={handleManage}
-              disabled={!canManage}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                !canManage && styles.actionBtnDisabled,
-                pressed && canManage && { opacity: 0.7 },
-              ]}
-            >
-              <Feather name="trash-2" size={12} color={canManage ? colors.ink : colors.ink3} />
-              <Text style={[styles.actionBtnText, !canManage && styles.actionBtnTextDisabled]}>
-                Manage
-              </Text>
-            </Pressable>
+        <Reveal index={2}>
+          <View style={styles.sectionRow}>
+            <Text style={styles.sectionLabel}>{members.length} ACTIVE</Text>
+            <View style={styles.actionGroup}>
+              <Pressable
+                onPress={handleAdd}
+                disabled={!canManage}
+                style={({ pressed }) => [
+                  styles.actionBtn,
+                  !canManage && styles.actionBtnDisabled,
+                  pressed && canManage && { opacity: 0.7 },
+                ]}
+              >
+                <Feather name="plus" size={13} color={canManage ? colors.ink : colors.ink3} />
+                <Text style={[styles.actionBtnText, !canManage && styles.actionBtnTextDisabled]}>
+                  Add
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={handleManage}
+                disabled={!canManage}
+                style={({ pressed }) => [
+                  styles.actionBtn,
+                  !canManage && styles.actionBtnDisabled,
+                  pressed && canManage && { opacity: 0.7 },
+                ]}
+              >
+                <Feather name="trash-2" size={12} color={canManage ? colors.ink : colors.ink3} />
+                <Text style={[styles.actionBtnText, !canManage && styles.actionBtnTextDisabled]}>
+                  Manage
+                </Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        </Reveal>
 
-        <View style={styles.cardList}>
-          {members.map((m) => {
-            const isSelf = m.user_id === viewerId;
-            const showDelete = isLeader && canRemoveMembers && !isSelf;
-            return (
-              <MemberCard
-                key={m.id}
-                member={m}
-                isViewer={isSelf}
-                cycleInProgress={cycleInProgress}
-                showDelete={showDelete}
-                onPress={() => handleMemberPress(m)}
-                onDelete={() => handleDeleteMember(m)}
-                colors={colors}
-                styles={styles}
-              />
-            );
-          })}
-        </View>
+        <Reveal index={3}>
+          <View style={styles.cardList}>
+            {members.map((m) => {
+              const isSelf = m.user_id === viewerId;
+              const showDelete = isLeader && canRemoveMembers && !isSelf;
+              return (
+                <MemberCard
+                  key={m.id}
+                  member={m}
+                  isViewer={isSelf}
+                  cycleInProgress={cycleInProgress}
+                  showDelete={showDelete}
+                  onPress={() => handleMemberPress(m)}
+                  onDelete={() => handleDeleteMember(m)}
+                  colors={colors}
+                  styles={styles}
+                />
+              );
+            })}
+          </View>
+        </Reveal>
 
         {openSlots > 0 && (
-          <View style={styles.emptySlots}>
-            <Feather name="user-plus" size={16} color={colors.ink2} />
-            <Text style={styles.emptySlotsText}>
-              {openSlots} slot{openSlots === 1 ? '' : 's'} open · Waiting for members to join
-            </Text>
-          </View>
+          <Reveal index={4}>
+            <View style={styles.emptySlots}>
+              <Feather name="user-plus" size={16} color={colors.ink2} />
+              <Text style={styles.emptySlotsText}>
+                {openSlots} slot{openSlots === 1 ? '' : 's'} open · Waiting for members to join
+              </Text>
+            </View>
+          </Reveal>
         )}
 
         {cycleInProgress && (
-          <View style={styles.legend}>
-            <Text style={styles.legendTitle}>STATUS LEGEND</Text>
-            <View style={styles.legendRow}>
-              <PaymentPill status="paid" />
-              <Text style={styles.legendText}>Contribution received</Text>
+          <Reveal index={5}>
+            <View style={styles.legend}>
+              <Text style={styles.legendTitle}>STATUS LEGEND</Text>
+              <View style={styles.legendRow}>
+                <PaymentPill status="paid" />
+                <Text style={styles.legendText}>Contribution received</Text>
+              </View>
+              <View style={styles.legendRow}>
+                <PaymentPill status="due" />
+                <Text style={styles.legendText}>Awaiting contribution</Text>
+              </View>
+              <View style={styles.legendRow}>
+                <PaymentPill status="late" />
+                <Text style={styles.legendText}>Past the due date</Text>
+              </View>
             </View>
-            <View style={styles.legendRow}>
-              <PaymentPill status="due" />
-              <Text style={styles.legendText}>Awaiting contribution</Text>
-            </View>
-            <View style={styles.legendRow}>
-              <PaymentPill status="late" />
-              <Text style={styles.legendText}>Past the due date</Text>
-            </View>
-          </View>
+          </Reveal>
         )}
       </ScrollView>
     </SafeAreaView>

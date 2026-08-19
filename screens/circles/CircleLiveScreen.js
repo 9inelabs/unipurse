@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 
 import CelebrationSuccess from '../../components/CelebrationSuccess';
+import Reveal from '../../components/Reveal';
 import { useNewCircle } from './NewCircleContext';
 
 export default function CircleLiveScreen({ navigation }) {
@@ -22,12 +23,14 @@ export default function CircleLiveScreen({ navigation }) {
   };
 
   return (
-    <CelebrationSuccess
-      title="Your circle is live!"
-      accent={snapshotName}
-      subtitle="Members have been notified. The first round begins as soon as everyone confirms."
-      buttonLabel="View My Circle"
-      onPress={handleView}
-    />
+    <Reveal index={0} style={{ flex: 1 }}>
+      <CelebrationSuccess
+        title="Your circle is live!"
+        accent={snapshotName}
+        subtitle="Members have been notified. The first round begins as soon as everyone confirms."
+        buttonLabel="View My Circle"
+        onPress={handleView}
+      />
+    </Reveal>
   );
 }

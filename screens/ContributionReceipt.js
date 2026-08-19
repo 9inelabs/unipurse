@@ -9,6 +9,7 @@ import { Feather } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
+import Reveal from '../components/Reveal';
 
 const INSURANCE_RATE = 0.10;
 
@@ -129,55 +130,65 @@ export default function ContributionReceipt({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <Header onBack={() => navigation.goBack()} onShare={onShare} colors={colors} styles={styles} />
+      <Reveal index={0}>
+        <Header onBack={() => navigation.goBack()} onShare={onShare} colors={colors} styles={styles} />
+      </Reveal>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         {/* Hero (amber, outgoing) */}
-        <LinearGradient
-          colors={isDark ? ['#231a00', colors.surface] : ['#fff6e0', '#ffeccb']}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={styles.hero}
-        >
-          <View style={styles.amountRow}>
-            <Text style={styles.currency}>₦</Text>
-            <Text style={styles.amount}>{naira(data.amount)}</Text>
-          </View>
-          <View style={styles.sentPill}>
-            <Feather name="check" size={12} color={colors.onGreen} />
-            <Text style={styles.sentText}>CONTRIBUTION SENT</Text>
-          </View>
-          <Text style={styles.dateText}>{fmtDateTime(data.paidAt)}</Text>
-        </LinearGradient>
+        <Reveal index={1}>
+          <LinearGradient
+            colors={isDark ? ['#231a00', colors.surface] : ['#fff6e0', '#ffeccb']}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={styles.hero}
+          >
+            <View style={styles.amountRow}>
+              <Text style={styles.currency}>₦</Text>
+              <Text style={styles.amount}>{naira(data.amount)}</Text>
+            </View>
+            <View style={styles.sentPill}>
+              <Feather name="check" size={12} color={colors.onGreen} />
+              <Text style={styles.sentText}>CONTRIBUTION SENT</Text>
+            </View>
+            <Text style={styles.dateText}>{fmtDateTime(data.paidAt)}</Text>
+          </LinearGradient>
+        </Reveal>
 
         {/* Flow bank -> circle */}
-        <View style={styles.flowCard}>
-          <View style={styles.flowEnd}>
-            <View style={styles.flowIconBlue}><Feather name="user" size={16} color={colors.blueD} /></View>
-            <Text style={styles.flowName}>{data.memberName || 'Member'}</Text>
-            <Text style={styles.flowSub}>Contributor</Text>
+        <Reveal index={2}>
+          <View style={styles.flowCard}>
+            <View style={styles.flowEnd}>
+              <View style={styles.flowIconBlue}><Feather name="user" size={16} color={colors.blueD} /></View>
+              <Text style={styles.flowName}>{data.memberName || 'Member'}</Text>
+              <Text style={styles.flowSub}>Contributor</Text>
+            </View>
+            <Text style={styles.flowDashes}>– – – – – –</Text>
+            <View style={styles.flowEnd}>
+              <View style={styles.flowIconGreen}><Feather name="users" size={16} color={colors.posText} /></View>
+              <Text style={styles.flowName}>{data.circleName}</Text>
+              <Text style={styles.flowSub}>Circle</Text>
+            </View>
           </View>
-          <Text style={styles.flowDashes}>– – – – – –</Text>
-          <View style={styles.flowEnd}>
-            <View style={styles.flowIconGreen}><Feather name="users" size={16} color={colors.posText} /></View>
-            <Text style={styles.flowName}>{data.circleName}</Text>
-            <Text style={styles.flowSub}>Circle</Text>
-          </View>
-        </View>
+        </Reveal>
 
         {/* Detail rows */}
-        <View style={styles.detailCard}>
-          <Row label="Your Payout slot" value={`SLOT #${data.slot || '—'}${data.payoutDate ? ` · ${fmtDay(data.payoutDate)}` : ''}`} green colors={colors} styles={styles} />
-          <Row label="From" value={data.memberName || 'Member'} bold colors={colors} styles={styles} />
-          <Row label="Insurance Held" value={`₦${nairaPlain(data.insuranceHeld)}`} bold colors={colors} styles={styles} />
-          <Row label="Reference" value={data.reference} muted last colors={colors} styles={styles} />
-        </View>
+        <Reveal index={3}>
+          <View style={styles.detailCard}>
+            <Row label="Your Payout slot" value={`SLOT #${data.slot || '—'}${data.payoutDate ? ` · ${fmtDay(data.payoutDate)}` : ''}`} green colors={colors} styles={styles} />
+            <Row label="From" value={data.memberName || 'Member'} bold colors={colors} styles={styles} />
+            <Row label="Insurance Held" value={`₦${nairaPlain(data.insuranceHeld)}`} bold colors={colors} styles={styles} />
+            <Row label="Reference" value={data.reference} muted last colors={colors} styles={styles} />
+          </View>
+        </Reveal>
 
-        <Pressable onPress={backToCircle} style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}>
-          <Text style={styles.primaryBtnText}>Back to Circle</Text>
-        </Pressable>
-        <Pressable onPress={() => navigation.goBack()} style={styles.secondaryBtn}>
-          <Text style={styles.secondaryBtnText}>Submit a Dispute</Text>
-        </Pressable>
+        <Reveal index={4}>
+          <Pressable onPress={backToCircle} style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}>
+            <Text style={styles.primaryBtnText}>Back to Circle</Text>
+          </Pressable>
+          <Pressable onPress={() => navigation.goBack()} style={styles.secondaryBtn}>
+            <Text style={styles.secondaryBtnText}>Submit a Dispute</Text>
+          </Pressable>
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

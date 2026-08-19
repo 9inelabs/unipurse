@@ -13,6 +13,7 @@ import { useProfile } from '../lib/useProfile';
 import PrimaryButton from '../components/PrimaryButton';
 import CelebrationSuccess from '../components/CelebrationSuccess';
 import { clearBiometricLogin } from '../lib/biometricAuth';
+import Reveal from '../components/Reveal';
 
 const PIN_LENGTH = 4;
 const RESEND_SECONDS = 60;
@@ -253,14 +254,16 @@ export default function ForgotPinScreen({ navigation }) {
   /* ── DONE → reuse the shared celebration ── */
   if (step === STEP.DONE) {
     return (
-      <CelebrationSuccess
-        title="PIN updated"
-        subtitle={bioWasEnabled
-          ? 'Your new PIN is active. Re-enable biometric login in Settings → Security.'
-          : 'Your new PIN is active. Use it the next time you log in.'}
-        buttonLabel="Continue"
-        onPress={goToApp}
-      />
+      <Reveal index={0} style={{ flex: 1 }}>
+        <CelebrationSuccess
+          title="PIN updated"
+          subtitle={bioWasEnabled
+            ? 'Your new PIN is active. Re-enable biometric login in Settings → Security.'
+            : 'Your new PIN is active. Use it the next time you log in.'}
+          buttonLabel="Continue"
+          onPress={goToApp}
+        />
+      </Reveal>
     );
   }
 
@@ -275,26 +278,34 @@ export default function ForgotPinScreen({ navigation }) {
     <SafeAreaView style={styles.container} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.content, { paddingBottom: insets.bottom + 16 }]}>
-          <View style={styles.topBar}>
-            <Pressable onPress={onBack} hitSlop={8} style={styles.backBtn} disabled={busy}>
-              <Feather name="chevron-left" size={20} color={colors.ink} />
-            </Pressable>
-            <Text style={styles.headerLabel}>FORGOT PIN</Text>
-            <View style={{ width: 36 }} />
-          </View>
+          <Reveal index={0}>
+            <View style={styles.topBar}>
+              <Pressable onPress={onBack} hitSlop={8} style={styles.backBtn} disabled={busy}>
+                <Feather name="chevron-left" size={20} color={colors.ink} />
+              </Pressable>
+              <Text style={styles.headerLabel}>FORGOT PIN</Text>
+              <View style={{ width: 36 }} />
+            </View>
+          </Reveal>
 
           <Animated.View style={{ flex: 1, opacity: fade }}>
             {step === STEP.PHONE && (
               <>
-                <View style={styles.iconWrap}><Feather name="key" size={26} color={colors.greenD} /></View>
-                <Text style={styles.title}>Forgot your PIN?</Text>
-                <Text style={styles.subtitle}>
-                  We'll text a 6-digit code to your registered number to confirm it's you.
-                </Text>
-                <View style={styles.phoneCard}>
-                  <Feather name="smartphone" size={16} color={colors.ink3} />
-                  <Text style={styles.phoneText}>{masked || '—'}</Text>
-                </View>
+                <Reveal index={1}>
+                  <View style={styles.iconWrap}><Feather name="key" size={26} color={colors.greenD} /></View>
+                </Reveal>
+                <Reveal index={2}>
+                  <Text style={styles.title}>Forgot your PIN?</Text>
+                  <Text style={styles.subtitle}>
+                    We'll text a 6-digit code to your registered number to confirm it's you.
+                  </Text>
+                </Reveal>
+                <Reveal index={3}>
+                  <View style={styles.phoneCard}>
+                    <Feather name="smartphone" size={16} color={colors.ink3} />
+                    <Text style={styles.phoneText}>{masked || '—'}</Text>
+                  </View>
+                </Reveal>
                 {error && <ErrorRow text={error} colors={colors} styles={styles} />}
                 <View style={{ flex: 1 }} />
                 <PrimaryButton
@@ -307,38 +318,44 @@ export default function ForgotPinScreen({ navigation }) {
 
             {step === STEP.OTP && (
               <>
-                <Text style={styles.title}>Enter the code</Text>
-                <Text style={styles.subtitle}>
-                  Sent to <Text style={styles.phoneInline}>{masked}</Text>
-                </Text>
-                <View style={styles.otpRow}>
-                  {otp.map((digit, i) => (
-                    <TextInput
-                      key={i}
-                      ref={(el) => (otpInputs.current[i] = el)}
-                      style={[styles.otpBox, digit && styles.otpBoxFilled, error && styles.otpBoxError]}
-                      value={digit}
-                      onChangeText={(t) => handleOtpChange(t, i)}
-                      onKeyPress={(e) => handleOtpKey(e, i)}
-                      keyboardType="number-pad"
-                      maxLength={1}
-                      selectTextOnFocus
-                      editable={!busy}
-                    />
-                  ))}
-                </View>
+                <Reveal index={1}>
+                  <Text style={styles.title}>Enter the code</Text>
+                  <Text style={styles.subtitle}>
+                    Sent to <Text style={styles.phoneInline}>{masked}</Text>
+                  </Text>
+                </Reveal>
+                <Reveal index={2}>
+                  <View style={styles.otpRow}>
+                    {otp.map((digit, i) => (
+                      <TextInput
+                        key={i}
+                        ref={(el) => (otpInputs.current[i] = el)}
+                        style={[styles.otpBox, digit && styles.otpBoxFilled, error && styles.otpBoxError]}
+                        value={digit}
+                        onChangeText={(t) => handleOtpChange(t, i)}
+                        onKeyPress={(e) => handleOtpKey(e, i)}
+                        keyboardType="number-pad"
+                        maxLength={1}
+                        selectTextOnFocus
+                        editable={!busy}
+                      />
+                    ))}
+                  </View>
+                </Reveal>
                 {error && <ErrorRow text={error} colors={colors} styles={styles} />}
-                <View style={styles.resendRow}>
-                  {secondsLeft > 0 ? (
-                    <Text style={styles.resendText}>
-                      Resend code in <Text style={styles.resendTimer}>{secondsLeft}s</Text>
-                    </Text>
-                  ) : (
-                    <TouchableOpacity onPress={resend} disabled={busy}>
-                      <Text style={styles.resendActive}>{busy ? 'Sending…' : 'Resend code'}</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
+                <Reveal index={3}>
+                  <View style={styles.resendRow}>
+                    {secondsLeft > 0 ? (
+                      <Text style={styles.resendText}>
+                        Resend code in <Text style={styles.resendTimer}>{secondsLeft}s</Text>
+                      </Text>
+                    ) : (
+                      <TouchableOpacity onPress={resend} disabled={busy}>
+                        <Text style={styles.resendActive}>{busy ? 'Sending…' : 'Resend code'}</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </Reveal>
                 <View style={{ flex: 1 }} />
                 <PrimaryButton
                   label={busy ? 'Verifying…' : 'Verify'}
@@ -350,86 +367,94 @@ export default function ForgotPinScreen({ navigation }) {
 
             {(step === STEP.NEW || step === STEP.CONFIRM) && (
               <>
-                <Text style={styles.title}>
-                  {step === STEP.NEW ? 'Create a new PIN' : 'Confirm new PIN'}
-                </Text>
-                <Text style={styles.subtitle}>
-                  {step === STEP.NEW
-                    ? "Pick a 4-digit PIN you'll remember but others can't guess."
-                    : 'Re-enter the same 4 digits.'}
-                </Text>
+                <Reveal index={1}>
+                  <Text style={styles.title}>
+                    {step === STEP.NEW ? 'Create a new PIN' : 'Confirm new PIN'}
+                  </Text>
+                  <Text style={styles.subtitle}>
+                    {step === STEP.NEW
+                      ? "Pick a 4-digit PIN you'll remember but others can't guess."
+                      : 'Re-enter the same 4 digits.'}
+                  </Text>
+                </Reveal>
 
-                <Pressable style={styles.dotsRow} onPress={() => pinInputRef.current?.focus()}>
-                  {Array.from({ length: PIN_LENGTH }).map((_, i) => {
-                    const filled = pin.length > i;
-                    const showWeak = step === STEP.NEW && filled && strength.weak;
-                    return (
-                      <View
-                        key={i}
-                        style={[
-                          styles.dot,
-                          filled && styles.dotFilled,
-                          showWeak && styles.dotWeak,
-                          error && styles.dotError,
-                        ]}
-                      />
-                    );
-                  })}
-                </Pressable>
+                <Reveal index={2}>
+                  <Pressable style={styles.dotsRow} onPress={() => pinInputRef.current?.focus()}>
+                    {Array.from({ length: PIN_LENGTH }).map((_, i) => {
+                      const filled = pin.length > i;
+                      const showWeak = step === STEP.NEW && filled && strength.weak;
+                      return (
+                        <View
+                          key={i}
+                          style={[
+                            styles.dot,
+                            filled && styles.dotFilled,
+                            showWeak && styles.dotWeak,
+                            error && styles.dotError,
+                          ]}
+                        />
+                      );
+                    })}
+                  </Pressable>
 
-                <TextInput
-                  ref={pinInputRef}
-                  value={pin}
-                  onChangeText={handlePinChange}
-                  keyboardType="number-pad"
-                  maxLength={PIN_LENGTH}
-                  autoFocus
-                  caretHidden
-                  contextMenuHidden
-                  secureTextEntry
-                  style={styles.hiddenInput}
-                  editable={!busy}
-                />
+                  <TextInput
+                    ref={pinInputRef}
+                    value={pin}
+                    onChangeText={handlePinChange}
+                    keyboardType="number-pad"
+                    maxLength={PIN_LENGTH}
+                    autoFocus
+                    caretHidden
+                    contextMenuHidden
+                    secureTextEntry
+                    style={styles.hiddenInput}
+                    editable={!busy}
+                  />
+                </Reveal>
 
                 {step === STEP.NEW && (
-                  <View style={styles.strengthBlock}>
-                    <View style={styles.strengthBars}>
-                      {Array.from({ length: PIN_LENGTH }).map((_, i) => {
-                        const filled = i < strength.filled;
-                        return (
-                          <View
-                            key={i}
-                            style={[
-                              styles.strengthBar,
-                              filled && styles.strengthBarFilled,
-                              filled && strength.weak && styles.strengthBarWeak,
-                            ]}
-                          />
-                        );
-                      })}
+                  <Reveal index={3}>
+                    <View style={styles.strengthBlock}>
+                      <View style={styles.strengthBars}>
+                        {Array.from({ length: PIN_LENGTH }).map((_, i) => {
+                          const filled = i < strength.filled;
+                          return (
+                            <View
+                              key={i}
+                              style={[
+                                styles.strengthBar,
+                                filled && styles.strengthBarFilled,
+                                filled && strength.weak && styles.strengthBarWeak,
+                              ]}
+                            />
+                          );
+                        })}
+                      </View>
+                      <View style={styles.strengthLabelRow}>
+                        <Text style={styles.strengthLabelLeft}>Strength</Text>
+                        <Text
+                          style={[
+                            styles.strengthLabelRight,
+                            strength.weak && { color: colors.amberD },
+                            strength.label === 'Strong' && { color: colors.greenD },
+                          ]}
+                        >
+                          {strength.label}
+                        </Text>
+                      </View>
                     </View>
-                    <View style={styles.strengthLabelRow}>
-                      <Text style={styles.strengthLabelLeft}>Strength</Text>
-                      <Text
-                        style={[
-                          styles.strengthLabelRight,
-                          strength.weak && { color: colors.amberD },
-                          strength.label === 'Strong' && { color: colors.greenD },
-                        ]}
-                      >
-                        {strength.label}
-                      </Text>
-                    </View>
-                  </View>
+                  </Reveal>
                 )}
 
                 {error && <ErrorRow text={error} colors={colors} styles={styles} />}
 
                 {step === STEP.NEW && (
-                  <View style={styles.callout}>
-                    <Feather name="alert-triangle" size={14} color={colors.amberD} />
-                    <Text style={styles.calloutText}>Avoid birthdays, 1234, or repeating numbers.</Text>
-                  </View>
+                  <Reveal index={4}>
+                    <View style={styles.callout}>
+                      <Feather name="alert-triangle" size={14} color={colors.amberD} />
+                      <Text style={styles.calloutText}>Avoid birthdays, 1234, or repeating numbers.</Text>
+                    </View>
+                  </Reveal>
                 )}
 
                 <View style={{ flex: 1 }} />
