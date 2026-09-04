@@ -14,8 +14,8 @@ import Skeleton from '../components/Skeleton';
 import Reveal from '../components/Reveal';
 import { formatNaira } from '../data/dashboardMockData';
 
-const TABS = ['All', 'Contributions', 'Payouts', 'Refunds'];
-const TAB_TYPES = { Contributions: ['contribution'], Payouts: ['payout'], Refunds: ['refund'] };
+const TABS = ['All', 'Contributions', 'Payouts'];
+const TAB_TYPES = { Contributions: ['contribution'], Payouts: ['payout'] };
 
 /* ─── date helpers ─── */
 function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
@@ -98,11 +98,6 @@ export default function TransactionHistory({ navigation }) {
         .in('recipient_member_id', ids).eq('status', 'paid')
         .order('paid_at', { ascending: false });
 
-      // Insurance refunds: no table yet. When it exists, fetch and shape like:
-      //   { id:'r_'+id, type:'refund', title:'Insurance refund', circle, meta,
-      //     amount, paid_at, sign:'positive' }
-      const refunds = [];
-
       const circleIds = [...new Set([
         ...(contribs || []).map((c) => c.circle_id),
         ...(payouts  || []).map((p) => p.circle_id),
@@ -127,7 +122,6 @@ export default function TransactionHistory({ navigation }) {
           meta: `Round ${p.round_number}`, amount: Number(p.amount || 0),
           paid_at: p.paid_at, sign: 'positive',
         })),
-        ...refunds,
       ];
       all.sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at));
       setTransactions(all);
@@ -163,20 +157,18 @@ export default function TransactionHistory({ navigation }) {
   }), [transactions, range, circleFilter]);
 
   const hero = useMemo(() => {
-    let moneyIn = 0, moneyOut = 0, payoutCount = 0, refundCount = 0, contribCount = 0;
+    let moneyIn = 0, moneyOut = 0, payoutCount = 0, contribCount = 0;
     inRange.forEach((t) => {
       if (t.type === 'payout') { moneyIn += t.amount; payoutCount++; }
-      else if (t.type === 'refund') { moneyIn += t.amount; refundCount++; }
       else if (t.type === 'contribution') { moneyOut += t.amount; contribCount++; }
     });
-    return { moneyIn, moneyOut, payoutCount, refundCount, contribCount };
+    return { moneyIn, moneyOut, payoutCount, contribCount };
   }, [inRange]);
 
   const counts = useMemo(() => ({
     All: inRange.length,
     Contributions: inRange.filter((t) => t.type === 'contribution').length,
     Payouts: inRange.filter((t) => t.type === 'payout').length,
-    Refunds: inRange.filter((t) => t.type === 'refund').length,
   }), [inRange]);
 
   const sections = useMemo(() => {
@@ -284,7 +276,7 @@ export default function TransactionHistory({ navigation }) {
                   </View>
                   <Text style={heroStyles.heroAmount}>₦{formatNaira(hero.moneyIn)}</Text>
                   <Text style={heroStyles.heroSub}>
-                    {hero.payoutCount} {hero.payoutCount === 1 ? 'payout' : 'payouts'} · {hero.refundCount} {hero.refundCount === 1 ? 'refund' : 'refunds'}
+                    {hero.payoutCount} {hero.payoutCount === 1 ? 'payout' : 'payouts'}
                   </Text>
                 </View>
 
@@ -371,7 +363,6 @@ export default function TransactionHistory({ navigation }) {
 function TxRow({ tx, isLast, colors, styles }) {
   let iconName = 'arrow-down-left', iconBg = colors.greenSub, iconColor = colors.greenD;
   if (tx.type === 'contribution') { iconName = 'arrow-up-right'; iconBg = colors.amberSub; iconColor = colors.amberD; }
-  else if (tx.type === 'refund') { iconName = 'gift'; iconBg = colors.blueSub; iconColor = colors.blueD; }
 
   const d = new Date(tx.paid_at); const now = new Date();
   const diff = Math.round((startOfDay(now).getTime() - startOfDay(d).getTime()) / 86400000);

@@ -10,26 +10,16 @@ import Reveal from '../components/Reveal';
 const POINTS = [
   {
     n: '01',
-    title: 'The Insurance Fund',
-    body: "10% of each member's contribution is pooled into a group insurance fund. If a cycle ends with no defaults, every member receives their share refunded.",
+    title: 'When someone misses a payment',
+    body: 'We notify them immediately, and the group is kept informed. A missed contribution must be settled before that round can pay out.',
   },
   {
     n: '02',
-    title: 'When someone defaults',
-    body: 'We notify them 3 times before the payment date. If still unpaid, the fund covers the shortfall. The cycle continues — your payout is never delayed.',
-  },
-  {
-    n: '03',
-    title: 'Our recovery process',
-    body: 'Phone and SMS contact, BVN reported to credit bureaus, possible legal action for large amounts. All members are kept informed of status.',
-  },
-  {
-    n: '04',
     title: 'Service fee',
     body: 'A 2% service fee is deducted from every payout to cover platform operations, fraud prevention, and customer support.',
   },
   {
-    n: '05',
+    n: '03',
     title: 'Your responsibilities',
     body: 'Keep your bank account funded, contact details current, and your PIN private. Never share verification codes with anyone.',
   },
@@ -57,16 +47,16 @@ export default function OurPromise({ navigation }) {
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
         >
-          {/* Protected banner */}
+          {/* Terms banner */}
           <Reveal index={0}>
             <View style={styles.banner}>
               <View style={styles.bannerIcon}>
                 <Feather name="shield" size={20} color={colors.onGreen} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.bannerTitle}>You are protected</Text>
+                <Text style={styles.bannerTitle}>Our Promise to You</Text>
                 <Text style={styles.bannerSub}>
-                  Read our insurance and default-protection policy before continuing
+                  Read how missed payments and fees work before continuing
                 </Text>
               </View>
             </View>
@@ -95,7 +85,6 @@ export default function OurPromise({ navigation }) {
               </View>
               <Text style={styles.agreeText}>
                 I have read and agreed to the{' '}
-                <Text style={styles.link}>Insurance Policy</Text>,{' '}
                 <Text style={styles.link}>Terms of Service</Text> and{' '}
                 <Text style={styles.link}>Privacy Policy</Text>
               </Text>
@@ -107,7 +96,7 @@ export default function OurPromise({ navigation }) {
       {/* CTA */}
       <View style={[styles.ctaBar, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
         <Pressable
-          onPress={() => agreed && navigation.navigate('TwoLayerProtection')}
+          onPress={() => agreed && navigation.navigate('PhoneNumber')}
           disabled={!agreed}
           style={({ pressed }) => [
             styles.cta,

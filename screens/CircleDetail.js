@@ -26,7 +26,6 @@ import PremiumConfirmModal from '../components/PremiumConfirmModal';
 import ChatPreview from '../components/ChatPreview';
 import Reveal from '../components/Reveal';
 
-const INSURANCE_RATE = 0.10;
 const SERVICE_FEE_RATE = 0.02;
 
 /* ───────────────────────────── helpers ───────────────────────────── */
@@ -248,11 +247,7 @@ export default function CircleDetail({ navigation, route }) {
       ? (paidCount / memberLimit) * 100
       : 0;
 
-  const insurance = totalPool * INSURANCE_RATE;
-  // poolPerRound is what remains after each member's 10% insurance is held
-  // back — matches ContributionAmountScreen / NewCircleContext exactly.
-  const poolPerRound = totalPool - insurance;
-  const netPayout = poolPerRound * (1 - SERVICE_FEE_RATE);
+  const netPayout = totalPool * (1 - SERVICE_FEE_RATE);
 
   const recipientSlot = circle.current_round || 1;
   const recipient = members.find((m) => m.slot_number === recipientSlot) || null;
@@ -498,7 +493,6 @@ export default function CircleDetail({ navigation, route }) {
 
           <Reveal index={5}>
             <StatsRow
-              insurance={insurance}
               netPayout={netPayout}
               slotNumber={recipientSlot}
               colors={colors}
@@ -551,20 +545,6 @@ export default function CircleDetail({ navigation, route }) {
             )}
           </Reveal>
 
-          <Reveal index={9}>
-            <View style={styles.footnote}>
-              <Feather name="shield" size={16} color={colors.blue} />
-              <Text style={styles.footnoteText}>
-                If anyone defaults, the{' '}
-                <Text style={styles.footnoteBold}>insurance pool</Text> covers the
-                shortfall. The payout to{' '}
-                <Text style={styles.footnoteHighlight}>
-                  Slot #{recipientSlot}
-                </Text>{' '}
-                is guaranteed.
-              </Text>
-            </View>
-          </Reveal>
         </ScrollView>
       </SafeAreaView>
 
@@ -861,15 +841,9 @@ function RecipientCard({ member, slotNumber, statusLabel, dueDate, colors, style
   );
 }
 
-function StatsRow({ insurance, netPayout, slotNumber, colors, styles }) {
+function StatsRow({ netPayout, slotNumber, colors, styles }) {
   return (
     <View style={styles.statsRow}>
-      <View style={styles.statBox}>
-        <Text style={styles.statLabel}>INSURANCE</Text>
-        <Text style={[styles.statValue, { color: colors.amberD }]}>
-          {formatNaira(insurance)}
-        </Text>
-      </View>
       <View style={styles.statBox}>
         <Text style={styles.statLabel}>NET TO SLOT #{slotNumber}</Text>
         <Text style={[styles.statValue, { color: colors.posText }]}>
@@ -1114,19 +1088,6 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   memberRight: { alignItems: 'flex-end' },
   memberAmount: { fontFamily: fonts.monoBold, fontSize: 13, color: colors.ink },
-
-  footnote: {
-    marginTop: 14, padding: 12, borderRadius: 12,
-    backgroundColor: 'rgba(51, 157, 255, 0.08)',
-    borderWidth: colors.hairline, borderColor: 'rgba(51, 157, 255, 0.3)',
-    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-  },
-  footnoteText: {
-    flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12,
-    color: colors.ink2, lineHeight: 16,
-  },
-  footnoteBold: { fontFamily: fonts.bodyBold, color: colors.ink },
-  footnoteHighlight: { fontFamily: fonts.bodyBold, color: colors.blue },
 
   ctaBar: {
     paddingHorizontal: 20, paddingTop: 12,

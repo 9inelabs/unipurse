@@ -1,5 +1,5 @@
 import { useRef, useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import LottieView from 'lottie-react-native';
@@ -12,6 +12,12 @@ export default function Onboarding({ navigation }) {
   // Onboarding is intentionally LIGHT-ONLY — never themed to dark.
   const colors = lightColors;
   const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  // Scale the hero to the device's actual screen height instead of a fixed
+  // 500dp — on a shorter/lower-res phone a fixed box ate a much bigger share
+  // of the screen and clipped the Lottie, cramping the copy+CTA below it.
+  const { height: screenHeight } = useWindowDimensions();
+  const heroHeight = Math.min(Math.max(screenHeight * 0.52, 320), 580);
 
   const animationRef = useRef(null);
 
@@ -29,7 +35,7 @@ export default function Onboarding({ navigation }) {
       <View style={styles.content}>
         {/* Animated hero */}
         <Reveal index={0}>
-          <View style={styles.heroWrap}>
+          <View style={[styles.heroWrap, { height: heroHeight }]}>
             <LottieView
               ref={animationRef}
               source={require('../assets/onboarding-hero.json')}
@@ -74,19 +80,19 @@ const makeStyles = (colors) => StyleSheet.create({
   content: { flex: 1, paddingHorizontal: 28, paddingTop: 20 },
 
   heroWrap: {
-    height: 500,                 // bump this up/down to taste
+    // height is set responsively per-device (see heroHeight above)
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 5,
   },
-  lottie: { width: '180%', height: '180%' },
+  lottie: { width: '150%', height: '150%' },
 
   title: {
     marginTop: 8, fontFamily: fonts.heading, fontSize: 30, color: colors.ink,
     textAlign: 'center', lineHeight: 38, letterSpacing: -0.5,
   },
   subtitle: {
-    marginTop: 14, fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink2,
+    marginTop: 10, fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink2,
     textAlign: 'center', lineHeight: 23, paddingHorizontal: 6,
   },
 

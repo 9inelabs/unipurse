@@ -13,7 +13,6 @@ const initialDraft = {
   contributionDay: 1, // Tue (Mon-first index)
   payoutDay: 4,        // Fri
   reminderOffset: 2,
-  insuranceRate: 0.1,
   serviceFeeRate: 0.02,
 };
 
@@ -29,12 +28,10 @@ export function NewCircleProvider({ children }) {
     () => computeNetPayout({
       contributionAmount: draft.contributionAmount,
       memberCount: draft.maxMembers,
-      insuranceRate: draft.insuranceRate,
       serviceFeeRate: draft.serviceFeeRate,
     }),
     [
       draft.contributionAmount,
-      draft.insuranceRate,
       draft.maxMembers,
       draft.serviceFeeRate,
     ]

@@ -177,7 +177,7 @@ export default function InviteMembersScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <View style={styles.container}>
-        <WizardHeader title="New Circle" step={4} totalSteps={4} />
+        <WizardHeader title="New Circle" step={3} totalSteps={3} />
 
         <Reveal index={0}>
           <View style={styles.titleRow}>

@@ -121,7 +121,7 @@ export default function NewCircleScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <View style={styles.container}>
-        <WizardHeader title="New Circle" step={1} totalSteps={4} />
+        <WizardHeader title="New Circle" step={1} totalSteps={3} />
 
         <Reveal index={0}>
           <View style={styles.titleBlock}>

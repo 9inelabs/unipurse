@@ -10,8 +10,6 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/fonts';
 import Reveal from '../components/Reveal';
 
-const RECOVERY_FEE_RATE = 0.10;
-
 function nairaPlain(n) {
   return Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
 }
@@ -75,9 +73,6 @@ export default function RecoveryNotice({ navigation, route }) {
     );
   }
 
-  const fee = Math.round(data.amount * RECOVERY_FEE_RATE);
-  const total = data.amount + fee;
-
   const payNow = () => {
     // Wire to Paystack / record_contribution recovery flow later.
     Alert.alert('Pay now', 'Payment flow will be connected to Paystack.');
@@ -132,24 +127,16 @@ export default function RecoveryNotice({ navigation, route }) {
         <Reveal index={3}>
           <Text style={styles.sectionTitle}>Outstanding amount</Text>
           <View style={styles.amountCard}>
-            <View style={styles.amountRow}>
-              <Text style={styles.amountLabel}>Original contribution</Text>
-              <Text style={styles.amountValue}>₦{nairaPlain(data.amount)}</Text>
-            </View>
-            <View style={[styles.amountRow, styles.amountRowBorder]}>
-              <Text style={styles.amountLabel}>Recovery fee (10%)</Text>
-              <Text style={styles.amountValue}>₦{nairaPlain(fee)}</Text>
-            </View>
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total due</Text>
-              <Text style={styles.totalValue}>₦{nairaPlain(total)}</Text>
+              <Text style={styles.totalLabel}>Amount due</Text>
+              <Text style={styles.totalValue}>₦{nairaPlain(data.amount)}</Text>
             </View>
           </View>
         </Reveal>
 
         <Reveal index={4}>
           <Pressable onPress={payNow} style={({ pressed }) => [styles.payBtn, pressed && { opacity: 0.9 }]}>
-            <Text style={styles.payBtnText}>Pay ₦{nairaPlain(total)} now</Text>
+            <Text style={styles.payBtnText}>Pay ₦{nairaPlain(data.amount)} now</Text>
           </Pressable>
         </Reveal>
       </ScrollView>

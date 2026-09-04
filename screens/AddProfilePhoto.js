@@ -7,6 +7,7 @@ import {
   Pressable,
   Image,
   Alert,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -145,7 +146,12 @@ export default function AddProfilePictureScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.content}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <Reveal index={0}>
           <View style={styles.topBar}>
             <TouchableOpacity
@@ -231,9 +237,9 @@ export default function AddProfilePictureScreen({ navigation }) {
         </Reveal>
 
         {error && <Text style={styles.errorText}>{error}</Text>}
+      </ScrollView>
 
-        <View style={{ flex: 1 }} />
-
+      <View style={styles.footer}>
         <PrimaryButton
           label={isUploading ? 'Uploading...' : photoUri ? 'Continue' : 'Skip for now'}
           onPress={handleContinue}
@@ -249,7 +255,8 @@ const AVATAR_INNER = 130;
 
 const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 8 },
+  footer: { paddingHorizontal: 24, paddingBottom: 16, paddingTop: 8 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
   backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   backArrow: { fontSize: 22, color: colors.ink, marginTop: -4, fontFamily: fonts.bodyMedium },

@@ -23,7 +23,6 @@ import { intervalLabel } from '../lib/cycleMath';
 import { supabase } from '../lib/supabase';
 import Reveal from '../components/Reveal';
 
-const INSURANCE_RATE = 0.1;
 const SERVICE_FEE_RATE = 0.02;
 
 function formatNaira(n) {
@@ -330,12 +329,11 @@ export default function CircleInvitePreview({ navigation, route }) {
   const isFull = memberCount >= memberLimit;
   const contribution = Number(circle.contribution_amount || 0);
   const debit = contribution;
-  // Net payout via the shared helper — subtracts the insurance fee per member,
-  // then the service fee on the pool (matches ContributionAmountScreen exactly).
-  const { insuranceCut, netPayout } = computeNetPayout({
+  // Net payout via the shared helper — the service fee on the pool
+  // (matches ContributionAmountScreen exactly).
+  const { netPayout } = computeNetPayout({
     contributionAmount: contribution,
     memberCount: memberLimit,
-    insuranceRate: INSURANCE_RATE,
     serviceFeeRate: SERVICE_FEE_RATE,
   });
   const yourSlot = Math.min(memberCount + 1, memberLimit);
@@ -455,12 +453,6 @@ export default function CircleInvitePreview({ navigation, route }) {
                 <Text style={styles.previewValue}>₦{formatNaira(contribution)}</Text>
               </View>
               <View style={styles.previewRow}>
-                <Text style={styles.previewLabel}>
-                  {`Insurance pool (${Math.round(INSURANCE_RATE * 100)}%)`}
-                </Text>
-                <Text style={styles.previewValue}>-₦{formatNaira(insuranceCut)}</Text>
-              </View>
-              <View style={styles.previewRow}>
                 <Text style={styles.previewLabel}>{debitLabel}</Text>
                 <Text style={styles.previewValue}>₦{formatNaira(debit)}</Text>
               </View>
@@ -495,13 +487,6 @@ export default function CircleInvitePreview({ navigation, route }) {
               <AgreementItem colors={colors} styles={styles}>
                 <Text style={styles.agreementText}>
                   You complete the full {memberLimit}-round cycle unless approved exit
-                </Text>
-              </AgreementItem>
-              <AgreementItem colors={colors} styles={styles}>
-                <Text style={styles.agreementText}>
-                  {`${Math.round(INSURANCE_RATE * 100)}% goes into the `}
-                  <Text style={styles.agreementBold}>insurance pool</Text>
-                  , refunded if clean
                 </Text>
               </AgreementItem>
               <AgreementItem colors={colors} styles={styles}>

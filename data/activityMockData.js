@@ -4,7 +4,6 @@ export const ACTIVITY_SUMMARY = {
   monthLabel: 'May 2026',
   contributions: 3,
   payouts: 1,
-  insuranceFund: 1,
   totalNet: 57800, // net positive this month
 };
 
@@ -20,16 +19,6 @@ export const MOCK_ACTIVITY_LIST = [
     date: 'May 14, 2026 · 02:42PM',
   },
   {
-    id: 'tx2',
-    type: 'refund',
-    title: 'Insurance refund',
-    circle: 'Amana Circle',
-    meta: 'clean-cycle bonus',
-    amount: 2400,
-    sign: 'positive',
-    date: 'May 20, 2026 · 12:32PM',
-  },
-  {
     id: 'tx3',
     type: 'contribution',
     title: 'Contribution',
@@ -38,14 +27,6 @@ export const MOCK_ACTIVITY_LIST = [
     amount: 5000,
     sign: 'negative',
     date: 'May 15, 2026 · 04:22PM',
-  },
-  {
-    id: 'tx4',
-    type: 'protected',
-    title: 'Insurance protected payout',
-    meta: 'Friends of Ella · 13 May',
-    statusLabel: 'Protected',
-    statusNote: 'No change',
   },
   {
     id: 'tx5',
@@ -66,16 +47,6 @@ export const MOCK_ACTIVITY_LIST = [
     amount: 10000,
     sign: 'negative',
     date: 'May 5, 2026 · 11:15AM',
-  },
-  {
-    id: 'tx7',
-    type: 'refund',
-    title: 'Insurance refund',
-    circle: 'Lavianto Staffs',
-    meta: 'on-time bonus',
-    amount: 1500,
-    sign: 'positive',
-    date: 'Apr 30, 2026 · 09:18AM',
   },
 ];
 

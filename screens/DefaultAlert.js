@@ -26,7 +26,6 @@ export default function DefaultAlert({ navigation, route }) {
 
   const steps = [
     { icon: 'check', tone: 'done', title: 'Member notified', body: 'Automatic reminder sent by push and SMS.', tag: 'DONE' },
-    { icon: 'check', tone: 'done', title: 'Insurance covering the shortfall', body: `₦${nairaPlain(amount)} drawn from the circle's insurance pool.`, tag: 'DONE' },
     { icon: 'clock', tone: 'active', title: 'Contacting member for recovery', body: 'Our team is reaching out to arrange repayment.', tag: 'ACTIVE' },
     { icon: null, tone: 'pending', title: 'Credit bureau report', body: 'Only if unresolved within 14 days.', tag: 'IF NEEDED' },
   ];
@@ -52,7 +51,7 @@ export default function DefaultAlert({ navigation, route }) {
         </View>
         <Text style={styles.title}>A member missed{'\n'}a contribution</Text>
         <Text style={styles.subtitle}>
-          Insurance has stepped in automatically — here is exactly what is happening.
+          The round can't pay out until this is settled — here is exactly what is happening.
         </Text>
 
         {/* Summary */}
@@ -96,13 +95,13 @@ export default function DefaultAlert({ navigation, route }) {
           ))}
         </View>
 
-        {/* Safe banner */}
+        {/* Status banner */}
         <View style={styles.safeBanner}>
           <View style={styles.safeIcon}><Feather name="shield" size={15} color={colors.posText} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.safeTitle}>Your payout is safe</Text>
+            <Text style={styles.safeTitle}>The round is on hold</Text>
             <Text style={styles.safeBody}>
-              Your payout schedule is not affected. The insurance pool has fully covered the shortfall.
+              This round's payout can't be disbursed until every member has paid. We're actively working with the member to recover it.
             </Text>
           </View>
         </View>

@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Pressable,
   Alert,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -139,8 +140,50 @@ export default function CircleAnalytics({ navigation, route }) {
     }, [loadData])
   );
 
-  const handleExport = () =>
-    Alert.alert('Export', 'Exporting analytics coming soon.');
+  const handleExport = async () => {
+    if (!circle || contributions.length === 0) {
+      Alert.alert('Nothing to export yet', 'Add some contribution activity to this circle first.');
+      return;
+    }
+
+    const currentRoundForExport = circle.current_round || 1;
+    const paid = contributions.filter((c) => c.status === 'paid');
+    const onTimePctForExport = contributions.length
+      ? Math.round((paid.length / contributions.length) * 100)
+      : 0;
+    const defaultsCountForExport = contributions.filter(
+      (c) => c.status !== 'paid' && c.round_number < currentRoundForExport
+    ).length;
+
+    const memberLines = members.map((m, idx) => {
+      const fullName =
+        `${m.profile?.first_name || ''} ${m.profile?.last_name || ''}`.trim() || 'Member';
+      const paidCount = contributions.filter(
+        (c) => c.status === 'paid' && c.member_id === m.id
+      ).length;
+      return `${idx + 1}. ${fullName} — ${paidCount} paid`;
+    });
+
+    const reportText = [
+      'UniPurse — Circle Analytics',
+      `Circle: ${circle.name}`,
+      `Round: ${circle.current_round} of ${circle.member_limit}`,
+      `Members: ${members.length}`,
+      '',
+      'SUMMARY',
+      `On-time rate: ${onTimePctForExport}%`,
+      `Defaults: ${defaultsCountForExport}`,
+      '',
+      'MEMBER CONTRIBUTIONS',
+      ...memberLines,
+    ].join('\n');
+
+    try {
+      await Share.share({ message: reportText, title: 'Circle Analytics' });
+    } catch (e) {
+      console.error('[CircleAnalytics] export share failed:', e);
+    }
+  };
 
   if (loading) {
     return (

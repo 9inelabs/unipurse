@@ -21,13 +21,12 @@ import Skeleton from '../components/Skeleton';
 import Reveal from '../components/Reveal';
 import { formatNaira } from '../data/dashboardMockData';
 
-const FILTERS = ['All', 'Contributions', 'Payouts', 'Refunds'];
+const FILTERS = ['All', 'Contributions', 'Payouts'];
 
 // Map filter label → transaction types it includes
 const FILTER_TYPES = {
   Contributions: ['contribution'],
   Payouts: ['payout'],
-  Refunds: ['refund'],
 };
 
 /* ─── helpers ─── */
@@ -120,13 +119,7 @@ export default function Activity() {
         .eq('status', 'paid')
         .order('paid_at', { ascending: false });
 
-      // 4. Insurance refunds — table doesn't exist yet in the schema.
-      //    When it does, fetch them here and shape like below:
-      //      { id: 'r_<uuid>', type: 'refund', title: 'Insurance refund',
-      //        circle, meta, amount, paid_at, sign: 'positive', date }
-      const refunds = [];
-
-      // 5. Fetch circle names for the rows
+      // 4. Fetch circle names for the rows
       const allCircleIds = [
         ...new Set([
           ...(contribs || []).map((c) => c.circle_id),
@@ -142,7 +135,7 @@ export default function Activity() {
         (circles || []).forEach((c) => nameMap.set(c.id, c.name));
       }
 
-      // 6. Build unified list
+      // 5. Build unified list
       const all = [
         ...(contribs || []).map((c) => ({
           id: 'c_' + c.id,
@@ -166,7 +159,6 @@ export default function Activity() {
           date: formatRelativeDate(p.paid_at),
           sign: 'positive',
         })),
-        ...refunds,
       ];
 
       all.sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at));
@@ -213,7 +205,6 @@ export default function Activity() {
     All:           transactions.length,
     Contributions: transactions.filter((t) => t.type === 'contribution').length,
     Payouts:       transactions.filter((t) => t.type === 'payout').length,
-    Refunds:       transactions.filter((t) => t.type === 'refund').length,
   }), [transactions]);
 
   /* ─── Derived: this-month summary ─── */
@@ -224,7 +215,6 @@ export default function Activity() {
     let total = 0;
     let contribCount = 0;
     let payoutCount = 0;
-    let refundCount = 0;
 
     transactions.forEach((t) => {
       if (!t.paid_at) return;
@@ -232,14 +222,12 @@ export default function Activity() {
       total += t.amount;
       if (t.type === 'contribution') contribCount++;
       else if (t.type === 'payout')  payoutCount++;
-      else if (t.type === 'refund')  refundCount++;
     });
 
     return {
       monthLabel,
       contributions:  contribCount,
       payouts:        payoutCount,
-      insuranceFund:  refundCount,
       totalNet:       total,
     };
   }, [transactions]);
@@ -440,8 +428,6 @@ function SummaryCard({ summary }) {
             {summary.contributions} {summary.contributions === 1 ? 'contribution' : 'contributions'}
             {' · '}
             {summary.payouts} {summary.payouts === 1 ? 'payout' : 'payouts'}
-            {' · '}
-            {summary.insuranceFund} insurance fund
           </Text>
         </View>
       </View>
@@ -465,10 +451,6 @@ function TransactionRow({ tx, isLast }) {
     iconName = 'arrow-up-right';
     iconBg = colors.amberSub;
     iconColor = colors.amberD;
-  } else if (tx.type === 'refund') {
-    iconName = 'shield';
-    iconBg = colors.blueSub;
-    iconColor = colors.blueD;
   } else if (tx.type === 'payout') {
     iconName = 'trending-up';
     iconBg = colors.greenSub;

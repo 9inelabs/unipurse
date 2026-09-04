@@ -32,7 +32,6 @@ export const SUPPORT_TOPICS = [
   { id: 'getting-started', label: 'Getting started',          lib: 'mci', icon: 'rocket-launch-outline', tint: 'green' },
   { id: 'contributions',   label: 'Contributions & payments', icon: 'dollar-sign',  tint: 'blue' },
   { id: 'payouts',         label: 'Payouts & disbursements',  icon: 'shopping-bag', tint: 'green' },
-  { id: 'insurance',       label: 'Insurance & defaults',     icon: 'shield',       tint: 'amber' },
   { id: 'account',         label: 'Account & security',       icon: 'lock',         tint: 'blue' },
   { id: 'circles',         label: 'Circles & members',        icon: 'users',        tint: 'green' },
 ];

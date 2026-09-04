@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
@@ -109,36 +109,41 @@ export default function PhoneNumberScreen({ navigation }) {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* TOP: back button + step counter */}
-        <Reveal index={0}>
-          <View style={styles.topBar}>
-            <TouchableOpacity
-              onPress={() => navigation.goBack()}
-              style={styles.backButton}
-              hitSlop={8}
-            >
-              <Text style={styles.backArrow}>‹</Text>
-            </TouchableOpacity>
-            <Text style={styles.stepText}>STEP 1 OF 5</Text>
-          </View>
-        </Reveal>
-
-        {/* Progress indicator: 01 pill + green progress bar */}
-        <Reveal index={1}>
-          <View style={styles.progressRow}>
-            <View style={styles.stepPill}>
-              <Text style={styles.stepPillText}>01</Text>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* TOP: back button + step counter */}
+          <Reveal index={0}>
+            <View style={styles.topBar}>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Onboarding')}
+                style={styles.backButton}
+                hitSlop={8}
+              >
+                <Text style={styles.backArrow}>‹</Text>
+              </TouchableOpacity>
+              <Text style={styles.stepText}>STEP 1 OF 5</Text>
             </View>
-            <View style={styles.progressBarBg}>
-              <View style={styles.progressBarFill} />
-            </View>
-          </View>
-        </Reveal>
+          </Reveal>
 
-        {/* MIDDLE: headline + subtext + input */}
-        <View style={styles.content}>
+          {/* Progress indicator: 01 pill + green progress bar */}
+          <Reveal index={1}>
+            <View style={styles.progressRow}>
+              <View style={styles.stepPill}>
+                <Text style={styles.stepPillText}>01</Text>
+              </View>
+              <View style={styles.progressBarBg}>
+                <View style={styles.progressBarFill} />
+              </View>
+            </View>
+          </Reveal>
+
+          {/* MIDDLE: headline + subtext + input */}
           <Reveal index={2}>
             <Text style={styles.headline}>What's your number?</Text>
             <Text style={styles.subtext}>
@@ -185,7 +190,7 @@ export default function PhoneNumberScreen({ navigation }) {
               <Text style={styles.termsLink}>Privacy Policy</Text>
             </Text>
           </Reveal>
-        </View>
+        </ScrollView>
 
         {/* BOTTOM: Send Code button + security note */}
         <View style={styles.footer}>
@@ -232,6 +237,9 @@ const makeStyles = (colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 24,
   },
   topBar: {
@@ -292,9 +300,6 @@ const makeStyles = (colors) => StyleSheet.create({
     height: 3,
     backgroundColor: colors.green,
     borderRadius: 2,
-  },
-  content: {
-    flex: 1,
   },
   headline: {
     fontSize: 26,
@@ -377,6 +382,8 @@ const makeStyles = (colors) => StyleSheet.create({
     fontFamily: fonts.bodyMedium,
   },
   footer: {
+    paddingHorizontal: 24,
+    paddingTop: 4,
     paddingBottom: 8,
     alignItems: 'center',
   },

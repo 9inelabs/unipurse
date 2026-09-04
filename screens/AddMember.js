@@ -8,6 +8,7 @@ import {
   TextInput,
   Image,
   Alert,
+  Share,
 } from 'react-native';
 import {
   SafeAreaView,
@@ -15,11 +16,14 @@ import {
 } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import * as Clipboard from 'expo-clipboard';
+import QRCode from 'react-native-qrcode-svg';
 
 import { supabase } from '../lib/supabase';
 import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import Reveal from '../components/Reveal';
+import { useToast } from '../components/Toast';
 
 const TABS = [
   { key: 'phone', label: 'By Phone' },
@@ -125,6 +129,7 @@ export default function AddMember({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { show: showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState('phone');
   const [query, setQuery] = useState('');
@@ -134,6 +139,7 @@ export default function AddMember({ navigation, route }) {
   const [existingMemberIds, setExistingMemberIds] = useState(new Set());
   const [pendingInvites, setPendingInvites] = useState([]);
   const [viewerId, setViewerId] = useState(null);
+  const [inviteCode, setInviteCode] = useState(null);
 
   const debounceRef = useRef(null);
 
@@ -149,6 +155,19 @@ export default function AddMember({ navigation, route }) {
         .eq('circle_id', circleId);
       const activeMembers = (members || []).filter((m) => m.status !== 'removed');
       setExistingMemberIds(new Set(activeMembers.map((m) => m.user_id)));
+
+      try {
+        const { data: circleRow, error: circleErr } = await supabase
+          .from('circles')
+          .select('invite_code')
+          .eq('id', circleId)
+          .single();
+        if (circleErr) throw circleErr;
+        setInviteCode(circleRow?.invite_code || null);
+      } catch (e) {
+        console.error('[AddMember] invite code load failed:', e);
+        setInviteCode(null);
+      }
 
       try {
         const { data: invites, error } = await supabase
@@ -254,6 +273,27 @@ export default function AddMember({ navigation, route }) {
       'SMS invite',
       `An SMS would be sent to ${formatPhoneAsTyped(phone)}. SMS sending will wire up when the provider is connected.`
     );
+  };
+
+  const inviteUrl = inviteCode ? `unipurse.app/i/${inviteCode}` : null;
+
+  const handleCopyLink = async () => {
+    if (!inviteUrl) return;
+    try {
+      await Clipboard.setStringAsync(inviteUrl);
+      showToast({ title: 'Link copied', body: 'Share it with anyone you want to invite.' });
+    } catch (e) {
+      console.error('[AddMember] copy link failed:', e);
+    }
+  };
+
+  const handleShareLink = async () => {
+    if (!inviteUrl) return;
+    try {
+      await Share.share({ message: inviteUrl });
+    } catch (e) {
+      console.error('[AddMember] share link failed:', e);
+    }
   };
 
   /* derived */
@@ -394,7 +434,46 @@ export default function AddMember({ navigation, route }) {
           </ScrollView>
         ) : (
           <Reveal index={2} style={{ flex: 1 }}>
-            <ComingSoonTab tab={activeTab} colors={colors} styles={styles} />
+            {activeTab === 'link' ? (
+              <View style={styles.comingSoonWrap}>
+                {inviteUrl ? (
+                  <>
+                    <View style={styles.comingSoonIcon}>
+                      <Feather name="share-2" size={30} color={colors.posText} />
+                    </View>
+                    <Text style={styles.comingSoonTitle}>Share invite link</Text>
+                    <Text style={styles.comingSoonBody}>
+                      Anyone with this link can tap and join this circle.
+                    </Text>
+                    <View style={styles.inviteLinkBox}>
+                      <Text style={styles.inviteLinkText} numberOfLines={1}>
+                        {inviteUrl}
+                      </Text>
+                    </View>
+                    <LinkActionRow onCopy={handleCopyLink} onShare={handleShareLink} colors={colors} styles={styles} />
+                  </>
+                ) : (
+                  <Text style={styles.comingSoonBody}>Preparing your invite link…</Text>
+                )}
+              </View>
+            ) : (
+              <View style={styles.comingSoonWrap}>
+                {inviteUrl ? (
+                  <>
+                    <View style={styles.qrWrap}>
+                      {/* Always black-on-white regardless of app theme — inverted
+                          (light-on-dark) QR codes aren't reliably readable by every
+                          scanner app, and this is scanned by OTHER people's phones. */}
+                      <QRCode value={inviteUrl} size={200} backgroundColor="#ffffff" color="#000000" />
+                    </View>
+                    <Text style={styles.qrUrlText} numberOfLines={1}>{inviteUrl}</Text>
+                    <LinkActionRow onCopy={handleCopyLink} onShare={handleShareLink} colors={colors} styles={styles} />
+                  </>
+                ) : (
+                  <Text style={styles.comingSoonBody}>Preparing your invite link…</Text>
+                )}
+              </View>
+            )}
           </Reveal>
         )}
       </SafeAreaView>
@@ -534,27 +613,23 @@ function PendingInviteRow({ invite, colors, styles }) {
   );
 }
 
-function ComingSoonTab({ tab, colors, styles }) {
-  const config = {
-    link: {
-      icon: 'share-2',
-      title: 'Share Link',
-      body: 'A unique invite link will let anyone tap and join this circle. Rolling out soon.',
-    },
-    qr: {
-      icon: 'maximize',
-      title: 'QR Code',
-      body: 'Generate a scannable QR for in-person invites. Coming soon.',
-    },
-  }[tab];
-
+function LinkActionRow({ onCopy, onShare, colors, styles }) {
   return (
-    <View style={styles.comingSoonWrap}>
-      <View style={styles.comingSoonIcon}>
-        <Feather name={config.icon} size={30} color={colors.posText} />
-      </View>
-      <Text style={styles.comingSoonTitle}>{config.title} · coming soon</Text>
-      <Text style={styles.comingSoonBody}>{config.body}</Text>
+    <View style={styles.linkActionRow}>
+      <Pressable
+        onPress={onCopy}
+        style={({ pressed }) => [styles.linkActionBtn, pressed && { opacity: 0.85 }]}
+      >
+        <Feather name="copy" size={14} color={colors.ink} />
+        <Text style={styles.linkActionBtnText}>Copy link</Text>
+      </Pressable>
+      <Pressable
+        onPress={onShare}
+        style={({ pressed }) => [styles.linkActionBtnPrimary, pressed && { opacity: 0.85 }]}
+      >
+        <Feather name="share-2" size={14} color={colors.onGreen} />
+        <Text style={styles.linkActionBtnPrimaryText}>Share</Text>
+      </Pressable>
     </View>
   );
 }
@@ -707,6 +782,47 @@ const makeStyles = (colors) => StyleSheet.create({
     fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2,
     textAlign: 'center', lineHeight: 18,
   },
+
+  inviteLinkBox: {
+    width: '100%', marginTop: 4, marginBottom: 20,
+    paddingHorizontal: 14, paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
+  },
+  inviteLinkText: {
+    fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink, textAlign: 'center',
+  },
+
+  qrWrap: {
+    padding: 16, borderRadius: 16, marginBottom: 14,
+    // Fixed white card (not theme-driven) so it reads as one clean surface
+    // around the always-white QR code, in both light and dark mode.
+    backgroundColor: '#ffffff',
+    borderWidth: colors.hairline, borderColor: colors.borderS,
+  },
+  qrUrlText: {
+    marginBottom: 20, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink2,
+    textAlign: 'center',
+  },
+
+  linkActionRow: {
+    flexDirection: 'row', gap: 10,
+  },
+  linkActionBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 16, paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: colors.hairline, borderColor: colors.borderS,
+  },
+  linkActionBtnText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
+  linkActionBtnPrimary: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 16, paddingVertical: 10,
+    borderRadius: 12, backgroundColor: colors.green,
+  },
+  linkActionBtnPrimaryText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onGreen },
 
   ctaBar: {
     paddingHorizontal: 20, paddingTop: 12,

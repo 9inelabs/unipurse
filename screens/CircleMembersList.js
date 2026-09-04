@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Pressable,
   Alert,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -68,6 +69,21 @@ export default function CircleMembersList({ navigation, route }) {
   const [circle, setCircle] = useState(null);
   const [members, setMembers] = useState([]);
   const [viewerId, setViewerId] = useState(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Must be declared before the early returns below (loading/!circle) — hooks
+  // can never run conditionally, or React throws "Rendered more hooks than
+  // during the previous render" once the component renders past them.
+  const filteredMembers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return members;
+    return members.filter((m) => {
+      const fullName =
+        `${m.profile?.first_name || ''} ${m.profile?.last_name || ''}`.trim() || 'Member';
+      return fullName.toLowerCase().includes(q);
+    });
+  }, [members, searchQuery]);
 
   const loadData = useCallback(async () => {
     if (!circleId) return;
@@ -182,7 +198,10 @@ export default function CircleMembersList({ navigation, route }) {
 
   const openSlots = (circle.member_limit || 0) - members.length;
 
-  const handleSearch = () => Alert.alert('Search', 'Member search coming soon.');
+  const handleSearch = () => {
+    setSearchOpen((v) => !v);
+    setSearchQuery('');
+  };
   const handleAdd = () => {
     if (!canManage) return;
     navigation.navigate('AddMember', { circleId });
@@ -206,6 +225,8 @@ export default function CircleMembersList({ navigation, route }) {
     });
   };
 
+  const visibleMembers = searchOpen ? filteredMembers : members;
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <Reveal index={0}>
@@ -214,10 +235,31 @@ export default function CircleMembersList({ navigation, route }) {
           subtitle={`${circle.name} · ${members.length} member${members.length === 1 ? '' : 's'}`}
           onBack={() => navigation.goBack()}
           onSearch={handleSearch}
+          searchOpen={searchOpen}
           colors={colors}
           styles={styles}
         />
       </Reveal>
+
+      {searchOpen && (
+        <View style={styles.searchInputWrap}>
+          <Feather name="search" size={16} color={colors.ink3} />
+          <TextInput
+            style={styles.searchInput}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search members by name"
+            placeholderTextColor={colors.ink3}
+            autoCorrect={false}
+            autoFocus
+          />
+          {searchQuery.length > 0 && (
+            <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+              <Feather name="x-circle" size={16} color={colors.ink3} />
+            </Pressable>
+          )}
+        </View>
+      )}
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {cycleInProgress && (
@@ -275,25 +317,33 @@ export default function CircleMembersList({ navigation, route }) {
         </Reveal>
 
         <Reveal index={3}>
-          <View style={styles.cardList}>
-            {members.map((m) => {
-              const isSelf = m.user_id === viewerId;
-              const showDelete = isLeader && canRemoveMembers && !isSelf;
-              return (
-                <MemberCard
-                  key={m.id}
-                  member={m}
-                  isViewer={isSelf}
-                  cycleInProgress={cycleInProgress}
-                  showDelete={showDelete}
-                  onPress={() => handleMemberPress(m)}
-                  onDelete={() => handleDeleteMember(m)}
-                  colors={colors}
-                  styles={styles}
-                />
-              );
-            })}
-          </View>
+          {searchOpen && searchQuery.length > 0 && filteredMembers.length === 0 ? (
+            <View style={styles.searchEmptyWrap}>
+              <Text style={styles.searchEmptyText}>
+                No members match "{searchQuery}"
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.cardList}>
+              {visibleMembers.map((m) => {
+                const isSelf = m.user_id === viewerId;
+                const showDelete = isLeader && canRemoveMembers && !isSelf;
+                return (
+                  <MemberCard
+                    key={m.id}
+                    member={m}
+                    isViewer={isSelf}
+                    cycleInProgress={cycleInProgress}
+                    showDelete={showDelete}
+                    onPress={() => handleMemberPress(m)}
+                    onDelete={() => handleDeleteMember(m)}
+                    colors={colors}
+                    styles={styles}
+                  />
+                );
+              })}
+            </View>
+          )}
         </Reveal>
 
         {openSlots > 0 && (
@@ -333,7 +383,7 @@ export default function CircleMembersList({ navigation, route }) {
 
 /* ───────────────────────────── sub-components ───────────────────────────── */
 
-function Header({ title, subtitle, onBack, onSearch, colors, styles }) {
+function Header({ title, subtitle, onBack, onSearch, searchOpen, colors, styles }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.headerBackBtn}>
@@ -346,7 +396,7 @@ function Header({ title, subtitle, onBack, onSearch, colors, styles }) {
         ) : null}
       </View>
       <Pressable onPress={onSearch} hitSlop={8} style={styles.headerIconBtn}>
-        <Feather name="search" size={18} color={colors.ink} />
+        <Feather name={searchOpen ? 'x' : 'search'} size={18} color={colors.ink} />
       </Pressable>
     </View>
   );
@@ -489,6 +539,25 @@ const makeStyles = (colors) => StyleSheet.create({
   },
 
   scrollContent: { paddingHorizontal: 20, paddingBottom: 32 },
+
+  searchInputWrap: {
+    marginHorizontal: 20, marginBottom: 12,
+    height: 50, paddingHorizontal: 14, gap: 10,
+    flexDirection: 'row', alignItems: 'center',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.borderS,
+  },
+  searchInput: {
+    flex: 1, fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink,
+    paddingVertical: 0,
+  },
+  searchEmptyWrap: {
+    marginTop: 24, paddingVertical: 24, alignItems: 'center', justifyContent: 'center',
+  },
+  searchEmptyText: {
+    fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink2, textAlign: 'center',
+  },
 
   banner: {
     padding: 14, borderRadius: 14,

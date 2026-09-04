@@ -29,6 +29,7 @@
       "package": "com.unipurse.app",
       "googleServicesFile": "./google-services.json",
       "edgeToEdgeEnabled": true,
+      "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#74FF5E"

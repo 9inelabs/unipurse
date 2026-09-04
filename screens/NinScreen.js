@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, TextInput } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
@@ -74,110 +74,124 @@ export default function NinScreen({ navigation }) {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
 
-      <Reveal index={0}>
-        <View style={styles.topBar}>
-          <View style={styles.topLeft}>
-            <TouchableOpacity
-              onPress={() => navigation.goBack()}
-              style={styles.backButton}
-              hitSlop={8}
-            >
-              <Text style={styles.backArrow}>‹</Text>
-            </TouchableOpacity>
-            <View style={styles.optionalPill}>
-              <Text style={styles.optionalText}>OPTIONAL</Text>
-            </View>
-          </View>
-          <Text style={styles.stepText}>STEP 3 OF 5</Text>
-        </View>
-      </Reveal>
-
-      <Reveal index={1}>
-        <View style={styles.progressRow}>
-          <View style={styles.stepPill}>
-            <Text style={styles.stepPillText}>03</Text>
-          </View>
-          <View style={styles.progressBarBg}>
-            <View style={styles.progressBarFill} />
-          </View>
-        </View>
-      </Reveal>
-
-      <Reveal index={2}>
-        <View style={styles.heroWrap}>
-          <NinIcon width={200} height={140} />
-        </View>
-      </Reveal>
-
-      <Reveal index={3}>
-        <Text style={styles.headline}>Add your NIN</Text>
-        <Text style={styles.subtext}>
-          Your National Identification Number helps us keep everyone in{' '}
-          <Text style={styles.brandText}>UniPurse</Text>
-          {' '}community safe.
-        </Text>
-      </Reveal>
-
-      <Reveal index={4}>
-        <View style={styles.labelRow}>
-          <Text style={styles.label}>National Identification Number</Text>
-          <Text style={styles.counter}>{counter}</Text>
-        </View>
-
-        <TextInput
-          style={[styles.input, isValid && styles.inputFocused]}
-          value={displayValue}
-          onChangeText={handleNinChange}
-          placeholder="1 2 3   4 5 6   7 8 9 0   1"
-          placeholderTextColor={colors.ink3}
-          keyboardType="number-pad"
-          maxLength={17}
-          editable={!isLoading}
-        />
-      </Reveal>
-
-      {error && <Text style={styles.errorText}>{error}</Text>}
-
-      <Reveal index={5}>
-        <View style={styles.infoCard}>
-          <Text style={styles.infoIcon}>ⓘ</Text>
-          <Text style={styles.infoText}>
-            Skipping this step limits circle creation and payouts above{' '}
-            <Text style={styles.infoBold}>₦50,000</Text>
-            . You can add this later in Settings.
-          </Text>
-        </View>
-      </Reveal>
-
-      <Reveal index={6}>
-        <Text style={styles.helpText}>
-          Don't know your NIN? Dial{' '}
-          <Text style={styles.helpCode}>*346#</Text>
-          {' '}on any network
-        </Text>
-      </Reveal>
-
-      <View style={{ flex: 1 }} />
-
-      <PrimaryButton
-        label={isLoading ? 'Saving...' : 'Continue'}
-        disabled={!isValid || isLoading}
-        onPress={handleContinue}
-      />
-      <TouchableOpacity
-        onPress={handleSkip}
-        style={styles.skipButton}
-        hitSlop={8}
-        disabled={isLoading}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Text style={styles.skipText}>Skip for now</Text>
-      </TouchableOpacity>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Reveal index={0}>
+            <View style={styles.topBar}>
+              <View style={styles.topLeft}>
+                <TouchableOpacity
+                  onPress={() => navigation.goBack()}
+                  style={styles.backButton}
+                  hitSlop={8}
+                >
+                  <Text style={styles.backArrow}>‹</Text>
+                </TouchableOpacity>
+                <View style={styles.optionalPill}>
+                  <Text style={styles.optionalText}>OPTIONAL</Text>
+                </View>
+              </View>
+              <Text style={styles.stepText}>STEP 3 OF 5</Text>
+            </View>
+          </Reveal>
+
+          <Reveal index={1}>
+            <View style={styles.progressRow}>
+              <View style={styles.stepPill}>
+                <Text style={styles.stepPillText}>03</Text>
+              </View>
+              <View style={styles.progressBarBg}>
+                <View style={styles.progressBarFill} />
+              </View>
+            </View>
+          </Reveal>
+
+          <Reveal index={2}>
+            <View style={styles.heroWrap}>
+              <NinIcon width={200} height={140} />
+            </View>
+          </Reveal>
+
+          <Reveal index={3}>
+            <Text style={styles.headline}>Add your NIN</Text>
+            <Text style={styles.subtext}>
+              Your National Identification Number helps us keep everyone in{' '}
+              <Text style={styles.brandText}>UniPurse</Text>
+              {' '}community safe.
+            </Text>
+          </Reveal>
+
+          <Reveal index={4}>
+            <View style={styles.labelRow}>
+              <Text style={styles.label}>National Identification Number</Text>
+              <Text style={styles.counter}>{counter}</Text>
+            </View>
+
+            <TextInput
+              style={[styles.input, isValid && styles.inputFocused]}
+              value={displayValue}
+              onChangeText={handleNinChange}
+              placeholder="1 2 3   4 5 6   7 8 9 0   1"
+              placeholderTextColor={colors.ink3}
+              keyboardType="number-pad"
+              maxLength={17}
+              editable={!isLoading}
+            />
+          </Reveal>
+
+          {error && <Text style={styles.errorText}>{error}</Text>}
+
+          <Reveal index={5}>
+            <View style={styles.infoCard}>
+              <Text style={styles.infoIcon}>ⓘ</Text>
+              <Text style={styles.infoText}>
+                Skipping this step limits circle creation and payouts above{' '}
+                <Text style={styles.infoBold}>₦50,000</Text>
+                . You can add this later in Settings.
+              </Text>
+            </View>
+          </Reveal>
+
+          <Reveal index={6}>
+            <Text style={styles.helpText}>
+              Don't know your NIN? Dial{' '}
+              <Text style={styles.helpCode}>*346#</Text>
+              {' '}on any network
+            </Text>
+          </Reveal>
+        </ScrollView>
+
+        <View style={styles.footer}>
+          <PrimaryButton
+            label={isLoading ? 'Saving...' : 'Continue'}
+            disabled={!isValid || isLoading}
+            onPress={handleContinue}
+          />
+          <TouchableOpacity
+            onPress={handleSkip}
+            style={styles.skipButton}
+            hitSlop={8}
+            disabled={isLoading}
+          >
+            <Text style={styles.skipText}>Skip for now</Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const makeStyles = (colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24, paddingBottom: 16 },
+  container: { flex: 1, backgroundColor: colors.bg },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 24 },
+  footer: { paddingHorizontal: 24, paddingBottom: 16, paddingTop: 8 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 16 },
   topLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   backButton: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },

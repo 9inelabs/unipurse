@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, TextInput } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
@@ -135,96 +135,107 @@ export default function VerifyNumberScreen({ navigation, route }) {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar style="auto" />
 
-      {/* TOP: back button + step counter (only show step on signup) */}
-      <Reveal index={0}>
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backButton}
-            hitSlop={8}
-          >
-            <Text style={styles.backArrow}>‹</Text>
-          </TouchableOpacity>
-          {mode === 'signup' && <Text style={styles.stepText}>STEP 2 OF 5</Text>}
-        </View>
-      </Reveal>
-
-      {/* Progress indicator (only on signup) */}
-      {mode === 'signup' && (
-        <Reveal index={1}>
-          <View style={styles.progressRow}>
-            <View style={styles.stepPill}>
-              <Text style={styles.stepPillText}>02</Text>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* TOP: back button + step counter (only show step on signup) */}
+          <Reveal index={0}>
+            <View style={styles.topBar}>
+              <TouchableOpacity
+                onPress={() => navigation.goBack()}
+                style={styles.backButton}
+                hitSlop={8}
+              >
+                <Text style={styles.backArrow}>‹</Text>
+              </TouchableOpacity>
+              {mode === 'signup' && <Text style={styles.stepText}>STEP 2 OF 5</Text>}
             </View>
-            <View style={styles.progressBarBg}>
-              <View style={styles.progressBarFill} />
-            </View>
-          </View>
-        </Reveal>
-      )}
+          </Reveal>
 
-      {/* Headline + masked phone */}
-      <Reveal index={2}>
-        <Text style={styles.headline}>Verify your number</Text>
-        <Text style={styles.subtext}>
-          Code sent to <Text style={styles.phoneNumber}>{maskedPhone}</Text>
-        </Text>
-      </Reveal>
-
-      {/* OTP boxes */}
-      <Reveal index={3}>
-        <View style={styles.otpRow}>
-          {otp.map((digit, index) => (
-            <TextInput
-              key={index}
-              ref={(el) => (inputs.current[index] = el)}
-              style={[
-                styles.otpBox,
-                digit && styles.otpBoxFilled,
-                error && styles.otpBoxError,
-              ]}
-              value={digit}
-              onChangeText={(text) => handleChange(text, index)}
-              onKeyPress={(e) => handleKeyPress(e, index)}
-              keyboardType="number-pad"
-              maxLength={1}
-              selectTextOnFocus
-              editable={!isLoading}
-            />
-          ))}
-        </View>
-      </Reveal>
-
-      {/* Error message (only shows when there's an error) */}
-      {error && <Text style={styles.errorText}>{error}</Text>}
-
-      {/* Resend countdown */}
-      <Reveal index={4}>
-        <View style={styles.resendRow}>
-          {secondsLeft > 0 ? (
-            <Text style={styles.resendText}>
-              Resend code in <Text style={styles.timerText}>{formatTime(secondsLeft)}</Text>
-            </Text>
-          ) : (
-            <TouchableOpacity onPress={handleResend} disabled={isLoading}>
-              <Text style={styles.resendActive}>
-                {isLoading ? 'Sending...' : 'Resend code'}
-              </Text>
-            </TouchableOpacity>
+          {/* Progress indicator (only on signup) */}
+          {mode === 'signup' && (
+            <Reveal index={1}>
+              <View style={styles.progressRow}>
+                <View style={styles.stepPill}>
+                  <Text style={styles.stepPillText}>02</Text>
+                </View>
+                <View style={styles.progressBarBg}>
+                  <View style={styles.progressBarFill} />
+                </View>
+              </View>
+            </Reveal>
           )}
-        </View>
-      </Reveal>
 
-      {/* Verify button */}
-      <Reveal index={5}>
-        <View style={styles.buttonWrap}>
-          <PrimaryButton
-            label={isLoading ? 'Verifying...' : 'Verify'}
-            disabled={!isComplete || isLoading}
-            onPress={handleVerify}
-          />
-        </View>
-      </Reveal>
+          {/* Headline + masked phone */}
+          <Reveal index={2}>
+            <Text style={styles.headline}>Verify your number</Text>
+            <Text style={styles.subtext}>
+              Code sent to <Text style={styles.phoneNumber}>{maskedPhone}</Text>
+            </Text>
+          </Reveal>
+
+          {/* OTP boxes */}
+          <Reveal index={3}>
+            <View style={styles.otpRow}>
+              {otp.map((digit, index) => (
+                <TextInput
+                  key={index}
+                  ref={(el) => (inputs.current[index] = el)}
+                  style={[
+                    styles.otpBox,
+                    digit && styles.otpBoxFilled,
+                    error && styles.otpBoxError,
+                  ]}
+                  value={digit}
+                  onChangeText={(text) => handleChange(text, index)}
+                  onKeyPress={(e) => handleKeyPress(e, index)}
+                  keyboardType="number-pad"
+                  maxLength={1}
+                  selectTextOnFocus
+                  editable={!isLoading}
+                />
+              ))}
+            </View>
+          </Reveal>
+
+          {/* Error message (only shows when there's an error) */}
+          {error && <Text style={styles.errorText}>{error}</Text>}
+
+          {/* Resend countdown */}
+          <Reveal index={4}>
+            <View style={styles.resendRow}>
+              {secondsLeft > 0 ? (
+                <Text style={styles.resendText}>
+                  Resend code in <Text style={styles.timerText}>{formatTime(secondsLeft)}</Text>
+                </Text>
+              ) : (
+                <TouchableOpacity onPress={handleResend} disabled={isLoading}>
+                  <Text style={styles.resendActive}>
+                    {isLoading ? 'Sending...' : 'Resend code'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </Reveal>
+
+          {/* Verify button */}
+          <Reveal index={5}>
+            <View style={styles.buttonWrap}>
+              <PrimaryButton
+                label={isLoading ? 'Verifying...' : 'Verify'}
+                disabled={!isComplete || isLoading}
+                onPress={handleVerify}
+              />
+            </View>
+          </Reveal>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -233,7 +244,11 @@ const makeStyles = (colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 24,
+    paddingBottom: 24,
   },
   topBar: {
     flexDirection: 'row',

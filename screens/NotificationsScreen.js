@@ -29,9 +29,6 @@ function visualFor(type, colors, isDark) {
       return { icon: 'alert-triangle', bg: 'rgba(220,38,38,0.12)', color: R };
     case 'member_missed':
       return { icon: 'alert-triangle', bg: 'rgba(245,158,11,0.15)', color: A };
-    case 'insurance_protected':
-    case 'insurance_restored':
-      return { icon: 'shield', bg: 'rgba(116,255,94,0.18)', color: G };
     case 'member_joined':
     case 'invite':
       return { icon: 'users', bg: 'rgba(51,157,255,0.14)', color: B };
@@ -56,7 +53,7 @@ function visualFor(type, colors, isDark) {
    Every per-circle / per-user type the screen already handles stays untouched. */
 const KNOWN_TYPES = new Set([
   'payout_received', 'contribution_confirmed', 'you_missed', 'member_missed',
-  'insurance_protected', 'insurance_restored', 'member_joined', 'invite',
+  'member_joined', 'invite',
   'chat', 'mention', 'trust_score', 'reminder',
 ]);
 

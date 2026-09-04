@@ -84,12 +84,6 @@ export default function Dashboard() {
             <UpcomingAlert stats={stats} navigation={navigation} />
           </Reveal>
         )}
-        <Reveal index={3}>
-          <ProtectionRow
-            stats={stats}
-            onPress={() => navigation.navigate('InsurancePool')}
-          />
-        </Reveal>
         <Reveal index={4}>
           <CirclesSection
             circles={circles}
@@ -414,28 +408,6 @@ function UpcomingAlert({ stats, navigation }) {
   );
 }
 
-function ProtectionRow({ stats, onPress }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.protectionRow, pressed && { opacity: 0.9 }]}
-    >
-      <View style={styles.protectionIconBox}>
-        <Feather name="shield" size={18} color={colors.green} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.protectionTitle}>Your protection</Text>
-        <Text style={styles.protectionSub}>
-          Pool: ₦{formatNaira(stats.protectionPool)} · Backed by {stats.protectionBackedBy}
-        </Text>
-      </View>
-      <Feather name="chevron-right" size={18} color={colors.ink3} />
-    </Pressable>
-  );
-}
-
 // ─── My Circles section ────────────────────────────────────────────────
 function CirclesSection({ circles, totalCircles, navigation }) {
   const { colors } = useTheme();
@@ -706,11 +678,6 @@ const makeStyles = (colors) => StyleSheet.create({
   upcomingAmount: { fontFamily: fonts.heading, fontSize: 15, color: colors.onGreen },
   payEarlyBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.onGreen, borderRadius: 14 },
   payEarlyText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.amber },
-
-  protectionRow: { backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
-  protectionIconBox: { width: 38, height: 38, borderRadius: 10, backgroundColor: colors.greenSub, alignItems: 'center', justifyContent: 'center' },
-  protectionTitle: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink, marginBottom: 2 },
-  protectionSub: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.ink3 },
 
   section: { marginBottom: 20 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },

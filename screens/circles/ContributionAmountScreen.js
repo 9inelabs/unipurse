@@ -83,7 +83,7 @@ export default function ContributionAmountScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <View style={styles.headerWrap}>
-        <WizardHeader title="New Circle" step={2} totalSteps={4} />
+        <WizardHeader title="New Circle" step={2} totalSteps={3} />
       </View>
 
       <ScrollView
@@ -254,8 +254,6 @@ export default function ContributionAmountScreen({ navigation }) {
             colors={colors}
             isDark={isDark}
             contributionAmount={draft.contributionAmount}
-            insuranceCut={calc.insuranceCut}
-            debitPerMember={calc.debitPerMember}
             poolPerRound={calc.poolPerRound}
             serviceFee={calc.serviceFee}
             netPayout={calc.netPayout}
@@ -320,7 +318,7 @@ export default function ContributionAmountScreen({ navigation }) {
           <View style={styles.cta}>
             <PrimaryButton
               label="Continue"
-              onPress={() => navigation.navigate('ProtectionPolicy')}
+              onPress={() => navigation.navigate('InviteMembers')}
               disabled={draft.contributionAmount <= 0 || !customValid}
             />
           </View>
@@ -404,8 +402,6 @@ function LiveCalcCard({
   colors,
   isDark,
   contributionAmount,
-  insuranceCut,
-  debitPerMember,
   poolPerRound,
   serviceFee,
   netPayout,
@@ -433,13 +429,6 @@ function LiveCalcCard({
 
       <View style={{ marginTop: 5 }}>
         <CalcRow colors={colors} styles={styles} label="Contribution per member" value={formatNaira(contributionAmount)} />
-        <CalcRow
-          colors={colors}
-          styles={styles}
-          label="Insurance pool (10%)"
-          value={formatNaira(insuranceCut, { negative: true })}
-        />
-        <CalcRow colors={colors} styles={styles} label="Actual contribution per member" value={formatNaira(debitPerMember)} />
         <CalcRow colors={colors} styles={styles} label="Total pool per round" value={formatNaira(poolPerRound)} />
         <CalcRow
           colors={colors}

@@ -228,18 +228,6 @@ export default function PayoutSchedule({ navigation, route }) {
             />
           ))}
         </Reveal>
-
-        <Reveal index={1}>
-          <View style={styles.bonusCard}>
-            <View style={styles.bonusIcon}>
-              <Feather name="shield" size={14} color={colors.blue} />
-            </View>
-            <Text style={styles.bonusText}>
-              <Text style={styles.bonusBold}>Clean cycle bonus:</Text>{' '}
-              If all {memberLimit} rounds complete without defaults, each member receives the insurance refund
-            </Text>
-          </View>
-        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );
@@ -393,20 +381,4 @@ const makeStyles = (colors) => StyleSheet.create({
   pillText: {
     marginTop: 4, fontFamily: fonts.bodyBold, fontSize: 10, letterSpacing: 0.5,
   },
-
-  bonusCard: {
-    marginTop: 6, padding: 14, borderRadius: 14,
-    backgroundColor: 'rgba(51, 157, 255, 0.08)',
-    borderWidth: colors.hairline, borderColor: 'rgba(51, 157, 255, 0.25)',
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-  },
-  bonusIcon: {
-    width: 28, height: 28, borderRadius: 8,
-    backgroundColor: 'rgba(51, 157, 255, 0.18)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  bonusText: {
-    flex: 1, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink, lineHeight: 16,
-  },
-  bonusBold: { fontFamily: fonts.bodyBold },
 });

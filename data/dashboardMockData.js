@@ -27,10 +27,6 @@ export const DASHBOARD_SUMMARY = {
   upcomingDate: 'Friday 17 May',
   upcomingAmount: 5000,
   upcomingDaysLeft: 2,
-
-  // Protection
-  protectionPool: 3400,
-  protectionBackedBy: 'UCR',
 };
 
 export const MOCK_CIRCLES = [
@@ -112,15 +108,6 @@ export const MOCK_ACTIVITY = [
     subtitle: '10 May · Round 2 · auto debit',
     amount: 5000,
     sign: 'negative',
-    status: 'SETTLED',
-  },
-  {
-    id: 'a3',
-    type: 'refund',
-    title: 'Insurance refund · Friend of Ell ...',
-    subtitle: '09 May · clean-cycle bonus',
-    amount: 2400,
-    sign: 'positive',
     status: 'SETTLED',
   },
 ];

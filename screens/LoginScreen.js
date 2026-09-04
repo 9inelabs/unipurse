@@ -3,6 +3,7 @@ import {
   StyleSheet,
   Text,
   View,
+  Image,
   TouchableOpacity,
   TextInput,
   KeyboardAvoidingView,
@@ -116,7 +117,7 @@ export default function LoginScreen({ navigation }) {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <Reveal index={0}>
           <View style={styles.topBar}>
@@ -132,6 +133,13 @@ export default function LoginScreen({ navigation }) {
 
         <View style={styles.content}>
           <Reveal index={1}>
+            <View style={styles.logoWrap}>
+              <Image
+                source={require('../assets/logo.png')}
+                style={styles.logoImg}
+                resizeMode="contain"
+              />
+            </View>
             <Text style={styles.headline}>Welcome back</Text>
             <Text style={styles.subtext}>
               Sign in with your phone number and PIN
@@ -225,6 +233,8 @@ const makeStyles = (colors) => StyleSheet.create({
   backArrow: { fontSize: 22, color: colors.ink, marginTop: -4, fontFamily: fonts.bodyBold },
 
   content: { flex: 1 },
+  logoWrap: { alignItems: 'flex-start', marginBottom: 20 },
+  logoImg: { width: 72, height: 72 },
   headline: { fontSize: 28, fontFamily: fonts.heading, color: colors.ink, marginBottom: 8, letterSpacing: -1 },
   subtext: { fontSize: 14, fontFamily: fonts.bodyRegular, color: colors.ink2, marginBottom: 32, lineHeight: 20 },
 

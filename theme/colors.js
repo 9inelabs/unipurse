@@ -23,7 +23,7 @@ export const colors = {
   amberD: '#a06f00',
   amberSub: '#fff8db',
 
-  // Blue (UCR / info / links)
+  // Blue (info / links)
   blue: '#339dff',
   blueD: '#1568cc',
   blueSub: '#eaf3ff',

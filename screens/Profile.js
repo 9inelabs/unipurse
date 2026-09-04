@@ -310,7 +310,6 @@ export default function Profile() {
         { icon: 'shield', label: 'Verification status', badge: { text: tierBadgeText, tone: tierBadgeTone }, onPress: () => navigation.navigate('VerificationStatus') },
         { icon: 'star', label: 'Trust score', value: String(trustScore), onPress: () => navigation.navigate('TrustScoreDetail') },
         { icon: 'bank-outline', iconLib: 'mci', label: 'Linked bank accounts', value: String(bankCount), onPress: () => navigation.navigate('BankAccountsList') },
-        { icon: 'umbrella', label: 'Insurance Pool balance', onPress: () => navigation.navigate('InsurancePool') },
       ],
     },
     {
@@ -333,7 +332,6 @@ export default function Profile() {
       rows: [
         { icon: 'file-text', label: 'Terms & conditions', onPress: () => comingSoon('Terms & Conditions') },
         { icon: 'file-text', label: 'Privacy policy', onPress: () => comingSoon('Privacy Policy') },
-        { icon: 'shield', label: 'Insurance policy', onPress: () => comingSoon('Insurance policy') },
       ],
     },
   ];

@@ -11,13 +11,8 @@ import { fonts } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import Reveal from '../components/Reveal';
 
-const INSURANCE_RATE = 0.10;
-
 function naira(n) {
   return Number(n || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-function nairaPlain(n) {
-  return Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
 }
 function fmtDateTime(iso) {
   if (!iso) return '';
@@ -74,7 +69,6 @@ export default function ContributionReceipt({ navigation, route }) {
         slot: mem?.slot_number,
         circleName: circle?.name || 'Circle',
         payoutDate: circle?.next_contribution_date,
-        insuranceHeld: Math.round(Number(c.amount || 0) * INSURANCE_RATE),
         reference: c.paystack_reference || c.id?.slice(0, 18)?.toUpperCase(),
         memberName,
       });
@@ -176,7 +170,6 @@ export default function ContributionReceipt({ navigation, route }) {
           <View style={styles.detailCard}>
             <Row label="Your Payout slot" value={`SLOT #${data.slot || '—'}${data.payoutDate ? ` · ${fmtDay(data.payoutDate)}` : ''}`} green colors={colors} styles={styles} />
             <Row label="From" value={data.memberName || 'Member'} bold colors={colors} styles={styles} />
-            <Row label="Insurance Held" value={`₦${nairaPlain(data.insuranceHeld)}`} bold colors={colors} styles={styles} />
             <Row label="Reference" value={data.reference} muted last colors={colors} styles={styles} />
           </View>
         </Reveal>
